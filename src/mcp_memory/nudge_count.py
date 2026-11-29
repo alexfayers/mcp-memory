@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from enum import StrEnum
-import fcntl
 import json
 from pathlib import Path
 
-from .atomic_write import write_json_atomic
+from .atomic_write import locked, write_json_atomic
 from .config import get_data_dir
 
 _KINDS_KEY = "kinds"
@@ -29,19 +27,6 @@ def _state_path() -> Path:
     return get_data_dir() / "memory-nudges.json"
 
 
-@contextmanager
-def _locked() -> Generator[None, None, None]:
-    """Hold an exclusive lock for a read-modify-write cycle, as the hooks and the server run in separate processes."""
-    lock_path = _state_path().with_suffix(".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("w") as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock_file, fcntl.LOCK_UN)
-
-
 def read() -> dict[str, int]:
     """Return the number of nudges shown and not yet reported, by kind."""
     try:
@@ -57,7 +42,7 @@ def _write(counts: Mapping[str, int]) -> None:
 
 def record(kind: NudgeKind) -> None:
     """Count one nudge of the given kind shown."""
-    with _locked():
+    with locked(_state_path().with_suffix(".lock")):
         counts = read()
         _write({**counts, kind: counts.get(kind, 0) + 1})
 
@@ -65,6 +50,6 @@ def record(kind: NudgeKind) -> None:
 def subtract(reported: Mapping[str, int]) -> None:
     """Remove nudges that have been reported, keeping any recorded since they were read."""
     if reported:
-        with _locked():
+        with locked(_state_path().with_suffix(".lock")):
             counts = read()
             _write({kind: count - reported.get(kind, 0) for kind, count in counts.items()})

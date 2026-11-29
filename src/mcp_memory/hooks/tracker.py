@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
-from contextlib import contextmanager
 from dataclasses import dataclass, field
-import fcntl
 import json
 import logging
 from pathlib import Path
@@ -13,6 +10,7 @@ import uuid
 
 from cline_hooks.core.state import PluginStateStore
 
+from mcp_memory.atomic_write import locked
 from mcp_memory.config import get_data_dir
 
 logger = logging.getLogger("hooks")
@@ -53,19 +51,6 @@ def _context_store() -> PluginStateStore[_ContextState]:
 
 
 _StateData = dict[str, str | bool]
-
-
-@contextmanager
-def _locked() -> Generator[None, None, None]:
-    """Hold an exclusive lock for the duration of a state read-modify-write cycle."""
-    lock_path = _lock_path()
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("w") as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
 def _read() -> _StateData:
@@ -112,7 +97,7 @@ def should_warn(task_id: str, threshold: float = _MEMORY_WARN_THRESHOLD) -> bool
 def clear(task_id: str) -> None:
     """Remove the counter and any scoped entries for a completed task."""
     _context_store().reset(task_id)
-    with _locked():
+    with locked(_lock_path()):
         data = _read()
         prefix = f"{task_id}:"
         keys_to_remove = [key for key in data if key == task_id or key.startswith(prefix)]
@@ -159,14 +144,14 @@ def mark_scope_blocked(task_id: str, project: str) -> None:
 
 def get_scope(task_id: str) -> str | None:
     """Return the project scope recorded for a task, if any."""
-    with _locked():
+    with locked(_lock_path()):
         scope = _read().get(f"{task_id}:scope")
     return scope if isinstance(scope, str) else None
 
 
 def set_scope(task_id: str, project: str) -> None:
     """Record the project scope for a task."""
-    with _locked():
+    with locked(_lock_path()):
         data = _read()
         data[f"{task_id}:scope"] = project
         _write(data)
@@ -186,14 +171,14 @@ def has_flag(task_id: str, name: str) -> bool:
     """Return True if the task's flag with this name is set."""
     if name in _context_store().get(task_id).flags:
         return True
-    with _locked():
+    with locked(_lock_path()):
         return _read().get(f"{task_id}:{name}") is True
 
 
 def mark_flag(task_id: str, name: str, *, per_session: bool = False) -> None:
     """Set the task's flag with this name, for the whole session or else for the current context."""
     if per_session:
-        with _locked():
+        with locked(_lock_path()):
             data = _read()
             data[f"{task_id}:{name}"] = True
             _write(data)
@@ -210,7 +195,7 @@ def claim_edit_path(task_id: str, path: str) -> bool:
     """Return True if this path is the task's first edited file or was already claimed as it."""
 
     key = f"{task_id}:edit_path"
-    with _locked():
+    with locked(_lock_path()):
         data = _read()
         claimed = data.setdefault(key, path)
         _write(data)
@@ -224,7 +209,7 @@ def reset_work(task_id: str, names: tuple[str, ...]) -> None:
         state.flags = [flag for flag in state.flags if flag not in names]
 
     _context_store().update(task_id, forget)
-    with _locked():
+    with locked(_lock_path()):
         data = _read()
         keys = [key for name in (*names, "edit_path") if (key := f"{task_id}:{name}") in data]
         for key in keys:
