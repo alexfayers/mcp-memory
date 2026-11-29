@@ -5,17 +5,11 @@ Rules for changing this repo. The README and `docs/` are for users.
 ## Build and test
 
 - `uv sync` installs the dev environment. To edit [cline-hooks](https://github.com/alexfayers/cline-hooks) too, clone it as a sibling and run `uv pip install -e ../cline-hooks` after `uv sync`.
-- `just` runs every check. Run it before every commit. CI runs the same checks.
-  - `just lint`: `ruff check --fix` and `ruff format`.
-  - `just type-check`: `mypy --strict`.
-  - `just naming-check`: the storage submodule naming check.
-  - `just test`: `pytest`. `just js-test`: the JS tests.
+- `just` runs every check. Run it before every commit. CI runs the same checks. `just --list` lists the recipes.
 
 ## Benchmark
 
-- CI measures tool output size, ranking and latency on the base and the PR, and posts the change as a PR comment.
-- It fails on size growth unless the PR has the `size-increase-accepted` label. It fails on a recall, success or MRR drop unless the PR has the `ranking-drop-accepted` label. Unreachable queries and latency never gate.
-- When a PR changes the benchmark, the old benchmark gates the base and PR code. The comment also compares the old and new benchmarks under the PR code.
+- CI compares the base and the PR on the benchmark and posts the result as a PR comment. The `benchmark` job in `.github/workflows/ci.yml` sets what gates and which labels accept a regression.
 - `just bench-diff [ref]` runs the same comparison locally (default `origin/main`). `just baseline` writes the current numbers to `tests/eval/baseline.json` (untracked).
 
 ## Observation budgeting
@@ -52,5 +46,5 @@ PY
 
 ## Copilot review
 
-- The four files under `.github/instructions/` (`review`, `python`, `typescript` and `prompts`) are copies from `alexfayers/llm-prompts-ci`, updated by a bot PR (`bot/copilot-review-rules`). Edit them there.
+- The files under `.github/instructions/` are copies from `alexfayers/llm-prompts-ci`, updated by a bot PR (`bot/copilot-review-rules`). Edit them there.
 - Copilot approvals do not count toward `min-reviews` labels.

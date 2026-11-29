@@ -20,7 +20,7 @@ mcp-memory setup-service          # run the server in the background
 mcp-memory install claude-code    # point an agent at it
 ```
 
-`install` also supports `codex`, `antigravity`, `pi`, `opencode` and `kiro`. For any other client, use the URL `http://localhost:8000/mcp`.
+`mcp-memory install --help` lists the agents. For any other client, use the URL `http://localhost:<port>/mcp`.
 
 Other commands:
 
@@ -37,10 +37,10 @@ mcp-memory import <file>          # merge projects from an export
 
 Settings are environment variables. The common ones:
 
-- `MCP_MEMORY_DB_PATH`: the database, default `mcp-memory/data/memory.db` in the llm-prompts root (`$LLM_PROMPTS_HOME`, else `$XDG_DATA_HOME/llm-prompts`, else `~/.local/share/llm-prompts`)
-- `MCP_MEMORY_PORT`: the HTTP port, default `8000`
-- `MCP_MEMORY_NO_SERVICE`: when true, `setup-service` and `install` leave launchd and systemd alone. They install no service and remove no retired one. Use it when you run the server yourself
-- `MCP_DREAM_ENABLED`, `MCP_DREAM_HEAVY_ENABLED`: curate memory while idle, off by default
+- `MCP_MEMORY_DB_PATH`: the database file
+- `MCP_MEMORY_PORT`: the HTTP port
+- `MCP_MEMORY_NO_SERVICE`: when true, `setup-service` and `install` leave launchd and systemd alone. Use it when you run the server yourself
+- `MCP_DREAM_ENABLED`, `MCP_DREAM_HEAVY_ENABLED`: curate memory while idle
 
 Re-run `mcp-memory setup-service` after a change.
 
