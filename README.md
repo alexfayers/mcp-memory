@@ -37,7 +37,7 @@
 | src/mcp\_memory/plan\_apply.py                       |       43 |        1 |     98% |        44 |
 | src/mcp\_memory/provenance\_backfill.py              |       26 |        0 |    100% |           |
 | src/mcp\_memory/relocate.py                          |       50 |        2 |     96% |     33-34 |
-| src/mcp\_memory/server.py                            |      702 |       35 |     95% |85-86, 127, 158, 580, 590, 626, 639, 730-732, 736, 830-831, 861-862, 870, 878, 894-895, 963-964, 978-979, 1178-1179, 1324, 1719-1720, 1752-1756, 1760 |
+| src/mcp\_memory/server.py                            |      702 |       35 |     95% |85-86, 127, 158, 535, 545, 581, 594, 685-687, 691, 785-786, 816-817, 825, 833, 849-850, 918-919, 933-934, 1133-1134, 1279, 1674-1675, 1707-1711, 1715 |
 | src/mcp\_memory/storage/\_\_init\_\_.py              |        5 |        0 |    100% |           |
 | src/mcp\_memory/storage/bootstrap.py                 |       37 |        0 |    100% |           |
 | src/mcp\_memory/storage/connection.py                |       69 |        0 |    100% |           |
