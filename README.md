@@ -3,7 +3,7 @@
 ![tool output](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/alexfayers/mcp-memory/benchmark-badge/size.json)
 ![recall@10](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/alexfayers/mcp-memory/benchmark-badge/ranking.json)
 
-An MCP server that gives coding agents a persistent, per-project memory. It stores a knowledge graph in SQLite and serves it over HTTP on localhost.
+An MCP server that gives coding agents a per-project memory. It keeps a knowledge graph in SQLite and serves it on localhost.
 
 ## Install
 
@@ -35,14 +35,14 @@ mcp-memory import <file>          # merge projects from an export
 
 ## Config
 
-Set with environment variables. The common ones:
+Settings are environment variables. The common ones:
 
-- `MCP_MEMORY_DB_PATH`: database file, default `mcp-memory/data/memory.db` in the llm-prompts root (`$LLM_PROMPTS_HOME`, else `$XDG_DATA_HOME/llm-prompts`, else `~/.local/share/llm-prompts`)
-- `MCP_MEMORY_PORT`: HTTP port, default `8000`
+- `MCP_MEMORY_DB_PATH`: the database, default `mcp-memory/data/memory.db` in the llm-prompts root (`$LLM_PROMPTS_HOME`, else `$XDG_DATA_HOME/llm-prompts`, else `~/.local/share/llm-prompts`)
+- `MCP_MEMORY_PORT`: the HTTP port, default `8000`
 - `MCP_MEMORY_NO_SERVICE`: when true, `setup-service` and `install` leave launchd and systemd alone. They install no service and remove no retired one. Use it when you run the server yourself
-- `MCP_DREAM_ENABLED`, `MCP_DREAM_HEAVY_ENABLED`: let the server curate memory while idle, off by default
+- `MCP_DREAM_ENABLED`, `MCP_DREAM_HEAVY_ENABLED`: curate memory while idle, off by default
 
-Re-run `mcp-memory setup-service` after changing them so the service picks them up.
+Re-run `mcp-memory setup-service` after a change.
 
 ## As an llm-prompts overlay
 
