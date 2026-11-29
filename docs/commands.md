@@ -28,14 +28,14 @@
 | `codex` | runs `codex mcp add` |
 | `antigravity` | runs `agy mcp add` |
 | `pi` | patches `mcp.json` in `~/.pi/agent` (or `$PI_CODING_AGENT_DIR`) |
-| `opencode` | patches `opencode.json` in `$OPENCODE_CONFIG_DIR` (or `$XDG_CONFIG_HOME/opencode`, `~/.config/opencode`); an `opencode.jsonc` is never rewritten |
+| `opencode` | patches `opencode.json` in `$OPENCODE_CONFIG_DIR` (or `$XDG_CONFIG_HOME/opencode`, `~/.config/opencode`). It never rewrites an `opencode.jsonc` |
 | `kiro <agent-config.json>` | patches the given Kiro agent JSON |
 
 ## Service
 
 `setup-service` installs a launchd job on macOS or a systemd unit on Linux (needs sudo). It takes `--port` (default 8000) and `--db-path` (default `MCP_MEMORY_DB_PATH`, else `mcp-memory/data/memory.db` in the llm-prompts root). Re-running it without `--port` keeps the installed service's port. With `MCP_MEMORY_NO_SERVICE` true it does nothing.
 
-It refuses to replace a `com.mcp-memory` job that launchd loaded from another plist, and on Linux an existing unit while HOME is not your real home.
+It will not replace a `com.mcp-memory` job loaded from another plist, or on Linux an existing unit while `HOME` is not your real home.
 
 | | macOS | Linux |
 |---|---|---|
@@ -55,9 +55,12 @@ mcp-memory utils audit --all-projects --propose-plan
 
 Read-only unless `--apply` is given. Prints JSON listing orphans, misused `project` entities, unprefixed names, ghost scopes, oversized entities, `task belongs-to project` relations, star-graph tasks and strongly downvoted entities.
 
-`--propose-plan` prints `{"steps": [...]}` of fix-up tool calls instead. A step with `needs_review: false` is deterministic, like `rename_entity`. Orphan relinking, deletes, merging an observation contained in a longer one, and `consider_split` advisories (entities mixing several scopes) have `needs_review: true`. Merging an unprefixed entity into its active prefixed twin and linking an orphan `feature/` to its project root are also `false`. A twin that is archived or soft-deleted needs review. A `trim_observations_to_outcome` step is always `true`, since a trim drops facts. The trim is a soft delete, restorable with `restore_observations`.
+`--propose-plan` prints `{"steps": [...]}` of fix-up tool calls instead. Each step has `needs_review`:
 
-`--apply` (implies `--propose-plan`) runs the `needs_review: false` steps and archives stale resolved entities, then prints `{"applied": [...], "steps": [remaining plan]}`.
+- `false`: deterministic steps such as renames, merging an unprefixed entity into its live prefixed twin, and linking an orphan `feature/` to its project root.
+- `true`: orphan relinks, deletes, merging an observation contained in a longer one, a twin that is archived or soft-deleted, `consider_split` advice (an entity mixing scopes) and every trim. A trim is a soft delete, restorable with `restore_observations`.
+
+`--apply` implies `--propose-plan`. It runs the `false` steps and archives stale resolved entities, then prints `{"applied": [...], "steps": [...]}` with the steps left.
 
 ## eval
 
@@ -73,7 +76,7 @@ Read-only. Scores search ranking from recorded retrieval telemetry: mean precisi
 mcp-memory utils metrics [--since 7d]
 ```
 
-Prints JSON with, per tool, the call count, mean and median input and output bytes, and how often each option value is used. It also totals bytes and gives an input/output ratio (`null` if no output was recorded). Byte sizes are a proxy for token cost, not real token counts.
+Prints JSON per tool: call count, mean and median input and output bytes, and option use. It also totals the bytes and gives an input/output ratio (`null` with no output). Bytes stand in for tokens.
 
 ## export and import
 
@@ -84,9 +87,9 @@ mcp-memory import <input_path>                           # list projects in the 
 mcp-memory import <input_path> --project a,b [--dry-run] # merge them in
 ```
 
-Export writes every live project to one JSON file: entities with type, status, timestamps, votes and location, observations with hashes and votes, relations, registered paths and groups. Soft-deleted entities and telemetry are left out.
+Export writes every live project to one JSON file: entities with type, status, timestamps, votes and location, observations with hashes and votes, relations, paths and groups. Soft-deleted items and telemetry are left out.
 
-Import is additive and safe to re-run. New entities are inserted as-is. An existing entity of the same type keeps its status, timestamps and location, takes the higher vote score and gains any missing observations. A name that clashes with a different entity type is skipped and reported. Paths are not imported. The summary prints the source paths so you can register local ones with `set_metadata`.
+Import only adds, so it is safe to re-run. An existing entity keeps its status, timestamps and location, gains missing observations and keeps the higher vote score. A name used by another entity type is skipped and reported. Paths are not imported. The summary prints them so you can register them with `set_metadata`.
 
 ## restore
 
@@ -94,7 +97,7 @@ Import is additive and safe to re-run. New entities are inserted as-is. An exist
 mcp-memory utils restore <backup_file>
 ```
 
-Replaces the local database with a backup. Stop the server first. Backups are written to `MCP_MEMORY_BACKUP_DIR` as `<db name>-<UTC timestamp>.db`. Before the swap, the database being replaced is copied to the same directory, with its WAL files, even when it is damaged.
+Replaces the database with a backup. Stop the server first. Backups are in `MCP_MEMORY_BACKUP_DIR` as `<db name>-<UTC timestamp>.db`. The replaced database and its WAL files are copied there first, even when damaged.
 
 ## migrate-db
 
@@ -102,7 +105,14 @@ Replaces the local database with a backup. Stop the server first. Backups are wr
 mcp-memory utils migrate-db [--source <path>]
 ```
 
-The hook plugin does not inherit `MCP_MEMORY_DB_PATH`, so a service installed with a custom `--db-path` and the plugin read different databases. `utils migrate-db` stops the service, moves the database to the default path (refusing to overwrite a non-empty target) and repoints the service at it. It finds the current path from the installed service unless you pass `--source`. With no service and `MCP_MEMORY_DB_PATH` set, it keeps that database where it is. With no service, it stops when a server is running. A move from the old default `~/.local/share/mcp-memory` also copies the other files of that folder once, and keeps the old files. Until the move, the server and the hooks keep using the database at the old default path. `llm-prompts update` runs `utils migrate-db` after an mcp-memory update.
+Moves the database to the default path and repoints the service at it, so the hook plugin and the service use the same file. The plugin does not read `MCP_MEMORY_DB_PATH`.
+
+- It stops the service, and reads the current path from it or from `--source`.
+- Until the move, the server and the hooks use the database at the old default path.
+- It refuses to overwrite a non-empty database, and stops if a server runs without a service.
+- With no service and `MCP_MEMORY_DB_PATH` set, it leaves that database in place.
+- A move from the old default `~/.local/share/mcp-memory` copies that folder's other files and keeps the old ones.
+- `llm-prompts update` runs it after an mcp-memory update.
 
 ## Visualiser
 
