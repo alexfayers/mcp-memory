@@ -6,11 +6,11 @@
 
 | Command | What it does |
 |---|---|
-| `setup-service [--port] [--db-path]` | Install the background service |
+| `setup-service` | Install the background service |
 | `restart` | Restart the service |
 | `install <target>` | Register the server with an agent |
-| `uninstall copilot [--mcp-config]` | Remove the server from VS Code's `mcp.json` |
-| `teardown [--agent ...] [--keep-service] [--kiro-agent-config ...]` | Remove the service and the server from agent configs, keeping the database. `--agent` and `--kiro-agent-config` repeat |
+| `uninstall copilot` | Remove the server from VS Code's `mcp.json` |
+| `teardown` | Remove the service and the server from agent configs, keeping the database |
 | `utils audit` | Hygiene report on the graph |
 | `utils eval` | Search ranking quality |
 | `utils metrics` | Tool usage report |
@@ -20,20 +20,11 @@
 
 ## install
 
-`mcp-memory install <target>` registers the server at `http://localhost:<port>/mcp`. It takes `--port`, which defaults to `MCP_MEMORY_PORT`, then the installed service's port, then `8000`.
-
-| Target | What it does |
-|---|---|
-| `claude-code` | runs `claude mcp add` |
-| `codex` | runs `codex mcp add` |
-| `antigravity` | runs `agy mcp add` |
-| `pi` | patches `mcp.json` in `~/.pi/agent` (or `$PI_CODING_AGENT_DIR`) |
-| `opencode` | patches `opencode.json` in `$OPENCODE_CONFIG_DIR` (or `$XDG_CONFIG_HOME/opencode`, `~/.config/opencode`). It never rewrites an `opencode.jsonc` |
-| `kiro <agent-config.json>` | patches the given Kiro agent JSON |
+`mcp-memory install <target>` registers the server with an agent at `http://localhost:<port>/mcp`. `mcp-memory install --help` lists the targets and the port default.
 
 ## Service
 
-`setup-service` installs a launchd job on macOS or a systemd unit on Linux (needs sudo). It takes `--port` (default 8000) and `--db-path` (default `MCP_MEMORY_DB_PATH`, else `mcp-memory/data/memory.db` in the llm-prompts root). Re-running it without `--port` keeps the installed service's port. With `MCP_MEMORY_NO_SERVICE` true it does nothing.
+`setup-service` installs a launchd job on macOS or a systemd unit on Linux (needs sudo). Re-running it without `--port` keeps the installed service's port. With `MCP_MEMORY_NO_SERVICE` true it does nothing.
 
 It will not replace a `com.mcp-memory` job loaded from another plist, or on Linux an existing unit while `HOME` is not your real home.
 
@@ -53,30 +44,27 @@ mcp-memory utils audit --project <scope>
 mcp-memory utils audit --all-projects --propose-plan
 ```
 
-Read-only unless `--apply` is given. Prints JSON listing orphans, misused `project` entities, unprefixed names, ghost scopes, oversized entities, `task belongs-to project` relations, star-graph tasks and strongly downvoted entities.
+Read-only unless `--apply` is given. Prints a JSON report of graph hygiene problems.
 
-`--propose-plan` prints `{"steps": [...]}` of fix-up tool calls instead. Each step has `needs_review`:
-
-- `false`: deterministic steps such as renames, merging an unprefixed entity into its live prefixed twin, and linking an orphan `feature/` to its project root.
-- `true`: orphan relinks, deletes, merging an observation contained in a longer one, a twin that is archived or soft-deleted, `consider_split` advice (an entity mixing scopes) and every trim. A trim is a soft delete, restorable with `restore_observations`.
+`--propose-plan` prints `{"steps": [...]}` of fix-up tool calls instead. A step with `needs_review: false` is safe to apply unreviewed. Every trim is a soft delete, restorable with `restore_observations`.
 
 `--apply` implies `--propose-plan`. It runs the `false` steps and archives stale resolved entities, then prints `{"applied": [...], "steps": [...]}` with the steps left.
 
 ## eval
 
 ```bash
-mcp-memory utils eval [--k 10] [--since 7d] [--min-content-tokens N]
+mcp-memory utils eval
 ```
 
-Read-only. Scores search ranking from recorded retrieval telemetry: mean precision, recall, nDCG and success at `k`, plus MRR. `--since` takes `30m`, `1h`, `7d`, `2w`, `3mo` or an ISO date. `--min-content-tokens` skips queries with fewer words than `N`.
+Read-only. Scores search ranking from recorded retrieval telemetry.
 
 ## metrics
 
 ```bash
-mcp-memory utils metrics [--since 7d]
+mcp-memory utils metrics
 ```
 
-Prints JSON per tool: call count, mean and median input and output bytes, and option use. It also totals the bytes and gives an input/output ratio (`null` with no output). Bytes stand in for tokens.
+Prints JSON usage per tool: call counts, input and output bytes, and option use. Bytes stand in for tokens.
 
 ## export and import
 
@@ -87,7 +75,7 @@ mcp-memory import <input_path>                           # list projects in the 
 mcp-memory import <input_path> --project a,b [--dry-run] # merge them in
 ```
 
-Export writes every live project to one JSON file: entities with type, status, timestamps, votes and location, observations with hashes and votes, relations, paths and groups. Soft-deleted items and telemetry are left out.
+Export writes every live project to one JSON file. Soft-deleted items and telemetry are left out.
 
 Import only adds, so it is safe to re-run. An existing entity keeps its status, timestamps and location, gains missing observations and keeps the higher vote score. A name used by another entity type is skipped and reported. Paths are not imported. The summary prints them so you can register them with `set_metadata`.
 
@@ -116,4 +104,4 @@ Moves the database to the default path and repoints the service at it, so the ho
 
 ## Visualiser
 
-`http://localhost:8000/visualise` shows the memory graph, search, voting, ranking quality, tool usage and dreaming status.
+`http://localhost:<port>/visualise` shows the memory graph and the server's status.
