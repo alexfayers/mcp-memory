@@ -8,11 +8,13 @@ Every event carries the OS, the Python version and the version tags. For llm-pro
 
 Size ranges are powers of ten: the database size in MB, and the entity, project, link and linked-entity counts.
 
+The table names each event's field groups. [`telemetry.py`](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/telemetry.py) builds each event and holds the exact fields and the idle delay.
+
 | Event | When | What |
 |---|---|---|
-| Usage | The server is idle for 15 minutes after tool calls since the last report | Per tool: successful and failed calls, median input and output bytes. Counts of searches, searches whose results were used, searches with no result, memory writes, and hook reminders by kind (completion, compact, review, reminder). Links created by relation type, else `other`. The size ranges |
-| Ranking | The server is idle for 15 minutes after new searches | Mean precision, MRR, recall, nDCG and success at k, k itself, the scored query count as a range, and the fewest words in a scored query. The size ranges |
-| Dream | After each dream pass | The tier, success, duration, the failure reason (`agent_exit`, `timeout`, `auth_failed`, `model_not_found`, `output_rejected`, `no_backend`, `setup_failed`, `backup_failed`, `prepass_failed`, else the error class), actions by kind, and the agent's `cost_usd`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_creation_tokens` and `num_turns` when it gave them |
+| Usage | The server goes idle after tool calls since the last report | Per tool: successful and failed calls, median input and output bytes. Counts of searches, searches whose results were used, searches with no result, memory writes, and hook reminders by kind (completion, compact, review, reminder). Links created by relation type, else `other`. The size ranges |
+| Ranking | The server goes idle after new searches | Mean precision, MRR, recall, nDCG and success at k, k itself, the scored query count as a range, and the fewest words in a scored query. The size ranges |
+| Dream | After each dream pass | The tier, success, duration, the failure reason, actions by kind, and the agent's cost, token and turn counts when it gave them |
 | Crash | The server or its sweep crashes | Exception types, messages with paths, user and host names, URLs, emails, addresses and long tokens or numbers redacted and the length capped, and the mcp-memory frames (file, function, line) |
 
 A failed usage or ranking send is retried at the next idle report.

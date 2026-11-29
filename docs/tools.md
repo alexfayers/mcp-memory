@@ -1,10 +1,8 @@
 # Tools
 
-Most tools take a `project` that scopes the data.
+Most tools take a `project` that scopes the data. Each tool's description, which the agent sees, lists its arguments and the allowed entity types, statuses and relation types.
 
-- Entity types: `project`, `feature`, `task`, `user-preferences`, `pattern`, `knowledge`. A name starts with its type, like `task/<id>`. The root is `project/<project>`.
-- Statuses: `planned`, `in-progress`, `blocked`, `resolved`, `archived`.
-- Relation types: `implements`, `depends-on`, `blocks`, `relates-to`, `belongs-to`, `part-of`, `used-by`, `used-in`. Close variants such as `related-to` map to one of these. Others are rejected.
+- An entity name starts with its type, like `task/<id>`. The root is `project/<project>`.
 
 Reads sort observations by vote and trim them to the character budget. Each observation has a `content_hash` that other tools accept in place of its text. Deletes are soft: a restore tool brings the item back until a purge.
 
@@ -12,11 +10,11 @@ Reads sort observations by vote and trim them to the character budget. Each obse
 
 | Tool | What it does |
 |---|---|
-| `search_nodes` | Full-text search. Matches any term, or all with `match_all=true`. Filters: `entity_type`, `status` (one or a list), `start`/`end` (`30m`, `7d`, `2w`, `3mo` or ISO dates). Hides archived entities unless asked |
-| `search_all_projects` | The same search across projects, grouped by project. `projects` narrows it, `expand_groups=true` adds group siblings, `names_only=true` returns names and statuses |
-| `read_graph` | The 10 newest entities and their relations |
+| `search_nodes` | Full-text search, with filters by type, status and time. Hides archived entities unless asked |
+| `search_all_projects` | The same search across projects, grouped by project |
+| `read_graph` | The newest entities and their relations |
 | `get_entity_with_relations` | One entity with its relations and linked entities, filtered by `entityType` and `relationType` |
-| `list_metadata` | `kind`: `projects`, `paths`, `groups` or `retention`. `project` narrows the last three |
+| `list_metadata` | List projects and their paths, groups or retention |
 | `get_project_for_path` | The project whose registered path holds a path. The longest match wins, else null |
 | `get_group_members` | Other projects in the same group |
 
@@ -33,8 +31,8 @@ Reads sort observations by vote and trim them to the character budget. Each obse
 | `merge_observations` | Fold one observation into another in the same entity. The higher vote score stays |
 | `create_relations` | Create relations. Skips duplicates, and brings back a deleted one |
 | `delete_relation` / `restore_relation` | Soft-delete or restore one relation. Restore fails on a relation that never existed |
-| `set_entity_status` | Set or clear a status. A resolved entity untouched for 56 days archives itself (`MCP_MEMORY_ARCHIVE_ENABLED`) |
-| `vote` | Vote a nonzero integer from -3 to 3 on an entity or one observation. Returns the new `vote_score`. Votes change ranking but never hide anything |
+| `set_entity_status` | Set or clear a status. A resolved entity left untouched archives itself (`MCP_MEMORY_ARCHIVE_ENABLED`) |
+| `vote` | Vote on an entity or one observation. Votes change ranking but never hide anything |
 | `rename_entity` | Rename in place. A new type prefix changes the type |
 | `merge_entities` | Fold a duplicate entity into another in the same project. Observations are copied, relations repointed and the higher vote kept. The source is soft-deleted |
 | `delete_entity` / `restore_entity` | Soft-delete or restore an entity. Delete refuses while live entities relate to it, or if it would orphan one. Restore leaves items deleted before the entity still deleted |
@@ -46,7 +44,7 @@ Reads sort observations by vote and trim them to the character budget. Each obse
 - A stored provenance only rises (`user` > `observed` > `inferred` > none). A duplicate add raises it. Only `edit_observation` can lower it.
 - A dream pass cannot set provenance, and cannot delete, trim, merge away or downvote a `user` observation or an entity that holds one. Its writes take a live copy's provenance, never `user`. It cannot create a project root over a deleted entity that holds a `user` observation.
 - Orphan GC never removes an entity that holds a `user` observation.
-- On first start, the server tags untagged observations from their opening words, once, after a backup. `INFERRED`, `Inferred`, `UNVERIFIED`, `Likely` and `hypothesis:` give `inferred`. `VERIFIED`, `OBSERVED`, `Verified`, `Source-verified` and `Confirmed` give `observed`. `User ...` and `The user ...` give `user`. The first match wins.
+- On first start, the server tags untagged observations from their opening words, once, after a backup. The word list is in [`provenance_backfill.py`](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/provenance_backfill.py).
 
 ### Triggers
 
@@ -59,7 +57,7 @@ A trigger makes the memory hook recall the observations. It is `{kind, value, to
 | `mention` | Regex over the agent's turn text | Shows them after the turn |
 | `change` | A commit's `git patch-id --stable` | Shows them before an edit of lines `git blame` gives to that commit |
 
-A value is at most 200 characters. A regex may not nest quantifiers, as in `(a+)+`. Merges, export and import keep triggers.
+The server rejects a value over `MAX_TRIGGER_CHARS` ([models.py](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/models.py)) or a regex that nests quantifiers, as in `(a+)+`. Merges, export and import keep triggers.
 
 ## Projects
 
