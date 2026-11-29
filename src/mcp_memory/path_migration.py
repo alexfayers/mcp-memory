@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
 from pathlib import Path
 import shutil
 import tempfile
 from typing import TYPE_CHECKING
+
+from .atomic_write import locked
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -136,9 +137,7 @@ def migrate(tool_root: Path, copies: Iterable[tuple[Path, Path]]) -> dict[str, s
         return {}
     tool_root.parent.mkdir(parents=True, exist_ok=True)
     _private_dir(tool_root)
-    lock = os.open(tool_root / ".migrate.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(lock) as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
+    with locked(tool_root / ".migrate.lock"):
         failures: dict[str, str] = {}
         for kind in pending_kinds(tool_root, copies):
             reason = _publish_kind(

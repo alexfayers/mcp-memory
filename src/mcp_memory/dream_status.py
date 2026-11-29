@@ -10,16 +10,14 @@ ground truth for what remains demoted, so no rolling history is needed.
 
 from __future__ import annotations
 
-from collections.abc import Generator
 import contextlib
-import fcntl
 import json
 from pathlib import Path
 import re
 import time
 from typing import NotRequired, TypedDict, cast
 
-from .atomic_write import write_json_atomic
+from .atomic_write import locked, write_json_atomic
 from .config import get_data_dir
 
 __all__ = ["time"]
@@ -265,23 +263,6 @@ def _status_path() -> Path:
     return get_data_dir() / "dream-status.json"
 
 
-@contextlib.contextmanager
-def _locked() -> Generator[None, None, None]:
-    """Hold an exclusive lock for a read-merge-write cycle, as the dream and the visualiser are separate processes.
-
-    Yields:
-        Nothing, while the lock is held.
-    """
-    lock_path = _status_path().with_suffix(".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    with lock_path.open("w") as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock_file, fcntl.LOCK_UN)
-
-
 def _write() -> None:
     """Persist the current config, last pass, and running flag atomically (temp file + replace).
 
@@ -290,7 +271,7 @@ def _write() -> None:
     it in atomically. Configs already on disk for tiers this process has not recorded
     are kept, so a separate process (with empty ``_configs``) cannot wipe them.
     """
-    with contextlib.suppress(OSError), _locked():
+    with contextlib.suppress(OSError), locked(_status_path().with_suffix(".lock")):
         on_disk = _read_file()
         status: DreamStatus = {
             "schema": _SCHEMA,
