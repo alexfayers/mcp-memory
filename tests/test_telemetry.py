@@ -310,18 +310,20 @@ def test_report_sizes_the_store_in_buckets(store: Storage, sent: list[dict[str, 
 
 TOOLS = ("llm-prompts", "cline-hooks", "mcp-memory")
 ENTRY_KEYS = {"commit", "base", "local", "dirty", "ahead", "release"}
+# shortcut: accepts the entry shape before llm-prompts added `label`, until uv.lock pins a release with it.
+ENTRY_SHAPES = (ENTRY_KEYS, ENTRY_KEYS | {"label"})
 
 
 def _assert_versions(properties: dict[str, Any], tmp_path: Path) -> None:
     assert set(properties["versions"]) == set(TOOLS)
-    assert all(set(entry) == ENTRY_KEYS for entry in properties["versions"].values())
+    assert all(set(entry) in ENTRY_SHAPES for entry in properties["versions"].values())
     assert properties["overlays"] == {}
     assert "llm_prompts_commit" not in properties
     assert "mcp_memory_commit" not in properties
     assert str(tmp_path) not in json.dumps(properties)
 
 
-def test_report_names_the_installed_commit_of_a_remote_install(
+def test_report_reports_the_installed_commit_of_a_remote_install_as_base(
     store: Storage, sent: list[dict[str, Any]], tmp_path: Path
 ) -> None:
     dist_info = tmp_path / ".local/share/uv/tools/mcp-memory/lib/site-packages/mcp_memory-1.0.dist-info"
@@ -333,14 +335,18 @@ def test_report_names_the_installed_commit_of_a_remote_install(
     usage.report()
 
     entry = sent[0]["properties"]["versions"]["mcp-memory"]
-    assert entry == {
-        "commit": "abc123",
-        "base": "abc123",
-        "local": False,
-        "dirty": False,
-        "ahead": None,
-        "release": None,
-    }
+    assert entry in (
+        {"commit": "abc123", "base": "abc123", "local": False, "dirty": False, "ahead": None, "release": None},
+        {
+            "commit": None,
+            "base": "abc123",
+            "local": False,
+            "dirty": False,
+            "ahead": 0,
+            "release": None,
+            "label": "abc123",
+        },
+    )
 
 
 def test_report_names_a_local_checkout_without_its_path(
