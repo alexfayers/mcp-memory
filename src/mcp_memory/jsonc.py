@@ -1,10 +1,14 @@
-"""Helpers for reading JSONC-like files used by local tool configs."""
+"""Helpers for reading and writing JSONC-like files used by local tool configs."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 import re
+import shutil
+from typing import Any
+
+from .atomic_write import write_json_atomic
 
 
 def _consume_string_char(ch: str, escape: bool) -> tuple[bool, bool]:
@@ -77,3 +81,20 @@ def load_jsonc_object(path: Path) -> dict[str, object]:
         msg = f"error: {path} must contain a top-level object"
         raise TypeError(msg)
     return data
+
+
+def read_config(path: Path) -> dict[str, Any]:
+    """Read a tool's JSON or JSONC config, or an empty one when the file is missing or empty."""
+    return load_jsonc_object(path) if path.exists() and path.stat().st_size > 0 else {}
+
+
+def write_config(path: Path, config: dict[str, Any]) -> None:
+    """Write a tool's config atomically as plain JSON, replacing a symlink's target rather than the link.
+
+    A file that has comments is first copied to ``<name>.bak``, since the rewrite drops them.
+    A new file gets the umask's default mode.
+    """
+    target = path.resolve()
+    if target.exists() and _strip_jsonc_comments(raw := target.read_text(encoding="utf-8")) != raw:
+        shutil.copy2(target, target.with_name(f"{target.name}.bak"))
+    write_json_atomic(target, config, indent=2, private=False)

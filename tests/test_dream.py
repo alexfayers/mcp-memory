@@ -1351,6 +1351,16 @@ class TestPiBackend:
         assert "mcp__memory__vote" not in excluded
         assert "Bash" not in excluded
 
+    def test_unparsable_agent_mcp_config_stops_setup_and_stays_unchanged(self, tmp_path: Path) -> None:
+        agent_dir = tmp_path / "dream-agent"
+        agent_dir.mkdir()
+        (agent_dir / "mcp.json").write_text('{"mcpServers": {')
+
+        with pytest.raises(json.JSONDecodeError):
+            dream._prepare_pi_agent_dir(agent_dir, tmp_path / "pi", "http://h/mcp")
+
+        assert (agent_dir / "mcp.json").read_text() == '{"mcpServers": {'
+
     def test_agent_dir_is_created_linked_and_keeps_user_edits(self, tmp_path: Path) -> None:
         agent_dir, user_dir = tmp_path / "dream-agent", tmp_path / "pi"
         user_dir.mkdir()

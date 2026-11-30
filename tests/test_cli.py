@@ -902,6 +902,141 @@ class TestServerIsRunningUsesConfiguredUrl:
             assert cli._server_is_running()
 
 
+class TestInstallConfigFiles:
+    @pytest.fixture(autouse=True)
+    def _isolate(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(cli.Path, "home", classmethod(lambda _cls: tmp_path))
+        monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi"))
+        monkeypatch.setenv("MCP_MEMORY_URL", "http://localhost:8000/mcp")
+        monkeypatch.setattr(cli.shutil, "which", lambda _cmd: None)
+
+    def _install_kiro(self, tmp_path: Path) -> Path:
+        path = tmp_path / "agent.json"
+        if not path.exists():
+            path.write_text('// mine\n{"name": "a",}', encoding="utf-8")
+        cli._cmd_install_kiro(argparse.Namespace(agent_config=str(path)))
+        return path
+
+    def _install_antigravity(self, _tmp_path: Path) -> Path:
+        cli._cmd_install_antigravity()
+        return cli._antigravity_mcp_config_path()
+
+    def _install_claude(self, tmp_path: Path) -> Path:
+        cli._register_claude_code_server("/usr/bin/claude", "memory", "http://localhost:8000/mcp")
+        return tmp_path / ".claude" / "settings.json"
+
+    def _install_pi(self, tmp_path: Path) -> Path:
+        cli._cmd_install_pi()
+        return tmp_path / "pi" / "mcp.json"
+
+    def test_commented_kiro_agent_keeps_its_keys(self, tmp_path: Path) -> None:
+        data = json.loads(self._install_kiro(tmp_path).read_text(encoding="utf-8"))
+
+        assert data["name"] == "a"
+        assert data["mcpServers"] == {"memory": {"url": "http://localhost:8000/mcp"}}
+
+    def test_config_without_comments_gets_no_backup(self, tmp_path: Path) -> None:
+        (tmp_path / "agent.json").write_text('{"name": "a"}', encoding="utf-8")
+
+        self._install_kiro(tmp_path)
+
+        assert not (tmp_path / "agent.json.bak").exists()
+
+    def test_commented_config_backup_holds_the_original(self, tmp_path: Path) -> None:
+        path = self._install_kiro(tmp_path)
+
+        assert path.with_name("agent.json.bak").read_text(encoding="utf-8") == '// mine\n{"name": "a",}'
+
+    @pytest.mark.parametrize(("install", "key"), [("_install_pi", "url"), ("_install_antigravity", "serverUrl")])
+    def test_existing_entry_gets_the_current_url(self, tmp_path: Path, install: str, key: str) -> None:
+        path = {"_install_pi": tmp_path / "pi" / "mcp.json", "_install_antigravity": cli._antigravity_mcp_config_path()}
+        path[install].parent.mkdir(parents=True)
+        path[install].write_text(json.dumps({"mcpServers": {"memory": {key: "http://localhost:7000/mcp", "x": 1}}}))
+
+        getattr(self, install)(tmp_path)
+
+        assert json.loads(path[install].read_text(encoding="utf-8"))["mcpServers"]["memory"] == {
+            key: "http://localhost:8000/mcp",
+            "x": 1,
+        }
+
+    @pytest.mark.parametrize(("install", "key"), [("_install_pi", "url"), ("_install_antigravity", "serverUrl")])
+    def test_existing_entry_keeps_a_custom_url(self, tmp_path: Path, install: str, key: str) -> None:
+        path = {"_install_pi": tmp_path / "pi" / "mcp.json", "_install_antigravity": cli._antigravity_mcp_config_path()}
+        path[install].parent.mkdir(parents=True)
+        path[install].write_text(json.dumps({"mcpServers": {"memory": {key: "https://example.test/mcp", "x": 1}}}))
+
+        getattr(self, install)(tmp_path)
+
+        assert json.loads(path[install].read_text(encoding="utf-8"))["mcpServers"]["memory"] == {
+            key: "https://example.test/mcp",
+            "x": 1,
+        }
+
+    def test_new_config_gets_the_umask_default_mode(self, tmp_path: Path) -> None:
+        umask = os.umask(0o022)
+        try:
+            mode = self._install_pi(tmp_path).stat().st_mode & 0o777
+        finally:
+            os.umask(umask)
+
+        assert mode == 0o644
+
+    def test_read_only_config_stops_the_install(self, tmp_path: Path) -> None:
+        path = tmp_path / "pi" / "mcp.json"
+        path.parent.mkdir()
+        path.write_text("{}", encoding="utf-8")
+        path.chmod(0o444)
+
+        with pytest.raises(SystemExit, match="1"):
+            self._install_pi(tmp_path)
+
+        assert path.read_text(encoding="utf-8") == "{}"
+
+    def test_commented_claude_settings_keep_their_keys(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        settings = tmp_path / ".claude" / "settings.json"
+        settings.parent.mkdir()
+        settings.write_text('// mine\n{"model": "m"}', encoding="utf-8")
+        monkeypatch.setattr(cli.subprocess, "run", lambda *_a, **_kw: SimpleNamespace(returncode=0, stdout=""))
+
+        data = json.loads(self._install_claude(tmp_path).read_text(encoding="utf-8"))
+
+        assert data == {"model": "m", "permissions": {"allow": ["mcp__memory__*"]}}
+
+    @pytest.mark.parametrize("install", ["_install_kiro", "_install_antigravity", "_install_pi"])
+    def test_unparsable_config_stops_the_install_and_stays_unchanged(
+        self, tmp_path: Path, install: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = {
+            "_install_kiro": tmp_path / "agent.json",
+            "_install_antigravity": cli._antigravity_mcp_config_path(),
+            "_install_pi": tmp_path / "pi" / "mcp.json",
+        }
+        paths[install].parent.mkdir(parents=True, exist_ok=True)
+        paths[install].write_text('{"mcpServers": {', encoding="utf-8")
+
+        with pytest.raises(SystemExit, match="1"):
+            getattr(self, install)(tmp_path)
+
+        assert paths[install].read_text(encoding="utf-8") == '{"mcpServers": {'
+        assert "error: failed to update" in capsys.readouterr().err
+
+    def test_symlinked_config_keeps_the_link_and_its_mode(self, tmp_path: Path) -> None:
+        target = tmp_path / "dotfiles" / "mcp.json"
+        target.parent.mkdir()
+        target.write_text("{}", encoding="utf-8")
+        target.chmod(0o644)
+        link = tmp_path / "pi" / "mcp.json"
+        link.parent.mkdir()
+        link.symlink_to(target)
+
+        self._install_pi(tmp_path)
+
+        assert link.is_symlink()
+        assert target.stat().st_mode & 0o777 == 0o644
+        assert "memory" in json.loads(target.read_text(encoding="utf-8"))["mcpServers"]
+
+
 class TestUninstallCopilot:
     def test_removes_memory_servers_and_keeps_the_rest_of_the_jsonc_config(self, tmp_path: cli.Path) -> None:
         mcp_path = tmp_path / "mcp.json"
@@ -1470,6 +1605,23 @@ class TestInstallAntigravity:
 
         assert not any("add" in cmd for cmd in calls)
         assert "already configured in Antigravity" in capsys.readouterr().out
+
+    def test_commented_config_keeps_its_servers_without_agy(
+        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(cli.Path, "home", classmethod(lambda _cls: tmp_path))
+        monkeypatch.setattr(cli.shutil, "which", lambda _cmd: None)
+        monkeypatch.setattr(cli, "resolve_port", lambda: "8000")
+        mcp_path = cli._antigravity_mcp_config_path()
+        mcp_path.parent.mkdir(parents=True)
+        mcp_path.write_text('// mine\n{"mcpServers": {"github": {"serverUrl": "g"}}}', encoding="utf-8")
+
+        cli._cmd_install_antigravity()
+
+        assert json.loads(mcp_path.read_text(encoding="utf-8"))["mcpServers"] == {
+            "github": {"serverUrl": "g"},
+            "memory": {"serverUrl": "http://localhost:8000/mcp", "disabled": False},
+        }
 
 
 def test_settings_schema_prints_the_settings_json_schema(

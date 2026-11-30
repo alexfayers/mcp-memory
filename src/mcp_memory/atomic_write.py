@@ -8,17 +8,28 @@ import fcntl
 import json
 import os
 from pathlib import Path
-import tempfile
+import secrets
 
 
-def write_json_atomic(path: Path, data: object) -> None:
-    """Write ``data`` as JSON to ``path`` atomically (temp file + replace)."""
+def write_json_atomic(path: Path, data: object, indent: int | None = None, *, private: bool = True) -> None:
+    """Write ``data`` as JSON to ``path`` atomically (temp file + replace).
+
+    An existing file keeps its mode, and a read-only one is refused with ``PermissionError``.
+    A new file gets ``0600``, or the umask's default mode when not ``private``.
+    With ``indent``, the JSON is pretty-printed and ends with a newline.
+    """
+    if path.exists() and not os.access(path, os.W_OK):
+        msg = f"{path} is read-only"
+        raise PermissionError(msg)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    tmp_path = Path(tmp)
+    mode = path.stat().st_mode if path.exists() else None
+    tmp_path = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
+    fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if private else 0o666)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle)
+            handle.write(json.dumps(data, indent=indent) + ("" if indent is None else "\n"))
+        if mode is not None:
+            tmp_path.chmod(mode)
         tmp_path.replace(path)
     except OSError:
         tmp_path.unlink()
