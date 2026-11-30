@@ -12,8 +12,8 @@
 | src/mcp\_memory/atomic\_write.py                     |       25 |        3 |     88% |     23-25 |
 | src/mcp\_memory/audit.py                             |      192 |        1 |     99% |       437 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
-| src/mcp\_memory/cli.py                               |      813 |      102 |     87% |195, 202-205, 224-229, 247-260, 265-274, 307, 319, 373, 375, 568, 590-591, 608-610, 628-629, 636-637, 641-643, 718-720, 760, 793, 808-809, 824-825, 828-831, 837-840, 846-849, 945-946, 976-977, 1017-1018, 1046-1053, 1062-1064, 1112-1114, 1381, 1383, 1385, 1391-1393, 1417, 1419, 1425, 1427, 1430-1437 |
-| src/mcp\_memory/config.py                            |      246 |        3 |     99% |381-382, 516 |
+| src/mcp\_memory/cli.py                               |      809 |      102 |     87% |196, 203-206, 225-230, 248-261, 266-275, 308, 320, 374, 376, 569, 591-592, 609-611, 629-630, 637-638, 642-644, 719-721, 761, 794, 809-810, 825-826, 829-832, 838-841, 847-850, 946-947, 977-978, 1018-1019, 1047-1054, 1063-1065, 1112-1114, 1381, 1383, 1385, 1391-1393, 1417, 1419, 1425, 1427, 1430-1437 |
+| src/mcp\_memory/config.py                            |      257 |        3 |     99% |387-388, 522 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
 | src/mcp\_memory/dream.py                             |      571 |       13 |     98% |273, 361-363, 373-375, 685, 690, 735, 802, 942-943 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
@@ -29,7 +29,7 @@
 | src/mcp\_memory/migrations/\_\_init\_\_.py           |        0 |        0 |    100% |           |
 | src/mcp\_memory/migrations/runner.py                 |       32 |        4 |     88% |     24-27 |
 | src/mcp\_memory/migrations/schema.py                 |       23 |        0 |    100% |           |
-| src/mcp\_memory/models.py                            |       81 |        1 |     99% |        68 |
+| src/mcp\_memory/models.py                            |       82 |        1 |     99% |        70 |
 | src/mcp\_memory/nudge\_count.py                      |       32 |        0 |    100% |           |
 | src/mcp\_memory/path\_migration.py                   |      122 |        5 |     96% |63, 65, 91, 112-113 |
 | src/mcp\_memory/path\_resolver.py                    |       22 |        1 |     95% |        15 |
@@ -37,7 +37,7 @@
 | src/mcp\_memory/plan\_apply.py                       |       43 |        1 |     98% |        44 |
 | src/mcp\_memory/provenance\_backfill.py              |       26 |        0 |    100% |           |
 | src/mcp\_memory/relocate.py                          |       50 |        2 |     96% |     33-34 |
-| src/mcp\_memory/server.py                            |      707 |       36 |     95% |93-94, 135, 166, 543, 553, 589, 602, 693-695, 699, 793-794, 824-825, 833, 841, 857-858, 926-927, 941-942, 1141-1142, 1287, 1682-1683, 1689, 1724-1728, 1732 |
+| src/mcp\_memory/server.py                            |      707 |       36 |     95% |97-98, 139, 170, 540, 550, 586, 599, 690-692, 696, 790-791, 821-822, 830, 838, 854-855, 923-924, 938-939, 1138-1139, 1284, 1679-1680, 1686, 1721-1725, 1729 |
 | src/mcp\_memory/storage/\_\_init\_\_.py              |        5 |        0 |    100% |           |
 | src/mcp\_memory/storage/bootstrap.py                 |       37 |        0 |    100% |           |
 | src/mcp\_memory/storage/connection.py                |       69 |        0 |    100% |           |
@@ -65,7 +65,7 @@
 | src/mcp\_memory/tool\_names.py                       |        4 |        0 |    100% |           |
 | src/mcp\_memory/tool\_paths.py                       |       26 |        0 |    100% |           |
 | src/mcp\_memory/usefulness.py                        |       73 |        2 |     97% |     51-52 |
-| src/mcp\_memory/visualise.py                         |      190 |        5 |     97% |169, 241-242, 315, 319 |
+| src/mcp\_memory/visualise.py                         |      191 |        5 |     97% |174, 246-247, 320, 324 |
 | tests/\_\_init\_\_.py                                |       43 |        1 |     98% |        85 |
 | tests/conftest.py                                    |       68 |        0 |    100% |           |
 | tests/eval/\_\_init\_\_.py                           |        0 |        0 |    100% |           |
@@ -101,6 +101,7 @@
 | tests/test\_config.py                                |      128 |        0 |    100% |           |
 | tests/test\_database.py                              |     2145 |        1 |     99% |       630 |
 | tests/test\_db\_access.py                            |       13 |        0 |    100% |           |
+| tests/test\_docs\_parity.py                          |       21 |        0 |    100% |           |
 | tests/test\_dream.py                                 |      893 |        5 |     99% |506-507, 604, 1067, 1126 |
 | tests/test\_dream\_status.py                         |      262 |        0 |    100% |           |
 | tests/test\_export\_import.py                        |      335 |        0 |    100% |           |
@@ -124,8 +125,8 @@
 | tests/test\_tool\_schemas.py                         |       71 |        0 |    100% |           |
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
-| tests/test\_visualise.py                             |      708 |        0 |    100% |           |
-| **TOTAL**                                            | **19059** |  **470** | **98%** |           |
+| tests/test\_visualise.py                             |      713 |        0 |    100% |           |
+| **TOTAL**                                            | **19094** |  **470** | **98%** |           |
 
 
 ## Setup coverage badge
