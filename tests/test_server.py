@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from mcp_memory import dream, server
+from mcp_memory import config, dream, server
 from mcp_memory.config import get_max_observation_chars
 from mcp_memory.models import Relation
 from mcp_memory.path_resolver import normalize_path
@@ -617,9 +617,9 @@ class TestRuntimePolicyErrors:
         assert "from, relationType, to" in result["error"]
 
     def test_create_entities_returns_error_for_strict_project_scoped_user_preferences(
-        self, monkeypatch: pytest.MonkeyPatch, server_db: Storage
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch, server_db: Storage
     ) -> None:
-        monkeypatch.setenv("MCP_MEMORY_STRICT_POLICY", "true")
+        settings(strict_policy=True)
         result = tools.create_entities(
             "proj",
             [
@@ -1218,8 +1218,10 @@ class TestDedupedReads:
         server._get_db().connection.write("UPDATE observations SET provenance = NULL")
         assert obs_contents(self._search(3)["entities"][0]) == ["alpha needle"]
 
-    def test_full_text_for_include_seen_ttl_other_or_missing_window(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_DEDUPE_TURNS", "5")
+    def test_full_text_for_include_seen_ttl_other_or_missing_window(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(dedupe_turns=5)
         self._search(1)
         bare = tools.search_nodes("proj", "needle")
         full = [self._search(2, include_seen=True), self._search(7), self._search(2, "other"), bare]
@@ -1942,3 +1944,16 @@ class TestServe:
         monkeypatch.setattr(server.mcp, "run_streamable_http_async", fake_serve_http)
         asyncio.run(server._serve())
         assert served["port"] == 8123
+
+
+def test_prepare_paths_copies_the_state_files_and_warns_about_unread_variables(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    old = config.get_data_dir() / "dream-status.json"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("MCP_DREAM_ENABLED", "true")
+    with caplog.at_level("WARNING", logger="mcp-memory"):
+        server._prepare_paths()
+    assert (config.get_state_dir() / "dream-status.json").exists()
+    assert "MCP_DREAM_ENABLED" in caplog.text

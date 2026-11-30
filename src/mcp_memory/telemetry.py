@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import nudge_count
 from .atomic_write import write_json_atomic
-from .config import get_data_dir
+from .config import get_state_path
 from .eval import EvalReport, evaluate_cached_async
 from .models import VALID_RELATION_TYPES
 from .tool_names import MUTATING_TOOLS, SEARCH_TOOLS
@@ -334,7 +334,7 @@ class _IdleReporter:
         self._attempted_this_idle = False
 
     def _state_path(self) -> Path:
-        return get_data_dir() / self._state_file
+        return get_state_path(self._state_file)
 
     def _read_state(self) -> dict[str, Any]:
         try:

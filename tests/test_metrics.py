@@ -16,6 +16,7 @@ from mcp_memory.storage import open_writable
 from . import SeedEntity, seed_store
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from mcp_memory.storage import Storage
@@ -85,8 +86,10 @@ class TestRecord:
         assert options == {"compact": True, "match_all": False, "project": "p"}
         assert "query" not in options
 
-    def test_honours_disabled_flag(self, store: Storage, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_CALL_METRICS_ENABLED", "false")
+    def test_honours_disabled_flag(
+        self, settings: Callable[..., None], store: Storage, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(call_metrics_enabled=False)
         metrics.record(store, "search_nodes", {"query": "x"}, {"entities": []})
         assert store.connection.query_one("SELECT COUNT(*) AS n FROM tool_calls")["n"] == 0
 

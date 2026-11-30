@@ -7,7 +7,6 @@ from collections.abc import Callable
 import contextlib
 import itertools
 import json
-import os
 from pathlib import Path
 import re
 import shlex
@@ -29,7 +28,7 @@ from cline_hooks.core.vocabulary import (
 from cline_hooks.plugins.startup_blocks import StartupBlock
 
 from mcp_memory import api_client, nudge_count
-from mcp_memory.config import get_memory_url, get_workspace_markers
+from mcp_memory.config import get_memory_url, get_workspace_markers, load_settings
 from mcp_memory.hooks.recall import recall, surface
 from mcp_memory.hooks.review_tracker import (
     record_write,
@@ -125,31 +124,24 @@ _AUTO_REGISTER_UNKNOWN_NOTE = (
 )
 
 _DEFAULT_READ_ONLY_AGENT_TYPES = frozenset({"Explore", "Plan"})
-_READ_ONLY_AGENTS_ENV = "MCP_MEMORY_READONLY_AGENTS"
 
-_FILE_EDIT_TOOLS_ENV = "MCP_MEMORY_EDIT_TOOLS"
 _EDIT_TOOL_WEIGHT = 0.25
 
 _DEFAULT_WRAPPER_TOOLS = frozenset({"codemode"})
-_WRAPPER_TOOLS_ENV = "MCP_MEMORY_WRAPPER_TOOLS"
 
 _UNCOUNTED_TOOLS = BOOKKEEPING_TOOLS | SKILL_TOOLS | MESSAGE_TOOLS
-_UNCOUNTED_TOOLS_ENV = "MCP_MEMORY_UNCOUNTED_TOOLS"
 
-_ALLOW_SUBAGENT_WRITES_ENV = "MCP_MEMORY_ALLOW_SUBAGENT_WRITES"
 _SUBAGENT_WRITE_BLOCK = "Subagents MUST NOT write memory. Report this fact to your lead instead."
 
 
 def _blocks_subagent_write(kwargs: dict[str, object], is_write: bool) -> bool:
     """Return True if a memory write comes from a subagent while subagent writes are blocked."""
-    return is_write and is_subagent(kwargs) and not os.environ.get(_ALLOW_SUBAGENT_WRITES_ENV)
+    return is_write and is_subagent(kwargs) and not load_settings().allow_subagent_writes
 
 
 def _read_only_agent_types() -> frozenset[str]:
-    """Return the agent types exempt from the memory gate, including env overrides."""
-    raw = os.environ.get(_READ_ONLY_AGENTS_ENV, "")
-    extra = {name.strip() for name in raw.split(",") if name.strip()}
-    return _DEFAULT_READ_ONLY_AGENT_TYPES | extra
+    """Return the agent types exempt from the memory gate, including configured extras."""
+    return _DEFAULT_READ_ONLY_AGENT_TYPES | set(load_settings().readonly_agents)
 
 
 def _is_exempt_agent(agent_type: str) -> bool:
@@ -234,16 +226,12 @@ def _writes_task(project_scope: str, tool_name: str, parameters: dict[str, objec
 
 def _is_wrapper_tool(tool_name: str) -> bool:
     """Return True if a tool call only wraps inner tool calls, which are gated separately."""
-    raw = os.environ.get(_WRAPPER_TOOLS_ENV, "")
-    extra = {name.strip() for name in raw.split(",") if name.strip()}
-    return _extract_mcp_suffix(tool_name) in _DEFAULT_WRAPPER_TOOLS | extra
+    return _extract_mcp_suffix(tool_name) in _DEFAULT_WRAPPER_TOOLS | set(load_settings().wrapper_tools)
 
 
 def _is_bookkeeping_tool(tool_name: str) -> bool:
     """Return True if a tool only does harness bookkeeping and is not counted toward the gate."""
-    raw = os.environ.get(_UNCOUNTED_TOOLS_ENV, "")
-    extra = {name.strip() for name in raw.split(",") if name.strip()}
-    return _extract_mcp_suffix(tool_name) in _UNCOUNTED_TOOLS | extra
+    return _extract_mcp_suffix(tool_name) in _UNCOUNTED_TOOLS | set(load_settings().uncounted_tools)
 
 
 def _is_uncounted_call(tool_name: str, parameters: dict[str, object], kwargs: dict[str, object]) -> bool:
@@ -253,10 +241,8 @@ def _is_uncounted_call(tool_name: str, parameters: dict[str, object], kwargs: di
 
 
 def _file_edit_tool_names() -> frozenset[str]:
-    """Return file-edit tool names, including MCP_MEMORY_EDIT_TOOLS extras."""
-    raw = os.environ.get(_FILE_EDIT_TOOLS_ENV, "")
-    extra = {name.strip() for name in raw.split(",") if name.strip()}
-    return FILE_EDIT_TOOLS | extra
+    """Return file-edit tool names, including configured extras."""
+    return FILE_EDIT_TOOLS | set(load_settings().edit_tools)
 
 
 def _is_file_edit(tool_name: str) -> bool:

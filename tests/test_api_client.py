@@ -16,6 +16,7 @@ from mcp_memory.path_resolver import normalize_path
 from mcp_memory.storage import open_writable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from mcp_memory.storage import Storage
@@ -55,9 +56,14 @@ class TestRoute:
         [("true", "/usr/bin/pi", True), ("false", "/usr/bin/pi", False), ("true", None, False)],
     )
     def test_dream_heavy_reports_whether_the_heavy_tier_can_run(
-        self, value: str, backend: str | None, expected: bool, monkeypatch: pytest.MonkeyPatch
+        self,
+        value: str,
+        backend: str | None,
+        expected: bool,
+        monkeypatch: pytest.MonkeyPatch,
+        settings: Callable[..., None],
     ) -> None:
-        monkeypatch.setenv("MCP_DREAM_HEAVY_ENABLED", value)
+        settings(dream_heavy_enabled=value == "true")
         monkeypatch.setattr(dream, "_pi_bin", lambda: backend)
         monkeypatch.setattr(dream, "_claude_bin", lambda: None)
         assert api_client.call("dream-heavy") is expected

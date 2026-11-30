@@ -524,6 +524,7 @@ def test_failed_dream_pass_without_usage_sends_no_usage_keys(
     ],
 )
 def test_a_handled_dream_failure_reports_why_it_failed(
+    settings: Callable[..., None],
     cli: str,
     script: str,
     error_type: str,
@@ -535,9 +536,9 @@ def test_a_handled_dream_failure_reports_why_it_failed(
     agent_bin.write_text(f"#!/bin/sh\n{script}\n")
     agent_bin.chmod(0o755)
     monkeypatch.setattr(dream.shutil, "which", lambda name: str(agent_bin) if name == cli else None)
-    monkeypatch.setenv("MCP_DREAM_TIMEOUT", "1")
-    monkeypatch.setenv("MCP_DREAM_PI_MODEL_LIGHT", "p/m")
-    monkeypatch.setenv("MCP_DREAM_AGENT_DIR", str(tmp_path / "dream-agent"))
+    settings(dream_timeout=1.0)
+    settings(dream_pi_model_light="p/m")
+    settings(dream_agent_dir=str(tmp_path / "dream-agent"))
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))
     spec = dream.TierSpec("light", lambda: True, lambda: 0.0, lambda: 1.0, dream.run_dream_pass)
     asyncio.run(dream._run_claimed(spec))
@@ -559,7 +560,7 @@ def _break_prepass(monkeypatch: pytest.MonkeyPatch, _: Path) -> None:
 def _break_agent_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     (tmp_path / "file").write_text("")
     monkeypatch.setattr(dream.shutil, "which", lambda name: "/usr/bin/pi" if name == "pi" else None)
-    monkeypatch.setenv("MCP_DREAM_AGENT_DIR", str(tmp_path / "file" / "dream-agent"))
+    monkeypatch.setattr(dream, "get_dream_agent_dir", lambda: tmp_path / "file" / "dream-agent")
 
 
 @pytest.mark.parametrize(

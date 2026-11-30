@@ -9,7 +9,6 @@ import dataclasses
 import functools
 import inspect
 import logging
-import os
 from typing import TYPE_CHECKING, Annotated, Any, cast
 
 import anyio
@@ -22,7 +21,16 @@ from starlette.responses import Response
 from . import activity, backup, dream, metrics, provenance_backfill, telemetry, usefulness
 from .activity import record_tool
 from .api import register_api_routes
-from .config import get_backup_enabled, get_backup_interval_seconds, get_db_path, get_sweep_interval_seconds
+from .config import (
+    get_backup_enabled,
+    get_backup_interval_seconds,
+    get_config_path,
+    get_db_path,
+    get_sweep_interval_seconds,
+    migrate_paths,
+    resolve_port,
+    unread_env_names,
+)
 from .dedupe import dedupe_read
 from .models import (
     TRIGGER_ACTIONS,
@@ -1675,6 +1683,14 @@ async def _telemetry_loop() -> None:
             logger.exception("Usage telemetry failed")
 
 
+def _prepare_paths() -> None:
+    """Copy the state files and the dream agent directory to their new folders, and warn about unread variables."""
+    for kind, reason in migrate_paths().items():
+        logger.warning("Kept the old %s files in use: %s", kind, reason)
+    if names := unread_env_names():
+        logger.warning("Ignored %s: set them in %s instead", ", ".join(names), get_config_path())
+
+
 async def _serve() -> None:
     """Serve over streamable HTTP, running the maintenance sweep loop, backup loop and dream coordinator alongside.
 
@@ -1683,6 +1699,7 @@ async def _serve() -> None:
     spawned and cancelled per client session rather than once globally, which is wrong
     for a singleton periodic job. Cancelled cleanly on shutdown.
     """
+    await asyncio.to_thread(_prepare_paths)
     await asyncio.to_thread(_backfill_provenance_once)
     sweeper = asyncio.create_task(_sweep_loop())
     backer = asyncio.create_task(_backup_loop()) if get_backup_enabled() else None
@@ -1690,7 +1707,7 @@ async def _serve() -> None:
     dreamer = dream.start_coordinator()
     try:
         await mcp.run_streamable_http_async(
-            port=int(os.environ.get("MCP_MEMORY_PORT", "8000")),
+            port=int(resolve_port()),
             stateless_http=True,
             json_response=True,
         )

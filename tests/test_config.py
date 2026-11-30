@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from mcp_memory import config
+from mcp_memory.tool_paths import tool_dir
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class TestMemoryUrl:
@@ -31,174 +36,51 @@ class TestResolvePort:
         assert config.resolve_port() == expected
 
 
-class TestDreamConfig:
-    def test_disabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_ENABLED", raising=False)
-        assert config.get_dream_enabled() is False
+_FILE_SETTINGS = [
+    ("get_dream_enabled", "dream_enabled", False, True),
+    ("get_dream_idle_seconds", "dream_idle_seconds", 1800.0, 60.0),
+    ("get_dream_poll_seconds", "dream_poll_seconds", 300.0, 5.0),
+    ("get_dream_timeout", "dream_timeout", 300.0, 10.0),
+    ("get_dream_max_votes", "dream_max_votes", 15, 3),
+    ("get_dream_heavy_enabled", "dream_heavy_enabled", False, True),
+    ("get_dream_heavy_idle_seconds", "dream_heavy_idle_seconds", 5400.0, 60.0),
+    ("get_dream_heavy_poll_seconds", "dream_heavy_poll_seconds", 900.0, 5.0),
+    ("get_dream_heavy_timeout", "dream_heavy_timeout", 600.0, 30.0),
+    ("get_dream_heavy_max_ops", "dream_heavy_max_ops", 10, 2),
+    ("get_purge_enabled", "purge_enabled", False, True),
+    ("get_purge_grace_days", "purge_grace_days", 30, 7),
+    ("get_surfaced_retention_days", "surfaced_retention_days", -1, 7),
+    ("get_eval_cache_ttl_seconds", "eval_cache_ttl_seconds", 300, 60),
+    ("get_archive_enabled", "archive_enabled", True, False),
+    ("get_gc_enabled", "gc_enabled", False, True),
+    ("get_strict_policy_enabled", "strict_policy", False, True),
+    ("get_no_service", "no_service", False, True),
+]
 
-    @pytest.mark.parametrize("value", ["true", "1", "yes", "on", "TRUE"])
-    def test_enabled_by_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_DREAM_ENABLED", value)
-        assert config.get_dream_enabled() is True
 
-    @pytest.mark.parametrize("value", ["false", "0", "no", "off", "nonsense"])
-    def test_disabled_by_non_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_DREAM_ENABLED", value)
-        assert config.get_dream_enabled() is False
+class TestFileSettings:
+    @pytest.mark.parametrize(("getter", "key", "default", "value"), _FILE_SETTINGS)
+    def test_default_and_file_value(
+        self, settings: Callable[..., None], getter: str, key: str, default: object, value: object
+    ) -> None:
+        assert getattr(config, getter)() == default
+        settings(**{key: value})
+        assert getattr(config, getter)() == value
 
-    def test_idle_seconds_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_IDLE_SECONDS", raising=False)
-        assert config.get_dream_idle_seconds() == 1800.0
-        monkeypatch.setenv("MCP_DREAM_IDLE_SECONDS", "60")
-        assert config.get_dream_idle_seconds() == 60.0
-
-    def test_poll_seconds_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_POLL_SECONDS", raising=False)
-        assert config.get_dream_poll_seconds() == 300.0
-        monkeypatch.setenv("MCP_DREAM_POLL_SECONDS", "5")
-        assert config.get_dream_poll_seconds() == 5.0
-
-    def test_model_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_MODEL", raising=False)
+    @pytest.mark.parametrize(
+        ("getter", "key", "default"),
+        [
+            ("get_dream_model", "dream_model", "claude-sonnet-5-5"),
+            ("get_dream_heavy_model", "dream_heavy_model", "claude-opus-5-5"),
+        ],
+    )
+    def test_model_default_and_file_value(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch, getter: str, key: str, default: str
+    ) -> None:
         monkeypatch.setattr("llm_prompts.claude_models.resolve_model", lambda name: f"global.anthropic.{name}")
-        assert config.get_dream_model() == "global.anthropic.claude-sonnet-5-5"
-        monkeypatch.setenv("MCP_DREAM_MODEL", "some-model")
-        assert config.get_dream_model() == "some-model"
-
-    def test_timeout_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_TIMEOUT", raising=False)
-        assert config.get_dream_timeout() == 300.0
-        monkeypatch.setenv("MCP_DREAM_TIMEOUT", "10")
-        assert config.get_dream_timeout() == 10.0
-
-    def test_max_votes_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_MAX_VOTES", raising=False)
-        assert config.get_dream_max_votes() == 15
-        monkeypatch.setenv("MCP_DREAM_MAX_VOTES", "3")
-        assert config.get_dream_max_votes() == 3
-
-
-class TestDreamHeavyConfig:
-    def test_disabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_HEAVY_ENABLED", raising=False)
-        assert config.get_dream_heavy_enabled() is False
-
-    @pytest.mark.parametrize("value", ["true", "1", "yes", "on", "TRUE"])
-    def test_enabled_by_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_DREAM_HEAVY_ENABLED", value)
-        assert config.get_dream_heavy_enabled() is True
-
-    @pytest.mark.parametrize("value", ["false", "0", "no", "off", "nonsense"])
-    def test_disabled_by_non_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_DREAM_HEAVY_ENABLED", value)
-        assert config.get_dream_heavy_enabled() is False
-
-    def test_idle_seconds_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_HEAVY_IDLE_SECONDS", raising=False)
-        assert config.get_dream_heavy_idle_seconds() == 5400.0
-        monkeypatch.setenv("MCP_DREAM_HEAVY_IDLE_SECONDS", "60")
-        assert config.get_dream_heavy_idle_seconds() == 60.0
-
-    def test_poll_seconds_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_HEAVY_POLL_SECONDS", raising=False)
-        assert config.get_dream_heavy_poll_seconds() == 900.0
-        monkeypatch.setenv("MCP_DREAM_HEAVY_POLL_SECONDS", "5")
-        assert config.get_dream_heavy_poll_seconds() == 5.0
-
-    def test_model_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_HEAVY_MODEL", raising=False)
-        monkeypatch.setenv("MCP_DREAM_MODEL", "some-light-model")
-        monkeypatch.setattr("llm_prompts.claude_models.resolve_model", lambda name: f"global.anthropic.{name}")
-        assert config.get_dream_heavy_model() == "global.anthropic.claude-opus-5-5"
-        monkeypatch.setenv("MCP_DREAM_HEAVY_MODEL", "some-heavy-model")
-        assert config.get_dream_heavy_model() == "some-heavy-model"
-
-    def test_timeout_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_HEAVY_TIMEOUT", raising=False)
-        assert config.get_dream_heavy_timeout() == 600.0
-        monkeypatch.setenv("MCP_DREAM_HEAVY_TIMEOUT", "30")
-        assert config.get_dream_heavy_timeout() == 30.0
-
-    def test_max_ops_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_DREAM_HEAVY_MAX_OPS", raising=False)
-        assert config.get_dream_heavy_max_ops() == 10
-        monkeypatch.setenv("MCP_DREAM_HEAVY_MAX_OPS", "2")
-        assert config.get_dream_heavy_max_ops() == 2
-
-
-class TestPurgeConfig:
-    def test_disabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_PURGE_ENABLED", raising=False)
-        assert config.get_purge_enabled() is False
-
-    @pytest.mark.parametrize("value", ["true", "1", "yes", "on", "TRUE"])
-    def test_enabled_by_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_PURGE_ENABLED", value)
-        assert config.get_purge_enabled() is True
-
-    def test_grace_days_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_PURGE_GRACE_DAYS", raising=False)
-        assert config.get_purge_grace_days() == 30
-        monkeypatch.setenv("MCP_MEMORY_PURGE_GRACE_DAYS", "7")
-        assert config.get_purge_grace_days() == 7
-
-
-class TestSurfacedRetentionConfig:
-    def test_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_SURFACED_RETENTION_DAYS", raising=False)
-        assert config.get_surfaced_retention_days() == -1
-        monkeypatch.setenv("MCP_MEMORY_SURFACED_RETENTION_DAYS", "7")
-        assert config.get_surfaced_retention_days() == 7
-
-
-class TestEvalCacheTtlConfig:
-    def test_default_and_override(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_EVAL_CACHE_TTL_SECONDS", raising=False)
-        assert config.get_eval_cache_ttl_seconds() == 300
-        monkeypatch.setenv("MCP_MEMORY_EVAL_CACHE_TTL_SECONDS", "60")
-        assert config.get_eval_cache_ttl_seconds() == 60
-
-
-class TestArchiveConfig:
-    def test_archive_enabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_ARCHIVE_ENABLED", raising=False)
-        assert config.get_archive_enabled() is True
-
-    def test_archive_disabled_by_env(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_ARCHIVE_ENABLED", "false")
-        assert config.get_archive_enabled() is False
-
-
-class TestGcConfig:
-    def test_disabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_GC_ENABLED", raising=False)
-        assert config.get_gc_enabled() is False
-
-    @pytest.mark.parametrize("value", ["true", "1", "yes", "on", "TRUE"])
-    def test_enabled_by_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_GC_ENABLED", value)
-        assert config.get_gc_enabled() is True
-
-    @pytest.mark.parametrize("value", ["false", "0", "no", "off", "nonsense"])
-    def test_disabled_by_non_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_GC_ENABLED", value)
-        assert config.get_gc_enabled() is False
-
-
-class TestStrictPolicyConfig:
-    def test_disabled_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_STRICT_POLICY", raising=False)
-        assert config.get_strict_policy_enabled() is False
-
-    @pytest.mark.parametrize("value", ["true", "1", "yes", "on", "TRUE"])
-    def test_enabled_by_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_STRICT_POLICY", value)
-        assert config.get_strict_policy_enabled() is True
-
-    @pytest.mark.parametrize("value", ["false", "0", "no", "off", "nonsense"])
-    def test_disabled_by_non_truthy_env(self, value: str, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_STRICT_POLICY", value)
-        assert config.get_strict_policy_enabled() is False
+        assert getattr(config, getter)() == f"global.anthropic.{default}"
+        settings(**{key: "some-model"})
+        assert getattr(config, getter)() == "some-model"
 
 
 class TestWorkspaceMarkers:
@@ -234,3 +116,103 @@ class TestDetectServicePort:
         monkeypatch.setattr(config, "_LAUNCHD_PLIST", tmp_path / "absent.plist")
         monkeypatch.setattr(config, "_SYSTEMD_UNIT", tmp_path / "absent.service")
         assert config.detect_service_port() is None
+
+
+class TestSettingsFile:
+    def test_config_file_lives_in_the_config_folder(self) -> None:
+        assert config.get_config_path() == tool_dir("mcp-memory", "config") / "config.toml"
+
+    def test_reads_a_setting_from_the_file(self, settings: Callable[..., None]) -> None:
+        settings(dream_enabled=True, dream_idle_seconds=60)
+        assert config.get_dream_enabled() is True
+        assert config.get_dream_idle_seconds() == 60.0
+
+    def test_env_wins_over_the_file_for_a_kept_env_setting(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(backup_enabled=True, port=7000)
+        monkeypatch.setenv("MCP_MEMORY_BACKUP_ENABLED", "false")
+        monkeypatch.setenv("MCP_MEMORY_PORT", "7001")
+        assert config.get_backup_enabled() is False
+        assert config.resolve_port() == "7001"
+
+    def test_file_wins_over_the_installed_service_port(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("MCP_MEMORY_PORT", raising=False)
+        monkeypatch.setattr(config, "detect_service_port", lambda: "3000")
+        settings(port=7000)
+        assert config.resolve_port() == "7000"
+
+    @pytest.mark.parametrize(
+        ("name", "getter"), [("MCP_DREAM_ENABLED", "get_dream_enabled"), ("MCP_MEMORY_GC_ENABLED", "get_gc_enabled")]
+    )
+    def test_ignores_a_removed_env_setting(self, name: str, getter: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv(name, "true")
+        assert getattr(config, getter)() is False
+
+    def test_names_removed_env_settings_that_are_still_set(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MCP_DREAM_ENABLED", "true")
+        monkeypatch.setenv("MCP_MEMORY_GC_ENABLED", "true")
+        monkeypatch.setenv("MCP_MEMORY_PORT", "7001")
+        assert config.unread_env_names() == ["MCP_DREAM_ENABLED", "MCP_MEMORY_GC_ENABLED"]
+
+    def test_schema_lists_every_setting(self) -> None:
+        properties = config.Settings.model_json_schema()["properties"]
+        assert {"db_path", "port", "dream_enabled", "workspace_markers"} <= properties.keys()
+        assert properties["dream_enabled"]["default"] is False
+
+
+class TestStatePaths:
+    def test_new_path_in_the_state_folder(self) -> None:
+        assert config.get_state_path("dream-status.json") == tool_dir("mcp-memory", "state") / "dream-status.json"
+
+    def test_falls_back_to_the_old_path_beside_the_database(self) -> None:
+        old = config.get_data_dir() / "dream-status.json"
+        old.parent.mkdir(parents=True, exist_ok=True)
+        old.write_text("{}", encoding="utf-8")
+        assert config.get_state_path("dream-status.json") == old
+
+    def test_migrate_copies_state_and_dream_agent_and_keeps_the_old_files(self, tmp_path: Path) -> None:
+        old_state = config.get_data_dir() / "last-activity.json"
+        old_state.parent.mkdir(parents=True, exist_ok=True)
+        old_state.write_text('{"a": 1}', encoding="utf-8")
+        old_agent = tmp_path / "xdg" / "config" / "mcp-memory" / "dream-agent"
+        old_agent.mkdir(parents=True)
+        (old_agent / "settings.json").write_text("{}", encoding="utf-8")
+        config.migrate_paths()
+        assert (tool_dir("mcp-memory", "state") / "last-activity.json").read_text(encoding="utf-8") == '{"a": 1}'
+        assert (tool_dir("mcp-memory", "config") / "dream-agent" / "settings.json").exists()
+        assert old_state.exists()
+        assert (old_agent / "settings.json").exists()
+
+    def test_dream_agent_dir_falls_back_to_the_old_path(self, tmp_path: Path) -> None:
+        old_agent = tmp_path / "xdg" / "config" / "mcp-memory" / "dream-agent"
+        old_agent.mkdir(parents=True)
+        assert config.get_dream_agent_dir() == old_agent
+
+
+class TestAdoptEnvSettings:
+    def test_writes_removed_env_settings_to_the_file(self) -> None:
+        adopted = config.adopt_env_settings({
+            "MCP_DREAM_ENABLED": "true",
+            "MCP_DREAM_PI_EXTENSIONS": "a, b",
+            "MCP_MEMORY_GC_ENABLED": "1",
+            "HOME": "/x",
+        })
+        assert adopted == ["MCP_DREAM_ENABLED", "MCP_DREAM_PI_EXTENSIONS", "MCP_MEMORY_GC_ENABLED"]
+        assert config.get_dream_enabled() is True
+        assert config.get_gc_enabled() is True
+        assert config.load_settings().dream_pi_extensions == ["a", "b"]
+
+    def test_keeps_a_setting_already_in_the_file(self, settings: Callable[..., None]) -> None:
+        settings(dream_enabled=False)
+        assert config.adopt_env_settings({"MCP_DREAM_ENABLED": "true", "MCP_DREAM_TIMEOUT": "9"}) == [
+            "MCP_DREAM_TIMEOUT"
+        ]
+        assert config.get_dream_enabled() is False
+        assert config.get_dream_timeout() == 9.0
+
+    def test_skips_env_settings_and_invalid_values(self) -> None:
+        assert config.adopt_env_settings({"MCP_MEMORY_PORT": "1", "MCP_DREAM_TIMEOUT": "soon"}) == []
+        assert not config.get_config_path().exists()

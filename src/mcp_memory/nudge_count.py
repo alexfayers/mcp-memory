@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from .atomic_write import locked, write_json_atomic
-from .config import get_data_dir
+from .config import get_state_path
 
 _KINDS_KEY = "kinds"
 
@@ -24,7 +24,7 @@ class NudgeKind(StrEnum):
 
 def _state_path() -> Path:
     """Return the path to the count file, next to the memory database."""
-    return get_data_dir() / "memory-nudges.json"
+    return get_state_path("memory-nudges.json")
 
 
 def read() -> dict[str, int]:

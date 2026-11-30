@@ -35,14 +35,14 @@ mcp-memory import <file>          # merge projects from an export
 
 ## Config
 
-Settings are environment variables. The common ones:
+Settings are in `~/.config/mcp-memory/config.toml` (under `$XDG_CONFIG_HOME` when set). The common ones:
 
-- `MCP_MEMORY_DB_PATH`: the database file
-- `MCP_MEMORY_PORT`: the HTTP port
-- `MCP_MEMORY_NO_SERVICE`: when true, `setup-service` and `install` leave launchd and systemd alone. Use it when you run the server yourself
-- `MCP_DREAM_ENABLED`, `MCP_DREAM_HEAVY_ENABLED`: curate memory while idle
+- `db_path`: the database file. `MCP_MEMORY_DB_PATH` overrides it
+- `port`: the HTTP port. `MCP_MEMORY_PORT` overrides it
+- `no_service`: when true, `setup-service` and `install` leave launchd and systemd alone. Use it when you run the server yourself
+- `dream_enabled`, `dream_heavy_enabled`: curate memory while idle
 
-Re-run `mcp-memory setup-service` after a change.
+`mcp-memory settings schema` prints every setting. See [configuration](docs/configuration.md).
 
 ## As an llm-prompts overlay
 

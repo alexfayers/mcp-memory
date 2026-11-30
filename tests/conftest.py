@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 
 from cline_hooks.core import state as hook_state
@@ -18,6 +19,7 @@ from mcp_memory import (
 from mcp_memory.storage import open_writable
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from mcp_memory.storage import Storage
@@ -27,6 +29,28 @@ if TYPE_CHECKING:
 def _isolate_db_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Point the config-resolved database and its on-disk markers at a per-test directory."""
     monkeypatch.setenv("MCP_MEMORY_DB_PATH", str(tmp_path / "memory.db"))
+
+
+@pytest.fixture(autouse=True)
+def _isolate_tool_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Point the shared root and the XDG homes at a per-test directory, so config and state never leak between tests."""
+    monkeypatch.setenv("LLM_PROMPTS_HOME", str(tmp_path / "llm-prompts"))
+    for kind in ("CONFIG", "DATA", "STATE", "CACHE"):
+        monkeypatch.setenv(f"XDG_{kind}_HOME", str(tmp_path / "xdg" / kind.lower()))
+
+
+@pytest.fixture
+def settings() -> Callable[..., None]:
+    """Return a function that writes its keyword arguments to the config file, merged with earlier calls."""
+    values: dict[str, Any] = {}
+
+    def write(**updates: Any) -> None:
+        values.update(updates)
+        path = config.get_config_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{key} = {json.dumps(value)}\n" for key, value in values.items()), encoding="utf-8")
+
+    return write
 
 
 @pytest.fixture(autouse=True)

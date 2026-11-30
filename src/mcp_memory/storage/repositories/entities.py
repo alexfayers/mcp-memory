@@ -71,7 +71,7 @@ class EntityRepository:
         if get_strict_policy_enabled() and project != "global" and entity_type == "user-preferences":
             raise ValueError(
                 "Project-scoped 'user-preferences' entities are forbidden when "
-                "MCP_MEMORY_STRICT_POLICY is enabled; store them in global scope instead."
+                "strict_policy is enabled; store them in global scope instead."
             )
 
     def create(self, project: str, entities: list[dict[str, object]]) -> None:

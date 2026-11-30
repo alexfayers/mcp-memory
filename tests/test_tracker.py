@@ -2,22 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-from unittest.mock import patch
 
 from cline_hooks.core.state import set_hook_context
 import pytest
 
 from mcp_memory.hooks import tracker
-
-
-@pytest.fixture(autouse=True)
-def _sandbox_state(tmp_path: Path) -> Iterator[None]:
-    """Point the tracker's state file at a temp directory."""
-    with patch.object(tracker, "get_data_dir", return_value=tmp_path):
-        yield
 
 
 def _rewound(record: Callable[[], object]) -> None:

@@ -100,9 +100,10 @@ class TestRelocateDb:
 
 @pytest.fixture
 def shared_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Point HOME and the shared root at tmp_path, with no database path set."""
+    """Point HOME at tmp_path, with the default XDG folders and shared root and no database path set."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("LLM_PROMPTS_HOME", str(tmp_path / "shared"))
+    for name in ("LLM_PROMPTS_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"):
+        monkeypatch.delenv(name)
     monkeypatch.delenv("MCP_MEMORY_DB_PATH")
     return tmp_path
 
@@ -111,10 +112,10 @@ class TestDefaultDbPath:
     def test_ignores_env_override(self, shared_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("MCP_MEMORY_DB_PATH", "/tmp/custom.db")
         assert get_db_path() == Path("/tmp/custom.db")
-        assert get_default_db_path() == shared_home / "shared" / "mcp-memory" / "data" / "memory.db"
+        assert get_default_db_path() == shared_home / ".local" / "share" / "mcp-memory" / "memory.db"
 
     def test_the_old_database_stays_in_use_until_it_is_moved(self, shared_home: Path) -> None:
-        old = shared_home / ".local" / "share" / "mcp-memory" / "memory.db"
+        old = shared_home / ".local" / "share" / "llm-prompts" / "mcp-memory" / "data" / "memory.db"
         old.parent.mkdir(parents=True)
         _make_db(old)
         assert get_db_path() == old
@@ -122,7 +123,7 @@ class TestDefaultDbPath:
         _make_db(get_default_db_path())
         assert get_db_path() == get_default_db_path()
 
-    def test_a_new_install_uses_the_shared_root(self, shared_home: Path) -> None:
+    def test_a_new_install_uses_the_data_folder(self, shared_home: Path) -> None:
         assert get_db_path() == get_default_db_path()
 
 
@@ -158,10 +159,10 @@ class TestMigrateDbCommand:
         assert "already at the default location" in capsys.readouterr().out
         assert target.exists()
 
-    def test_moves_the_old_default_folder_to_the_shared_root_and_keeps_the_old_files(
+    def test_moves_the_old_default_folder_to_the_data_folder_and_keeps_the_old_files(
         self, shared_home: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        old = shared_home / ".local" / "share" / "mcp-memory"
+        old = shared_home / ".local" / "share" / "llm-prompts" / "mcp-memory" / "data"
         old.mkdir(parents=True)
         _make_db(old / "memory.db", 2)
         (old / "dream-status.json").write_text("{}", encoding="utf-8")
@@ -195,7 +196,7 @@ class TestMigrateDbCommand:
     def test_refuses_while_a_server_without_a_service_is_running(
         self, shared_home: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        old = shared_home / ".local" / "share" / "mcp-memory" / "memory.db"
+        old = shared_home / ".local" / "share" / "llm-prompts" / "mcp-memory" / "data" / "memory.db"
         old.parent.mkdir(parents=True)
         _make_db(old)
         monkeypatch.setattr(cli, "_detect_service_db_path", lambda: None)
@@ -210,7 +211,7 @@ class TestMigrateDbCommand:
     def test_restarts_the_service_on_the_old_database_when_the_move_fails(
         self, shared_home: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        old = shared_home / ".local" / "share" / "mcp-memory" / "memory.db"
+        old = shared_home / ".local" / "share" / "llm-prompts" / "mcp-memory" / "data" / "memory.db"
         old.parent.mkdir(parents=True)
         _make_db(old)
         _make_db(get_default_db_path())
