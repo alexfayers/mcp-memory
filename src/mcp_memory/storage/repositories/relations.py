@@ -76,7 +76,7 @@ class RelationRepository:
                     )
                 if get_strict_policy_enabled() and source_type == "task" and target_type == "project":
                     raise ValueError(
-                        "Direct task -> project relations are forbidden when MCP_MEMORY_STRICT_POLICY "
+                        "Direct task -> project relations are forbidden when strict_policy "
                         "is enabled; link the task to its feature with 'implements' instead."
                     )
                 relation_type = normalize_relation_type(relation.relation_type)

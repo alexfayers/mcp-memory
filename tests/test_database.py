@@ -25,6 +25,8 @@ from mcp_memory.storage.services.ids import get_entity_id, get_or_create_project
 from tests import obs_contents, obs_votes, soft_delete_store
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mcp_memory.storage import GraphResult, Storage
 
 
@@ -589,7 +591,6 @@ class TestPruneSurfaced:
         assert store.connection.query_one("SELECT COUNT(*) AS n FROM surfaced_entities")["n"] == 1
 
     def test_startup_keeps_old_surfacings_by_default(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_SURFACED_RETENTION_DAYS", raising=False)
         db_path = tmp_path / "memory.db"
         first = open_writable(db_path)
         first.telemetry.record_surfaced("search_nodes", "q", "old", [("proj", "task/a", 1)])
@@ -602,8 +603,10 @@ class TestPruneSurfaced:
         assert count == 1
         reopened.connection.close()
 
-    def test_startup_retention_respects_env_override(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_SURFACED_RETENTION_DAYS", "5")
+    def test_startup_retention_respects_env_override(
+        self, settings: Callable[..., None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(surfaced_retention_days=5)
         db_path = tmp_path / "memory.db"
         first = open_writable(db_path)
         first.telemetry.record_surfaced("search_nodes", "q", "old", [("proj", "task/a", 1)])
@@ -703,7 +706,6 @@ class TestArchiveStale:
         assert store.maintenance.archive_stale_entities(threshold_days=56) == []
 
     def test_startup_archives_stale_entities_by_default(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_ARCHIVE_ENABLED", raising=False)
         db_path = tmp_path / "memory.db"
         first = open_writable(db_path)
         first.entities.create(
@@ -719,8 +721,10 @@ class TestArchiveStale:
         assert reopened.reads.get_entity("proj", "e1").status == "archived"
         reopened.connection.close()
 
-    def test_startup_archives_nothing_when_disabled(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_ARCHIVE_ENABLED", "false")
+    def test_startup_archives_nothing_when_disabled(
+        self, settings: Callable[..., None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(archive_enabled=False)
         db_path = tmp_path / "memory.db"
         first = open_writable(db_path)
         first.entities.create(
@@ -1696,9 +1700,9 @@ class TestRelations:
             )
 
     def test_strict_policy_rejects_any_task_to_project_relation(
-        self, store: Storage, monkeypatch: pytest.MonkeyPatch
+        self, settings: Callable[..., None], store: Storage, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("MCP_MEMORY_STRICT_POLICY", "true")
+        settings(strict_policy=True)
         store.entities.create(
             "proj",
             [
@@ -1846,9 +1850,9 @@ class TestDeleteEntity:
             store.entities.delete("proj", "pattern/a")
 
     def test_strict_policy_rejects_project_scoped_user_preferences(
-        self, store: Storage, monkeypatch: pytest.MonkeyPatch
+        self, settings: Callable[..., None], store: Storage, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("MCP_MEMORY_STRICT_POLICY", "true")
+        settings(strict_policy=True)
         with pytest.raises(ValueError, match="Project-scoped 'user-preferences' entities are forbidden"):
             store.entities.create(
                 "proj",
@@ -2295,7 +2299,6 @@ class TestGcDownvotedOrphans:
         assert obs_contents(store.reads.get_entity("proj", "fresh")) == ["c"]
 
     def test_gc_disabled_by_default_on_boot(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_GC_ENABLED", raising=False)
         db_path = tmp_path / "boot.db"
         seed = open_writable(db_path)
         seed.entities.create("proj", [{"name": "e1", "entityType": "task", "observations": ["x"]}])
@@ -2304,14 +2307,15 @@ class TestGcDownvotedOrphans:
         reopened = open_writable(db_path)
         assert obs_contents(reopened.reads.get_entity("proj", "e1")) == ["x"]
 
-    def test_gc_runs_on_boot_when_enabled(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv("MCP_MEMORY_GC_ENABLED", raising=False)
+    def test_gc_runs_on_boot_when_enabled(
+        self, settings: Callable[..., None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         db_path = tmp_path / "boot.db"
         seed = open_writable(db_path)
         seed.entities.create("proj", [{"name": "e1", "entityType": "task", "observations": ["x"]}])
         self._downvote(seed, "proj", "e1", 10)
         seed.connection.close()
-        monkeypatch.setenv("MCP_MEMORY_GC_ENABLED", "true")
+        settings(gc_enabled=True)
         reopened = open_writable(db_path)
         reopened.maintenance.run_sweeps()
         assert self._is_reaped(reopened, "proj", "e1")

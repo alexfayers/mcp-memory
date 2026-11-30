@@ -35,6 +35,7 @@ from .eval_fixture import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
     from .eval_fixture import EvalFixture
@@ -242,7 +243,7 @@ class TestFullFixture:
         assert all(0.0 < getattr(report, metric) < 1.0 for metric in RANKING_METRICS)
 
     def test_archive_sweep_at_scale_spares_relevant_and_archives_the_rest(
-        self, fixture: EvalFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, settings: Callable[..., None], fixture: EvalFixture, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         fixture.db.connection.write("PRAGMA wal_checkpoint(TRUNCATE)")
         copy_path = tmp_path / "sweep-copy.db"
@@ -255,7 +256,7 @@ class TestFullFixture:
         }
         assert unprotected_resolved, "fixture has no unprotected resolved entity to archive"
 
-        monkeypatch.setenv("MCP_MEMORY_ARCHIVE_ENABLED", "true")
+        settings(archive_enabled=True)
         swept = open_writable(copy_path)
         swept.maintenance.run_sweeps()
         try:

@@ -17,6 +17,7 @@
 | `export` / `import` | Back up or merge projects |
 | `utils restore` | Replace the database with a backup |
 | `utils migrate-db` | Move the database to the default path |
+| `settings schema` | Print the JSON schema of the config file settings |
 
 ## install
 
@@ -24,7 +25,7 @@
 
 ## Service
 
-`setup-service` installs a launchd job on macOS or a systemd unit on Linux (needs sudo). Re-running it without `--port` keeps the installed service's port. With `MCP_MEMORY_NO_SERVICE` true it does nothing.
+`setup-service` installs a launchd job on macOS or a systemd unit on Linux (needs sudo). Re-running it without `--port` keeps the installed service's port. With `no_service` true in the config file it does nothing.
 
 It will not replace a `com.mcp-memory` job loaded from another plist, or on Linux an existing unit while `HOME` is not your real home.
 
@@ -35,7 +36,7 @@ It will not replace a `com.mcp-memory` job loaded from another plist, or on Linu
 | Stop | `launchctl bootout "gui/$(id -u)/com.mcp-memory"` | `sudo systemctl stop mcp-memory` |
 | Uninstall | stop, then delete the plist | `sudo systemctl disable --now mcp-memory`, delete the unit, `sudo systemctl daemon-reload` |
 
-Logs go to `mcp-memory.log` next to the database.
+Logs go to `mcp-memory.log` in the state folder.
 
 ## audit
 
@@ -85,7 +86,7 @@ Import only adds, so it is safe to re-run. An existing entity keeps its status, 
 mcp-memory utils restore <backup_file>
 ```
 
-Replaces the database with a backup. Stop the server first. Backups are in `MCP_MEMORY_BACKUP_DIR` as `<db name>-<UTC timestamp>.db`. The replaced database and its WAL files are copied there first, even when damaged.
+Replaces the database with a backup. Stop the server first. Backups are in `backup_dir` as `<db name>-<UTC timestamp>.db`. The replaced database and its WAL files are copied there first, even when damaged.
 
 ## migrate-db
 
@@ -98,8 +99,8 @@ Moves the database to the default path and repoints the service at it, so the ho
 - It stops the service, and reads the current path from it or from `--source`.
 - Until the move, the server and the hooks use the database at the old default path.
 - It refuses to overwrite a non-empty database, and stops if a server runs without a service.
-- With no service and `MCP_MEMORY_DB_PATH` set, it leaves that database in place.
-- A move from the old default `~/.local/share/mcp-memory` copies that folder's other files and keeps the old ones.
+- With no service and `MCP_MEMORY_DB_PATH` or `db_path` set, it leaves that database in place.
+- A move from the old default `~/.local/share/llm-prompts/mcp-memory/data` copies that folder's other files and keeps the old ones.
 - `llm-prompts update` runs it after an mcp-memory update.
 
 ## Visualiser

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from datetime import UTC, datetime
 import functools
 from importlib.metadata import version
@@ -51,12 +52,16 @@ class TestUtilsGroup:
 
 
 class TestEvalSinceHelp:
-    def test_describes_unlimited_retention_without_a_negative_day_count(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_SURFACED_RETENTION_DAYS", "-1")
+    def test_describes_unlimited_retention_without_a_negative_day_count(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(surfaced_retention_days=-1)
         assert "-1 days" not in _eval_since_help()
 
-    def test_names_the_window_when_retention_is_finite(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_SURFACED_RETENTION_DAYS", "30")
+    def test_names_the_window_when_retention_is_finite(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(surfaced_retention_days=30)
         assert "~30 days" in _eval_since_help()
 
 
@@ -77,14 +82,23 @@ class TestSetupServiceDispatch:
         assert cli._build_parser().parse_args(["setup-service"]).port == "3000"
 
 
-class TestNoServiceEnv:
-    @pytest.fixture(autouse=True, params=["1", "true", " Yes "])
-    def _installed(self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest) -> None:
+class TestNoService:
+    @pytest.fixture(autouse=True, params=["file", "shell"])
+    def _installed(
+        self,
+        tmp_path: cli.Path,
+        monkeypatch: pytest.MonkeyPatch,
+        request: pytest.FixtureRequest,
+        settings: Callable[..., None],
+    ) -> None:
         for name in ("_LAUNCHD_PLIST", "_SYSTEMD_UNIT", "_LEGACY_AGENT_PLIST", "_LEGACY_AGENT_UNIT"):
             path = tmp_path / name
             path.write_text("[Service]\nEnvironment=MCP_DREAM_ENABLED=true\n")
             monkeypatch.setattr(cli, name, path)
-        monkeypatch.setenv("MCP_MEMORY_NO_SERVICE", request.param)
+        if request.param == "file":
+            settings(no_service=True)
+        else:
+            monkeypatch.setenv("MCP_MEMORY_NO_SERVICE", "1")
         monkeypatch.setattr(cli.subprocess, "run", lambda cmd, **_kw: pytest.fail(f"ran {cmd}"))
 
     @pytest.mark.parametrize("system", ["Darwin", "Linux"])
@@ -96,7 +110,7 @@ class TestNoServiceEnv:
 
         cli.main()
 
-        assert "MCP_MEMORY_NO_SERVICE" in capsys.readouterr().err
+        assert "no_service" in capsys.readouterr().err
         assert cli._LEGACY_AGENT_PLIST.exists()
         assert cli._LEGACY_AGENT_UNIT.exists()
 
@@ -112,13 +126,15 @@ class TestNoServiceEnv:
         assert cli._LEGACY_AGENT_UNIT.exists()
 
 
-class TestSetupServiceKeepsInstalledDreamEnv:
+class TestSetupServiceKeepsInstalledEnv:
     @pytest.fixture(autouse=True)
     def _isolate(self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        for name in [k for k in os.environ if k.startswith("MCP_DREAM_") or k in cli._TELEMETRY_OPT_OUT_ENV]:
+        for name in [k for k in os.environ if k in cli._TELEMETRY_OPT_OUT_ENV]:
             monkeypatch.delenv(name)
         monkeypatch.setattr(cli, "_LAUNCHD_PLIST", tmp_path / "com.mcp-memory.plist")
         monkeypatch.setattr(cli, "_SYSTEMD_UNIT", tmp_path / "mcp-memory.service")
+        monkeypatch.setattr(cli, "_LEGACY_AGENT_PLIST", tmp_path / "com.memory-agent.plist")
+        monkeypatch.setattr(cli, "_LEGACY_AGENT_UNIT", tmp_path / "memory-agent.service")
         monkeypatch.setattr(cli, "_remove_legacy_agent_service", lambda: None)
 
     def _setup(
@@ -137,7 +153,7 @@ class TestSetupServiceKeepsInstalledDreamEnv:
         return captured["spec"]
 
     @pytest.mark.parametrize("system", ["Darwin", "Linux"])
-    def test_keeps_installed_values_unless_the_shell_sets_them_and_is_idempotent(
+    def test_moves_installed_and_shell_settings_to_the_config_file_and_is_idempotent(
         self, monkeypatch: pytest.MonkeyPatch, system: str
     ) -> None:
         installed = {"MCP_DREAM_ENABLED": "true", "MCP_DREAM_IDLE_SECONDS": "60", "MCP_AGENT_PORT": "1"}
@@ -145,9 +161,9 @@ class TestSetupServiceKeepsInstalledDreamEnv:
 
         spec = self._setup(monkeypatch, system, installed)
 
-        dream_env = {k: v for k, v in spec.env.items() if k.startswith("MCP_DREAM_")}
-        assert dream_env == {"MCP_DREAM_ENABLED": "true", "MCP_DREAM_IDLE_SECONDS": "900"}
-        assert "MCP_AGENT_PORT" not in spec.env
+        assert not [k for k in spec.env if k.startswith(("MCP_DREAM_", "MCP_AGENT_"))]
+        assert config.get_dream_enabled() is True
+        assert config.get_dream_idle_seconds() == 900.0
 
         render = cli._render_plist if system == "Darwin" else functools.partial(cli._render_systemd, user="u")
         (cli._LAUNCHD_PLIST if system == "Darwin" else cli._SYSTEMD_UNIT).write_text(render(spec, binary="/bin/m"))
@@ -167,7 +183,7 @@ class TestSetupServiceKeepsInstalledDreamEnv:
             "LLM_PROMPTS_NO_TELEMETRY": "0",
         }
 
-    def test_keeps_telemetry_opt_out_from_quoted_systemd_assignments(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_reads_quoted_systemd_assignments(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self._setup(monkeypatch, "Linux")
         cli._SYSTEMD_UNIT.write_text(
             "[Service]\nEnvironment=\"DO_NOT_TRACK=1\"\nEnvironment='MCP_DREAM_ENABLED=true'\n"
@@ -175,23 +191,21 @@ class TestSetupServiceKeepsInstalledDreamEnv:
 
         spec = self._setup(monkeypatch, "Linux")
 
-        assert {k: v for k, v in spec.env.items() if k in ("DO_NOT_TRACK", "MCP_DREAM_ENABLED")} == {
-            "DO_NOT_TRACK": "1",
-            "MCP_DREAM_ENABLED": "true",
-        }
+        assert spec.env["DO_NOT_TRACK"] == "1"
+        assert config.get_dream_enabled() is True
 
-    def test_keeps_kept_env_from_multi_assignment_systemd_lines(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_reads_multi_assignment_systemd_lines(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self._setup(monkeypatch, "Linux")
         assignments = '"PATH=/usr/bin" "DO_NOT_TRACK=1" LLM_PROMPTS_NO_TELEMETRY=1 \'MCP_DREAM_IDLE_SECONDS=60\''
         cli._SYSTEMD_UNIT.write_text(f"[Service]\nEnvironment={assignments}\n")
 
         spec = self._setup(monkeypatch, "Linux")
 
-        assert {k: v for k, v in spec.env.items() if k != "PATH" and k.startswith(("MCP_DREAM_", "DO_", "LLM_"))} == {
+        assert {k: v for k, v in spec.env.items() if k.startswith(("DO_", "LLM_"))} == {
             "DO_NOT_TRACK": "1",
             "LLM_PROMPTS_NO_TELEMETRY": "1",
-            "MCP_DREAM_IDLE_SECONDS": "60",
         }
+        assert config.get_dream_idle_seconds() == 60.0
         assert spec.env.get("PATH") != "/usr/bin"
 
     def test_keeps_kept_env_from_continued_systemd_lines(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -215,17 +229,18 @@ class TestSetupServiceKeepsInstalledDreamEnv:
 
         spec = self._setup(monkeypatch, "Linux")
 
-        assert spec.env["MCP_DREAM_ENABLED"] == "true"
+        assert config.get_dream_enabled() is True
         assert "DO_NOT_TRACK" not in spec.env
 
     @pytest.mark.parametrize("system", ["Darwin", "Linux"])
     @pytest.mark.parametrize("installed", [None, {}, {"MCP_AGENT_PORT": "1"}], ids=["absent", "no-env", "non-dream"])
-    def test_adds_no_dream_env_where_none_was_installed_or_set(
+    def test_writes_no_config_file_where_no_setting_was_installed_or_set(
         self, monkeypatch: pytest.MonkeyPatch, system: str, installed: dict[str, str] | None
     ) -> None:
         spec = self._setup(monkeypatch, system, installed)
 
         assert not [k for k in spec.env if k.startswith("MCP_DREAM_")]
+        assert not config.get_config_path().exists()
 
 
 def _agent_spec(env: dict[str, str]) -> cli._ServiceSpec:
@@ -286,95 +301,33 @@ class TestRemoveLegacyAgentService:
 
 
 class TestRetiredAgentDreamEnvMigration:
-    def _legacy_plist(self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, env: dict[str, str]) -> cli.Path:
-        plist = tmp_path / "com.memory-agent.plist"
-        plist.write_text(cli._render_plist(_agent_spec(env), binary="/bin/memory-agent"))
-        monkeypatch.setattr(cli, "_LEGACY_AGENT_PLIST", plist)
-        return plist
-
-    def _main_plist(self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch) -> cli.Path:
-        plist = tmp_path / "com.mcp-memory.plist"
-        plist.write_text(cli._render_plist(cli._memory_spec("3000", tmp_path / "m.db"), binary="/bin/mcp-memory"))
-        monkeypatch.setattr(cli, "_LAUNCHD_PLIST", plist)
-        return plist
-
-    def test_launchd_dream_env_moves_to_main_service_without_overwriting_and_reloads_once(
-        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch
+    @pytest.mark.parametrize("system", ["Darwin", "Linux"])
+    def test_moves_dream_env_to_the_config_file_below_the_installed_service_and_leaves_the_service(
+        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, system: str
     ) -> None:
-        legacy = self._legacy_plist(
-            tmp_path, monkeypatch, {"MCP_DREAM_ENABLED": "true", "MCP_DREAM_IDLE_SECONDS": "60", "MCP_AGENT_PORT": "1"}
-        )
-        monkeypatch.setenv("MCP_DREAM_IDLE_SECONDS", "900")
-        main = self._main_plist(tmp_path, monkeypatch)
-        monkeypatch.setattr(cli.platform, "system", lambda: "Darwin")
-        calls: list[list[str]] = []
-        monkeypatch.setattr(cli.subprocess, "run", lambda cmd, **_kw: calls.append(cmd))
+        darwin = system == "Darwin"
+        legacy = tmp_path / ("com.memory-agent.plist" if darwin else "memory-agent.service")
+        main = tmp_path / ("com.mcp-memory.plist" if darwin else "mcp-memory.service")
+        render = cli._render_plist if darwin else functools.partial(cli._render_systemd, user="u")
+        legacy_env = {"MCP_DREAM_ENABLED": "true", "MCP_DREAM_IDLE_SECONDS": "5"}
+        legacy.write_text(render(_agent_spec(legacy_env), binary="/bin/memory-agent"))
+        main.write_text(render(_agent_spec({"MCP_DREAM_IDLE_SECONDS": "60"}), binary="/bin/mcp-memory"))
+        before = main.read_bytes()
+        monkeypatch.setattr(cli, "_LEGACY_AGENT_PLIST" if darwin else "_LEGACY_AGENT_UNIT", legacy)
+        monkeypatch.setattr(cli, "_LAUNCHD_PLIST" if darwin else "_SYSTEMD_UNIT", main)
+        monkeypatch.setattr(cli.platform, "system", lambda: system)
 
-        cli._remove_legacy_agent_service()
+        cli._adopt_env_settings()
 
-        text = main.read_text()
-        assert "<key>MCP_DREAM_ENABLED</key>\n                <string>true</string>" in text
-        assert "<string>900</string>" in text
-        assert "<string>60</string>" not in text
-        assert "MCP_AGENT_PORT" not in text
-        assert not legacy.exists()
-        assert [c[1] for c in calls if str(main) in c or c[-1].endswith("com.mcp-memory")] == [
-            "bootout",
-            "bootstrap",
-            "kickstart",
-        ]
-
-        legacy.write_text(cli._render_plist(_agent_spec({"MCP_DREAM_ENABLED": "true"}), binary="/bin/memory-agent"))
-        calls.clear()
-        cli._remove_legacy_agent_service()
-        assert main.read_text() == text
-        assert not any("com.mcp-memory" in " ".join(c) for c in calls)
-
-    def test_systemd_dream_env_moves_to_main_unit_and_restarts(
-        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        legacy = tmp_path / "memory-agent.service"
-        legacy.write_text(
-            cli._render_systemd(_agent_spec({"MCP_DREAM_HEAVY_ENABLED": "true"}), binary="/bin/a", user="u")
-        )
-        main = tmp_path / "mcp-memory.service"
-        main.write_text(cli._render_systemd(cli._memory_spec("3000", tmp_path / "m.db"), binary="/bin/m", user="u"))
-        monkeypatch.setattr(cli, "_LEGACY_AGENT_UNIT", legacy)
-        monkeypatch.setattr(cli, "_SYSTEMD_UNIT", main)
-        monkeypatch.setattr(cli.platform, "system", lambda: "Linux")
-        calls: list[list[str]] = []
-
-        def fake_run(cmd: list[str], **kw: bytes) -> None:
-            calls.append(cmd)
-            if cmd[:2] == ["sudo", "tee"]:
-                main.write_bytes(kw["input"])
-
-        monkeypatch.setattr(cli.subprocess, "run", fake_run)
-
-        cli._remove_legacy_agent_service()
-
-        assert "Environment=MCP_DREAM_HEAVY_ENABLED=true" in main.read_text()
-        assert ["sudo", "systemctl", "restart", "mcp-memory.service"] in calls
-
-    def test_warns_instead_of_losing_dream_env_when_main_service_is_not_installed(
-        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        self._legacy_plist(tmp_path, monkeypatch, {"MCP_DREAM_ENABLED": "true"})
-        monkeypatch.setattr(cli, "_LAUNCHD_PLIST", tmp_path / "absent.plist")
-        monkeypatch.setattr(cli.platform, "system", lambda: "Darwin")
-        monkeypatch.setattr(cli.subprocess, "run", lambda *_a, **_kw: None)
-
-        cli._remove_legacy_agent_service()
-
-        assert "MCP_DREAM_ENABLED" in capsys.readouterr().err
+        assert main.read_bytes() == before
+        assert config.get_dream_enabled() is True
+        assert config.get_dream_idle_seconds() == 60.0
 
     @pytest.mark.parametrize("system", ["Darwin", "Linux"])
     @pytest.mark.parametrize("legacy_env", [{}, {"MCP_AGENT_PORT": "8001"}], ids=["no-env", "non-dream-env"])
     def test_retired_service_without_dream_env_leaves_dreaming_off(
         self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, system: str, legacy_env: dict[str, str]
     ) -> None:
-        for name in [k for k in os.environ if k.startswith("MCP_DREAM_")]:
-            monkeypatch.delenv(name)
         darwin = system == "Darwin"
         legacy = tmp_path / ("com.memory-agent.plist" if darwin else "memory-agent.service")
         main = tmp_path / ("com.mcp-memory.plist" if darwin else "mcp-memory.service")
@@ -388,6 +341,7 @@ class TestRetiredAgentDreamEnvMigration:
         calls: list[list[str]] = []
         monkeypatch.setattr(cli.subprocess, "run", lambda cmd, **_kw: calls.append(cmd))
 
+        cli._adopt_env_settings()
         cli._remove_legacy_agent_service()
 
         assert main.read_bytes() == before
@@ -979,12 +933,15 @@ class TestMemorySpec:
         assert spec.binary_name == "mcp-memory"
         assert spec.env["MCP_MEMORY_PORT"] == "3000"
         assert spec.env["MCP_MEMORY_DB_PATH"] == "/data/memory.db"
-        assert spec.log_path.name == "mcp-memory.log"
+        assert spec.log_path == config.get_state_dir() / "mcp-memory.log"
 
-    def test_propagates_gc_env_into_service(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_GC_ENABLED", "true")
+    def test_leaves_file_settings_out_of_the_service(
+        self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(gc_enabled=True, dream_enabled=True)
+        monkeypatch.setenv("MCP_DREAM_HEAVY_ENABLED", "true")
         spec = cli._memory_spec("3000", cli.Path("/data/memory.db"))
-        assert spec.env["MCP_MEMORY_GC_ENABLED"] == "true"
+        assert set(spec.env) <= {"MCP_MEMORY_DB_PATH", "MCP_MEMORY_PORT", "PATH", *cli._TELEMETRY_OPT_OUT_ENV}
 
     def test_bakes_path_so_spawned_claude_is_found(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("PATH", "/custom/bin:/usr/bin")
@@ -997,27 +954,6 @@ class TestMemorySpec:
         monkeypatch.setenv("PATH", f"{venv_bin}:{user_bin}")
         spec = cli._memory_spec("3000", cli.Path("/data/memory.db"))
         assert spec.env["PATH"] == str(user_bin)
-
-    def test_propagates_backup_env_into_service(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_BACKUP_ENABLED", "false")
-        monkeypatch.setenv("MCP_MEMORY_BACKUP_KEEP_DAILY", "3")
-        spec = cli._memory_spec("3000", cli.Path("/data/memory.db"))
-        assert spec.env["MCP_MEMORY_BACKUP_ENABLED"] == "false"
-        assert spec.env["MCP_MEMORY_BACKUP_KEEP_DAILY"] == "3"
-
-    def test_propagates_dream_env_into_service(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_DREAM_ENABLED", "false")
-        monkeypatch.setenv("MCP_DREAM_IDLE_SECONDS", "60")
-        spec = cli._memory_spec("3000", cli.Path("/data/memory.db"))
-        assert spec.env["MCP_DREAM_ENABLED"] == "false"
-        assert spec.env["MCP_DREAM_IDLE_SECONDS"] == "60"
-
-    def test_propagates_dream_heavy_env_into_service(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_DREAM_HEAVY_ENABLED", "true")
-        monkeypatch.setenv("MCP_DREAM_HEAVY_INTERVAL_SECONDS", "90")
-        spec = cli._memory_spec("3000", cli.Path("/data/memory.db"))
-        assert spec.env["MCP_DREAM_HEAVY_ENABLED"] == "true"
-        assert spec.env["MCP_DREAM_HEAVY_INTERVAL_SECONDS"] == "90"
 
     def test_propagates_telemetry_opt_out_env_into_service(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("DO_NOT_TRACK", "1")
@@ -1329,7 +1265,7 @@ class TestCmdRestore:
         assert "running" in capsys.readouterr().err
 
     def test_reports_a_current_database_that_cannot_be_preserved_without_blaming_the_backup(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, settings: Callable[..., None], capsys: pytest.CaptureFixture[str]
     ) -> None:
         source = tmp_path / "source.db"
         open_writable(source).connection.close()
@@ -1337,7 +1273,7 @@ class TestCmdRestore:
         config.get_db_path().write_bytes(b"damaged")
         blocker = tmp_path / "blocker"
         blocker.touch()
-        monkeypatch.setenv("MCP_MEMORY_BACKUP_DIR", str(blocker))
+        settings(backup_dir=str(blocker))
         with pytest.raises(SystemExit):
             self._restore(snapshot)
         err = capsys.readouterr().err
@@ -1483,3 +1419,12 @@ class TestInstallAntigravity:
 
         assert not any("add" in cmd for cmd in calls)
         assert "already configured in Antigravity" in capsys.readouterr().out
+
+
+def test_settings_schema_prints_the_settings_json_schema(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli.sys, "argv", ["mcp-memory", "settings", "schema"])
+    cli.main()
+    schema = json.loads(capsys.readouterr().out)
+    assert schema["properties"]["dream_enabled"]["default"] is False

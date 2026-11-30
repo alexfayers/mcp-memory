@@ -56,6 +56,8 @@ from mcp_memory.storage import open_writable
 from mcp_memory.tool_names import READ_ONLY_TOOLS
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from cline_hooks.core.plugin import HookResult
 
     from mcp_memory.storage import Storage
@@ -1600,8 +1602,10 @@ class TestReadOnlyAgentExemption:
         mock_increment.assert_not_called()
         assert result is None
 
-    def test_env_var_extends_allowlist(self, plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_READONLY_AGENTS", "code-reviewer, security-reviewer")
+    def test_env_var_extends_allowlist(
+        self, settings: Callable[..., None], plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(readonly_agents=["code-reviewer", "security-reviewer"])
         with patch("mcp_memory.hooks.plugin.should_block", return_value=True):
             result = plugin.on_hook(
                 "PreToolUse",
@@ -1657,8 +1661,10 @@ class TestSubagentMemoryWritesBlocked:
         result = plugin.on_hook("PreToolUse", task_id="t1", tool_name=f"mcp__memory__{tool}", parameters={})
         assert result is None or result.block is None
 
-    def test_flag_off_allows_subagent_write(self, plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_ALLOW_SUBAGENT_WRITES", "1")
+    def test_flag_off_allows_subagent_write(
+        self, settings: Callable[..., None], plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(allow_subagent_writes=True)
         result = plugin.on_hook(
             "PreToolUse",
             task_id="t1",
@@ -2115,8 +2121,10 @@ class TestFileEditsReducedWeight:
         assert result is not None
         assert result.block is not None
 
-    def test_env_var_extends_edit_tools(self, plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("MCP_MEMORY_EDIT_TOOLS", "apply_patch, str_replace")
+    def test_env_var_extends_edit_tools(
+        self, settings: Callable[..., None], plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        settings(edit_tools=["apply_patch", "str_replace"])
         with (
             patch("mcp_memory.hooks.plugin.clear"),
             patch("mcp_memory.hooks.plugin.reset"),
@@ -2148,9 +2156,9 @@ class TestFileEditsReducedWeight:
 
     @pytest.mark.parametrize("tool_name", ["codemode", "run_script"])
     def test_wrapper_tool_naming_a_memory_write_is_neither_gated_nor_counted(
-        self, plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch, tool_name: str
+        self, settings: Callable[..., None], plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch, tool_name: str
     ) -> None:
-        monkeypatch.setenv("MCP_MEMORY_WRAPPER_TOOLS", "batch, run_script")
+        settings(wrapper_tools=["batch", "run_script"])
         parameters = {"code": "await tools.mcp__memory__add_observations({})"}
         with (
             patch("mcp_memory.hooks.plugin.should_block", return_value=True),
@@ -2164,9 +2172,9 @@ class TestFileEditsReducedWeight:
 
     @pytest.mark.parametrize("tool_name", [*sorted(BOOKKEEPING_TOOLS | SKILL_TOOLS | MESSAGE_TOOLS), "other_tool"])
     def test_bookkeeping_tool_is_not_counted_but_still_gated(
-        self, plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch, tool_name: str
+        self, settings: Callable[..., None], plugin: MemoryPlugin, monkeypatch: pytest.MonkeyPatch, tool_name: str
     ) -> None:
-        monkeypatch.setenv("MCP_MEMORY_UNCOUNTED_TOOLS", "note_tool, other_tool")
+        settings(uncounted_tools=["note_tool", "other_tool"])
         with (
             patch("mcp_memory.hooks.plugin.has_edited", return_value=True),
             patch("mcp_memory.hooks.plugin.should_block", return_value=True),

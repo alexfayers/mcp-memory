@@ -33,13 +33,19 @@ from . import api_client
 from .backup import restore_backup
 from .config import (
     _DEFAULT_PORT,
+    LOG_NAME,
+    Settings,
+    adopt_env_settings,
     get_backup_dir,
+    get_config_path,
     get_db_path,
     get_default_db_path,
     get_memory_url,
     get_no_service,
     get_old_default_db_path,
+    get_state_dir,
     get_surfaced_retention_days,
+    load_settings,
     resolve_port,
 )
 from .jsonc import load_jsonc_object
@@ -68,11 +74,10 @@ _LEGACY_AGENT_UNIT = Path("/etc/systemd/system/memory-agent.service")
 _LEGACY_AGENT_SERVERS = ("memory-agent", "memory_agent")
 _OWN_SERVER_URL_RE = re.compile(r"http://(?:localhost|127\.0\.0\.1):\d+/mcp(?![\w/.-])")
 _TELEMETRY_OPT_OUT_ENV = ("DO_NOT_TRACK", "LLM_PROMPTS_NO_TELEMETRY")
-_KEPT_ENV_NAME_RE = re.compile("|".join([r"MCP_DREAM_\w+", *_TELEMETRY_OPT_OUT_ENV]))
+_INSTALLED_ENV_NAME_RE = re.compile("|".join([r"MCP_\w+", *_TELEMETRY_OPT_OUT_ENV]))
 _PLIST_ENV_RE = re.compile(r"<key>(\w+)</key>\s*<string>([^<]*)</string>")
 _SYSTEMD_ENV_LINE_RE = re.compile(r"^[ \t]*Environment[ \t]*=(.*)$", re.MULTILINE)
 _SYSTEMD_CONTINUATION_RE = re.compile(r"\\\n(?:[ \t]*[#;].*\n)*")
-_PLIST_ENV_START_RE = re.compile(r"<key>EnvironmentVariables</key>\s*<dict>\n")
 
 
 @dataclass(frozen=True)
@@ -93,15 +98,7 @@ class _ServiceSpec:
 def _memory_spec(port: str, db_path: Path) -> _ServiceSpec:
     """Service spec for the mcp-memory data server."""
     env = {"MCP_MEMORY_DB_PATH": str(db_path), "MCP_MEMORY_PORT": port}
-    # Carry any soft-delete purge, GC, backup, and surfaced-retention settings through so
-    # `MCP_MEMORY_PURGE_*/MCP_MEMORY_GC_*/MCP_MEMORY_BACKUP_*/MCP_MEMORY_SURFACED_RETENTION_DAYS
-    # mcp-memory setup-service` sticks in the installed service.
-    env.update({k: v for k, v in os.environ.items() if k.startswith("MCP_MEMORY_PURGE_")})
-    env.update({k: v for k, v in os.environ.items() if k.startswith("MCP_MEMORY_GC_")})
-    env.update({k: v for k, v in os.environ.items() if k.startswith("MCP_MEMORY_BACKUP_")})
-    if "MCP_MEMORY_SURFACED_RETENTION_DAYS" in os.environ:
-        env["MCP_MEMORY_SURFACED_RETENTION_DAYS"] = os.environ["MCP_MEMORY_SURFACED_RETENTION_DAYS"]
-    env.update({k: v for k, v in os.environ.items() if k.startswith("MCP_DREAM_") or k in _TELEMETRY_OPT_OUT_ENV})
+    env.update({k: v for k, v in os.environ.items() if k in _TELEMETRY_OPT_OUT_ENV})
     path = user_path()
     if path:
         env["PATH"] = path
@@ -112,7 +109,7 @@ def _memory_spec(port: str, db_path: Path) -> _ServiceSpec:
         description="mcp-memory server",
         port=port,
         env=env,
-        log_path=db_path.parent / "mcp-memory.log",
+        log_path=get_state_dir() / LOG_NAME,
         plist_path=_LAUNCHD_PLIST,
         systemd_unit=_SYSTEMD_UNIT,
     )
@@ -278,8 +275,8 @@ def _setup_service_from_spec(spec: _ServiceSpec) -> None:
 
 
 def _parse_plist_kept_env(content: str) -> dict[str, str]:
-    """Return the kept env (MCP_DREAM_* and telemetry opt-out) set in a launchd plist."""
-    return {k: v for k, v in _PLIST_ENV_RE.findall(content) if _KEPT_ENV_NAME_RE.fullmatch(k)}
+    """Return the MCP_* and telemetry opt-out env set in a launchd plist."""
+    return {k: v for k, v in _PLIST_ENV_RE.findall(content) if _INSTALLED_ENV_NAME_RE.fullmatch(k)}
 
 
 def _split_assignments(line: str) -> list[str]:
@@ -291,14 +288,14 @@ def _split_assignments(line: str) -> list[str]:
 
 
 def _parse_systemd_kept_env(content: str) -> dict[str, str]:
-    """Return the kept env set in a systemd unit, across quoted, unquoted, multi-assignment and continued lines."""
+    """Return the MCP_* and telemetry opt-out env set in a systemd unit, across quoted, multi and continued lines."""
     assignments = (
         assignment
         for line in _SYSTEMD_ENV_LINE_RE.findall(_SYSTEMD_CONTINUATION_RE.sub(" ", content))
         for assignment in _split_assignments(line)
     )
     pairs = (assignment.partition("=") for assignment in assignments)
-    return {key: value for key, _, value in pairs if _KEPT_ENV_NAME_RE.fullmatch(key)}
+    return {key: value for key, _, value in pairs if _INSTALLED_ENV_NAME_RE.fullmatch(key)}
 
 
 def _kept_env_files(system: str) -> tuple[Path, Path, Callable[[str], dict[str, str]]] | None:
@@ -311,63 +308,39 @@ def _kept_env_files(system: str) -> tuple[Path, Path, Callable[[str], dict[str, 
 
 
 def _read_kept_env(path: Path, parse: Callable[[str], dict[str, str]]) -> dict[str, str]:
-    """Read the MCP_DREAM_* and telemetry opt-out env from a service file, or {} when it is absent."""
+    """Read the MCP_* and telemetry opt-out env from a service file, or {} when it is absent."""
     return parse(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def _keep_installed_env(spec: _ServiceSpec) -> _ServiceSpec:
-    """Keep MCP_DREAM_* and telemetry opt-out env already in the installed service unless the spec sets them."""
+    """Keep the telemetry opt-out env already in the installed service unless the spec sets it."""
     files = _kept_env_files(platform.system())
     if not files:
         return spec
     env = dict(spec.env)
     for key, value in _read_kept_env(files[1], files[2]).items():
-        env.setdefault(key, value)
+        if key in _TELEMETRY_OPT_OUT_ENV:
+            env.setdefault(key, value)
     return replace(spec, env=env)
 
 
-def _migrate_legacy_dream_env() -> None:
-    """Copy MCP_DREAM_* from the retired memory-agent service into the installed mcp-memory service.
+def _adopt_env_settings() -> None:
+    """Move the settings that removed variables set, in the shell or a service file, to the config file.
 
-    Values already set on the mcp-memory service are kept. Reloads it only when something was added.
+    The shell wins over the installed service, which wins over the retired memory-agent service.
+    A setting the config file already has is kept.
     """
-    system = platform.system()
-    files = _kept_env_files(system)
-    if not files:
-        return
-    legacy, main, parse = files
-    legacy_env = _read_kept_env(legacy, parse)
-    if not legacy_env:
-        return
-    if not main.exists():
-        print(
-            f"Warning: no mcp-memory service for the retired {', '.join(legacy_env)}; set them, run setup-service",
-            file=sys.stderr,
-        )
-        return
-    content = main.read_text(encoding="utf-8")
-    current = parse(content)
-    missing = {key: value for key, value in legacy_env.items() if key not in current}
-    if not missing:
-        return
-    if system == "Darwin":
-        main.write_text(
-            _PLIST_ENV_START_RE.sub(lambda m: f"{m.group(0)}{_plist_env_entries(missing)}\n", content, count=1)
-        )
-        _reload_launchd(main, _LAUNCHD_LABEL)
-    else:
-        updated = content.replace("[Service]\n", f"[Service]\n{_systemd_env_lines(missing)}\n", 1)
-        subprocess.run(["sudo", "tee", str(main)], input=updated.encode(), capture_output=True, check=True)
-        subprocess.run(["sudo", "systemctl", "daemon-reload"], check=True)
-        subprocess.run(["sudo", "systemctl", "restart", main.name], check=True)
-    print(f"Moved {', '.join(missing)} from the retired memory-agent service to {main}")
+    files = _kept_env_files(platform.system())
+    legacy, installed = (_read_kept_env(files[0], files[2]), _read_kept_env(files[1], files[2])) if files else ({}, {})
+    adopted = adopt_env_settings({**legacy, **installed, **os.environ})
+    if adopted:
+        print(f"Moved {', '.join(adopted)} to {get_config_path()}")
 
 
 def _remove_legacy_agent_service() -> None:
     """Stop and delete the retired memory-agent service, if one is installed."""
     if get_no_service():
         return
-    _migrate_legacy_dream_env()
     system = platform.system()
     if system == "Darwin" and _LEGACY_AGENT_PLIST.exists():
         subprocess.run(
@@ -386,8 +359,9 @@ def _remove_legacy_agent_service() -> None:
 
 def _cmd_setup_service(args: argparse.Namespace) -> None:
     """Handle the setup-service subcommand."""
+    _adopt_env_settings()
     if get_no_service():
-        print("MCP_MEMORY_NO_SERVICE is set, so no background service was installed", file=sys.stderr)
+        print(f"no_service is set in {get_config_path()}, so no background service was installed", file=sys.stderr)
         return
     _setup_service_from_spec(_keep_installed_env(_memory_spec(args.port, Path(args.db_path).expanduser())))
     _remove_legacy_agent_service()
@@ -589,7 +563,7 @@ def _copy_old_default_folder(source: Path, target: Path) -> None:
     database = {old.name, *(f"{old.name}{suffix}" for suffix in SIDECAR_SUFFIXES)}
     children = sorted(child for child in old.parent.iterdir() if child.name not in database)
     copies = [(child, target.parent / child.name) for child in children]
-    failures = migrate(target.parent.parent, copies)
+    failures = migrate({"data": target.parent}, copies)
     if failures:
         raise OSError("; ".join(failures.values()))
 
@@ -602,8 +576,8 @@ def _cmd_migrate_db(args: argparse.Namespace) -> None:
         detected = _detect_service_db_path()
         if detected:
             source = Path(detected).expanduser()
-        elif os.environ.get("MCP_MEMORY_DB_PATH"):
-            print(f"MCP_MEMORY_DB_PATH is set, so its database stays at {get_db_path()}")
+        elif load_settings().db_path:
+            print(f"MCP_MEMORY_DB_PATH or db_path is set, so its database stays at {get_db_path()}")
             return
         else:
             source = get_db_path()
@@ -1313,12 +1287,18 @@ def _build_parser() -> argparse.ArgumentParser:
     setup.add_argument(
         "--port",
         default=resolve_port(),
-        help=f"HTTP port (default: MCP_MEMORY_PORT, else the installed service's port, else {_DEFAULT_PORT})",
+        help=(
+            "HTTP port (default: MCP_MEMORY_PORT, else port in the config file,"
+            f" else the installed service's port, else {_DEFAULT_PORT})"
+        ),
     )
     setup.add_argument(
         "--db-path",
         default=str(get_db_path()),
-        help="Database path (default: MCP_MEMORY_DB_PATH, else mcp-memory/data/memory.db in the llm-prompts root)",
+        help=(
+            "Database path (default: MCP_MEMORY_DB_PATH, else db_path in the config file,"
+            " else memory.db in the data folder)"
+        ),
     )
 
     sub.add_parser("restart", help="Restart the running background service")
@@ -1328,6 +1308,10 @@ def _build_parser() -> argparse.ArgumentParser:
     dream.add_argument("--wait", action="store_true", help="Wait for the pass to finish and print its result")
 
     _add_utils_parser(sub)
+
+    settings = sub.add_parser("settings", help="Show the settings of the config file")
+    settings_sub = settings.add_subparsers(dest="settings_command", required=True)
+    settings_sub.add_parser("schema", help="Print the JSON schema of the config file settings")
 
     export_cmd = sub.add_parser("export", help="Export the entire memory database to a JSON file")
     export_cmd.add_argument("output_path")
@@ -1391,6 +1375,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _cmd_install(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
     """Dispatch the `install` subcommand to its target-specific handler."""
+    _adopt_env_settings()
     _remove_legacy_agent_service()
     if args.target == "claude-code":
         _cmd_install_claude_code()
@@ -1434,6 +1419,8 @@ def main() -> None:
         _cmd_dream(args)
     elif args.command == "utils":
         _cmd_utils(args)
+    elif args.command == "settings":
+        print(json.dumps(Settings.model_json_schema(), indent=2))
     elif args.command == "export":
         _cmd_export(args)
     elif args.command == "import":

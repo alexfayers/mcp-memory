@@ -9,6 +9,8 @@ import pytest
 from mcp_memory.plan_apply import apply_safe_steps, archive_stale
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mcp_memory.storage import Storage
 
 
@@ -53,8 +55,10 @@ class TestApplySafeSteps:
         assert apply_safe_steps(store, steps) == ["[proj/Plain] - renamed to task/Plain: because (auto)"]
 
 
-def test_archive_stale_does_nothing_when_disabled(store: Storage, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MCP_MEMORY_ARCHIVE_ENABLED", "0")
+def test_archive_stale_does_nothing_when_disabled(
+    settings: Callable[..., None], store: Storage, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings(archive_enabled=False)
     _add(store, "task/old")
     store.entities.set_status("proj", "task/old", "resolved")
     with store.connection.transaction():

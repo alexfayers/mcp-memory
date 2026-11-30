@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
@@ -118,11 +119,11 @@ class TestPruneBackups:
 
 class TestBackupDatabase:
     def test_backs_up_into_the_configured_dir_and_prunes_old_backups(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, settings: Callable[..., None]
     ) -> None:
         _make_db(get_db_path())
         backup_dir = tmp_path / "elsewhere"
-        monkeypatch.setenv("MCP_MEMORY_BACKUP_DIR", str(backup_dir))
+        settings(backup_dir=str(backup_dir))
         backup_dir.mkdir()
         stale = _touch(backup_dir, datetime.now(UTC) - timedelta(days=800))
 
@@ -143,11 +144,9 @@ class TestSaveTranscript:
         assert json.loads(first) == {"type": "dream_prompt", "prompt": "the prompt"}
         assert second == '{"type":"result"}'
 
-    def test_prunes_old_transcripts_of_the_same_tier_only(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_prunes_old_transcripts_of_the_same_tier_only(self, tmp_path: Path, settings: Callable[..., None]) -> None:
         backup_dir = tmp_path / "backups"
-        monkeypatch.setenv("MCP_MEMORY_BACKUP_DIR", str(backup_dir))
+        settings(backup_dir=str(backup_dir))
         backup_dir.mkdir()
         old = datetime.now(UTC) - timedelta(days=800)
         stale = _touch(backup_dir, old, "dream-heavy", ".jsonl")

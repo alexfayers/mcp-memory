@@ -28,6 +28,7 @@ from .atomic_write import write_json_atomic
 from .audit import audit_graph, propose_plan
 from .config import (
     get_backup_enabled,
+    get_config_path,
     get_db_path,
     get_dream_agent_dir,
     get_dream_enabled,
@@ -1076,7 +1077,11 @@ async def _run_pi_pass(pi_bin: str, spec: PassSpec) -> SpawnResult:
             lambda out: parse_pi_result(out, duration_ms=round((time.monotonic() - started) * 1000)), stdout
         )
     except DreamModelNotFoundError:
-        logger.warning("pi could not find dream model %s, add its provider extension to MCP_DREAM_PI_EXTENSIONS", model)
+        logger.warning(
+            "pi could not find dream model %s, add its provider extension to dream_pi_extensions in %s",
+            model,
+            get_config_path(),
+        )
         return await _run_claude_fallback(spec, "pi model not found", "model_not_found")
     except DreamAgentError as exc:
         return _failed_spawn(str(exc), exc.error_type)

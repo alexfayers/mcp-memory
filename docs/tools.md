@@ -31,7 +31,7 @@ Reads sort observations by vote and trim them to the character budget. Each obse
 | `merge_observations` | Fold one observation into another in the same entity. The higher vote score stays |
 | `create_relations` | Create relations. Skips duplicates, and brings back a deleted one |
 | `delete_relation` / `restore_relation` | Soft-delete or restore one relation. Restore fails on a relation that never existed |
-| `set_entity_status` | Set or clear a status. A resolved entity left untouched archives itself (`MCP_MEMORY_ARCHIVE_ENABLED`) |
+| `set_entity_status` | Set or clear a status. A resolved entity left untouched archives itself (`archive_enabled`) |
 | `vote` | Vote on an entity or one observation. Votes change ranking but never hide anything |
 | `rename_entity` | Rename in place. A new type prefix changes the type |
 | `merge_entities` | Fold a duplicate entity into another in the same project. Observations are copied, relations repointed and the higher vote kept. The source is soft-deleted |
