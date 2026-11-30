@@ -21,7 +21,7 @@
 
 ## install
 
-`mcp-memory install <target>` registers the server with an agent at `http://localhost:<port>/mcp`. `mcp-memory install --help` lists the targets and the port default.
+`mcp-memory install <target>` registers the server with an agent at the configured `url`, or `http://localhost:<port>/mcp` when no `url` is set. `mcp-memory install --help` lists the targets.
 
 ## Service
 

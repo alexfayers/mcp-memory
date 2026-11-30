@@ -10,8 +10,6 @@ import json
 from pathlib import Path
 import re
 import shlex
-import socket
-from urllib.parse import urlparse
 
 from cline_hooks.core.parameters import FileEditParameters, ReadParameters, ShellParameters
 from cline_hooks.core.plugin import HookResult, HooksPlugin, collect_contributions, hookimpl, hookspec, is_subagent
@@ -28,7 +26,7 @@ from cline_hooks.core.vocabulary import (
 from cline_hooks.plugins.startup_blocks import StartupBlock
 
 from mcp_memory import api_client, nudge_count
-from mcp_memory.config import get_memory_url, get_workspace_markers, load_settings
+from mcp_memory.config import get_memory_url, get_workspace_markers, is_server_reachable, load_settings
 from mcp_memory.hooks.recall import recall, surface
 from mcp_memory.hooks.review_tracker import (
     record_write,
@@ -536,13 +534,7 @@ _LIVENESS_TIMEOUT_SECONDS = 1.0
 
 def _is_memory_server_reachable() -> bool:
     """Return True if a process is accepting connections on the memory server's host:port."""
-    parsed = urlparse(get_memory_url())
-    host, port = parsed.hostname or "localhost", parsed.port or 80
-    try:
-        with socket.create_connection((host, port), timeout=_LIVENESS_TIMEOUT_SECONDS):
-            return True
-    except OSError:
-        return False
+    return is_server_reachable(_LIVENESS_TIMEOUT_SECONDS)
 
 
 def _server_runs_heavy_dreams() -> bool:

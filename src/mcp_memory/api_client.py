@@ -7,7 +7,7 @@ from typing import Any
 import urllib.error
 import urllib.request
 
-from .config import get_memory_url
+from .config import api_base
 
 TIMEOUT_SECONDS = 60.0
 
@@ -18,9 +18,10 @@ class ApiError(Exception):
 
 def call(op: str, args: dict[str, Any] | None = None, *, timeout: float = TIMEOUT_SECONDS) -> Any:
     """Run the server operation ``op`` with JSON ``args`` and return its decoded JSON result."""
-    base = get_memory_url().rstrip("/").removesuffix("/mcp")
     request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage]
-        f"{base}/api/call/{op}", data=json.dumps(args or {}).encode(), headers={"Content-Type": "application/json"}
+        f"{api_base()}/api/call/{op}",
+        data=json.dumps(args or {}).encode(),
+        headers={"Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # ruff: ignore[suspicious-url-open-usage]
@@ -32,4 +33,4 @@ def call(op: str, args: dict[str, Any] | None = None, *, timeout: float = TIMEOU
             message = str(exc.reason)
         raise ApiError(message) from exc
     except (OSError, ValueError) as exc:
-        raise ApiError(f"mcp-memory server is not reachable at {base}") from exc
+        raise ApiError(f"mcp-memory server is not reachable at {api_base()}") from exc

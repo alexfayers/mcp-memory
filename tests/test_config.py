@@ -20,6 +20,13 @@ class TestMemoryUrl:
         assert config.get_memory_url() == "http://example:9/mcp"
 
 
+class TestApiBase:
+    @pytest.mark.parametrize("url", ["http://example:9/mcp", "http://example:9/mcp/", "http://example:9"])
+    def test_drops_the_mcp_suffix_from_the_memory_url(self, monkeypatch: pytest.MonkeyPatch, url: str) -> None:
+        monkeypatch.setenv("MCP_MEMORY_URL", url)
+        assert config.api_base() == "http://example:9"
+
+
 class TestResolvePort:
     @pytest.mark.parametrize(
         ("env_port", "service_port", "expected"),
