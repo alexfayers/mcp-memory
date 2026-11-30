@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 import importlib.resources
+import json
 from typing import TYPE_CHECKING
 
 from starlette.requests import Request
@@ -12,7 +13,7 @@ from starlette.responses import HTMLResponse, JSONResponse, Response
 from . import activity, dream, dream_status
 from .eval import evaluate_cached_async
 from .metrics import usage_over_time
-from .models import MAX_VOTE_MAGNITUDE
+from .models import MAX_VOTE_MAGNITUDE, VALID_STATUSES
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -24,7 +25,11 @@ if TYPE_CHECKING:
 
 _TEMPLATES = importlib.resources.files("mcp_memory").joinpath("templates")
 _VISUALISE_HTML = (
-    _TEMPLATES.joinpath("visualise.html").read_text().replace("{{MAX_VOTE_MAGNITUDE}}", str(MAX_VOTE_MAGNITUDE))
+    _TEMPLATES
+    .joinpath("visualise.html")
+    .read_text()
+    .replace("{{MAX_VOTE_MAGNITUDE}}", str(MAX_VOTE_MAGNITUDE))
+    .replace("{{STATUSES}}", json.dumps(VALID_STATUSES))
 )
 _VISUALISE_LIB_JS = _TEMPLATES.joinpath("visualise-lib.js").read_text()
 

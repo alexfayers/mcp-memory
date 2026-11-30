@@ -17,7 +17,7 @@ from pathlib import Path
 import time
 from typing import Any, Literal, TypedDict
 
-from .config import get_state_path
+from .config import StateFile, get_state_path
 
 __all__ = ["time"]
 
@@ -134,7 +134,7 @@ def idle_seconds() -> float:
 
 def _marker_path() -> Path:
     """Return the path of the persisted last-activity marker file."""
-    return get_state_path("last-activity.json")
+    return get_state_path(StateFile.ACTIVITY)
 
 
 def _touch_activity() -> None:

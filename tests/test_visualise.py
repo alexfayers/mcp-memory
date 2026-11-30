@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -15,7 +16,7 @@ from mcp_memory import (
     dream_status,
     eval as eval_module,
 )
-from mcp_memory.models import MAX_VOTE_MAGNITUDE, Relation
+from mcp_memory.models import MAX_VOTE_MAGNITUDE, VALID_STATUSES, Relation
 from mcp_memory.storage.pure.rows import hash_observation
 from mcp_memory.visualise import (
     get_all_graph_data,
@@ -185,6 +186,11 @@ class TestVisualisePage:
         resp = await client.get("/visualise")
         assert f"const MAX_VOTE_MAGNITUDE = {MAX_VOTE_MAGNITUDE};" in resp.text
         assert 'id="vote-size"' in resp.text
+
+    @pytest.mark.anyio
+    async def test_lists_every_entity_status(self, client: httpx.AsyncClient) -> None:
+        resp = await client.get("/visualise")
+        assert f"const STATUSES = {json.dumps(VALID_STATUSES)};" in resp.text
 
     @pytest.mark.anyio
     async def test_includes_the_dream_card(self, client: httpx.AsyncClient) -> None:

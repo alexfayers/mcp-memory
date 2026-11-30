@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 import importlib
 import json
 import os
@@ -36,18 +37,23 @@ _DEFAULT_DREAM_MODEL = "claude-sonnet-5-5"
 _DEFAULT_DREAM_HEAVY_MODEL = "claude-opus-5-5"
 _DREAM_AGENT_NAME = "dream-agent"
 LOG_NAME = "mcp-memory.log"
-_STATE_FILES = (
-    "last-activity.json",
-    "dream-status.json",
-    "recall-patch-ids.json",
-    "recall-triggers.json",
-    "memory-review-state.json",
-    "memory-tracker-state.json",
-    "memory-tracker-context.json",
-    "memory-nudges.json",
-    "eval-telemetry.json",
-    LOG_NAME,
-)
+
+
+class StateFile(StrEnum):
+    """Every state file the modules write. `migrate_paths` copies each one."""
+
+    ACTIVITY = "last-activity.json"
+    DREAM_STATUS = "dream-status.json"
+    RECALL_PATCH_IDS = "recall-patch-ids.json"
+    RECALL_TRIGGERS = "recall-triggers.json"
+    REVIEW = "memory-review-state.json"
+    TRACKER = "memory-tracker-state.json"
+    TRACKER_CONTEXT = "memory-tracker-context.json"
+    NUDGES = "memory-nudges.json"
+    EVAL_TELEMETRY = "eval-telemetry.json"
+
+
+_STATE_FILES = (*StateFile, LOG_NAME)
 
 
 def get_config_path() -> Path:
@@ -233,7 +239,8 @@ def adopt_env_settings(env: dict[str, str]) -> list[str]:
     return adopted
 
 
-_LAUNCHD_PLIST = Path.home() / "Library" / "LaunchAgents" / "com.mcp-memory.plist"
+_LAUNCHD_LABEL = "com.mcp-memory"
+_LAUNCHD_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{_LAUNCHD_LABEL}.plist"
 _SYSTEMD_UNIT = Path("/etc/systemd/system/mcp-memory.service")
 _PLIST_PORT_RE = re.compile(r"<key>MCP_MEMORY_PORT</key>\s*<string>(\d+)</string>")
 
@@ -268,8 +275,7 @@ def get_db_path() -> Path:
     """
     if explicit := load_settings().db_path:
         return explicit.expanduser()
-    new, old = get_default_db_path(), get_old_default_db_path()
-    return old if old.exists() and not new.exists() else new
+    return _new_or_old(get_default_db_path(), get_old_default_db_path())
 
 
 def get_data_dir() -> Path:

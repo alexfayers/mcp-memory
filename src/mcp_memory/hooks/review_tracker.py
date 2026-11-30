@@ -11,7 +11,7 @@ import json
 import logging
 from pathlib import Path
 
-from mcp_memory.config import get_state_path
+from mcp_memory.config import StateFile, get_state_path
 
 logger = logging.getLogger("hooks")
 
@@ -21,7 +21,7 @@ _WRITES_KEY = "writes"
 
 def _state_path() -> Path:
     """Return the path to the state file, next to the memory database."""
-    return get_state_path("memory-review-state.json")
+    return get_state_path(StateFile.REVIEW)
 
 
 def _read_count() -> int:
