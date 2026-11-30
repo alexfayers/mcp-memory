@@ -4,8 +4,8 @@ on:
   pull_request_target:
     types: [opened, reopened, synchronize]
     paths:
-      - src/mcp_memory/tool_paths.py
-      - src/mcp_memory/path_migration.py
+      - '**/tool_paths.py'
+      - '**/path_migration.py'
 
 permissions: {}
 
@@ -14,5 +14,3 @@ jobs:
     permissions:
       contents: read
     uses: alexfayers/llm-prompts-ci/.github/workflows/paths-parity.yml@main
-    with:
-      directory: src/mcp_memory
