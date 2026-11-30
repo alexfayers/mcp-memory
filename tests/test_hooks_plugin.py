@@ -796,10 +796,7 @@ class TestIsMemoryServerReachable:
         listener.bind(("127.0.0.1", 0))
         listener.listen(1)
         port = listener.getsockname()[1]
-        monkeypatch.setattr(
-            "mcp_memory.hooks.plugin.get_memory_url",
-            lambda: f"http://127.0.0.1:{port}/mcp",
-        )
+        monkeypatch.setenv("MCP_MEMORY_URL", f"http://127.0.0.1:{port}/mcp")
         try:
             assert _is_memory_server_reachable() is True
         finally:
@@ -810,10 +807,7 @@ class TestIsMemoryServerReachable:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
         listener.close()
-        monkeypatch.setattr(
-            "mcp_memory.hooks.plugin.get_memory_url",
-            lambda: f"http://127.0.0.1:{port}/mcp",
-        )
+        monkeypatch.setenv("MCP_MEMORY_URL", f"http://127.0.0.1:{port}/mcp")
         assert _is_memory_server_reachable() is False
 
 

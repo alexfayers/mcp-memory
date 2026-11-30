@@ -17,7 +17,6 @@ import pwd
 import re
 import shlex
 import shutil
-import socket
 import sqlite3
 import subprocess
 import sys
@@ -39,6 +38,7 @@ from .config import (
     LOG_NAME,
     Settings,
     adopt_env_settings,
+    api_base,
     get_backup_dir,
     get_config_path,
     get_db_path,
@@ -49,6 +49,7 @@ from .config import (
     get_pi_agent_dir,
     get_state_dir,
     get_surfaced_retention_days,
+    is_server_reachable,
     load_settings,
     resolve_port,
 )
@@ -432,7 +433,7 @@ def _dream_api(path: str, body: dict[str, str] | None = None) -> dict[str, objec
     """Call the running server's dream API and return its JSON, exiting non-zero on refusal or no server."""
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage]
-        f"{get_memory_url().rstrip('/').removesuffix('/mcp')}/api/{path}",
+        f"{api_base()}/api/{path}",
         data=data,
         headers={"Content-Type": "application/json"},
         method="GET" if body is None else "POST",
@@ -543,7 +544,9 @@ def _cmd_dream(args: argparse.Namespace) -> None:
 
 def _cmd_telemetry_flush(_args: argparse.Namespace) -> None:
     """Ask the running server to send its pending usage telemetry. Silent when it is not running."""
-    request = urllib.request.Request(f"http://127.0.0.1:{resolve_port()}/api/telemetry/flush", method="POST")
+    request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage]
+        f"{api_base()}/api/telemetry/flush", method="POST"
+    )
     try:
         urllib.request.urlopen(request, timeout=_FLUSH_TIMEOUT_SECONDS).close()  # ruff: ignore[suspicious-url-open-usage]
     except (urllib.error.URLError, OSError):
@@ -614,12 +617,8 @@ def _cmd_migrate_db(args: argparse.Namespace) -> None:
 
 
 def _server_is_running() -> bool:
-    """Return whether something is listening on the configured server port."""
-    try:
-        socket.create_connection(("127.0.0.1", int(resolve_port())), timeout=_PORT_PROBE_TIMEOUT_SECONDS).close()
-    except OSError:
-        return False
-    return True
+    """Return whether something is listening on the configured server URL."""
+    return is_server_reachable(_PORT_PROBE_TIMEOUT_SECONDS)
 
 
 def _cmd_restore(args: argparse.Namespace) -> None:
@@ -802,7 +801,6 @@ def _remove_kiro_servers(agent_path: Path) -> bool:
 
 def _cmd_install_kiro(args: argparse.Namespace) -> None:
     """Patch Kiro agent config with memory MCP server and allowedTools."""
-    port = args.port
     agent_path = Path(args.agent_config).expanduser()
 
     if not agent_path.exists():
@@ -826,10 +824,10 @@ def _cmd_install_kiro(args: argparse.Namespace) -> None:
         global_has_memory = "memory" in global_config.get("mcpServers", {})
 
     if "memory" not in agent_servers and not global_has_memory:
-        agent_servers["memory"] = {"url": f"http://localhost:{port}/mcp"}
+        agent_servers["memory"] = {"url": get_memory_url()}
         agent["mcpServers"] = agent_servers
         changed = True
-        print(f"Added memory MCP server (port {port}) to {agent_path}.")
+        print(f"Added memory MCP server ({get_memory_url()}) to {agent_path}.")
     else:
         print(f"{agent_path} already has memory MCP server.")
 
@@ -947,7 +945,7 @@ def _cmd_install_claude_code() -> None:
         sys.exit(1)
 
     _remove_claude_code_servers(claude_bin, _LEGACY_AGENT_SERVERS)
-    _register_claude_code_server(claude_bin, "memory", f"http://localhost:{resolve_port()}/mcp")
+    _register_claude_code_server(claude_bin, "memory", get_memory_url())
 
 
 def _register_codex_server(codex_bin: str, name: str, url: str) -> None:
@@ -978,7 +976,7 @@ def _cmd_install_codex() -> None:
         sys.exit(1)
 
     _remove_codex_servers(codex_bin, _LEGACY_AGENT_SERVERS)
-    _register_codex_server(codex_bin, "memory", f"http://127.0.0.1:{resolve_port()}/mcp")
+    _register_codex_server(codex_bin, "memory", get_memory_url())
 
 
 def _register_antigravity_server(agy_bin: str, name: str, url: str) -> None:
@@ -1004,7 +1002,7 @@ def _antigravity_mcp_config_path() -> Path:
 def _cmd_install_antigravity() -> None:
     """Register the memory data server in Antigravity."""
     agy_bin = shutil.which("agy")
-    url = f"http://localhost:{resolve_port()}/mcp"
+    url = get_memory_url()
     mcp_path = _antigravity_mcp_config_path()
     _remove_mcp_servers(mcp_path, ("mcpServers",))
     if agy_bin:
@@ -1106,9 +1104,7 @@ def _cmd_install_pi() -> None:
     mcp_path = _pi_mcp_config_path()
     try:
         _remove_mcp_servers(mcp_path, ("mcpServers",))
-        _register_mcp_server(
-            mcp_path, ("mcpServers",), "memory", {"url": f"http://localhost:{resolve_port()}/mcp"}, "Pi"
-        )
+        _register_mcp_server(mcp_path, ("mcpServers",), "memory", {"url": get_memory_url()}, "Pi")
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"error: failed to update {mcp_path}: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -1139,7 +1135,7 @@ def _cmd_install_opencode() -> None:
     config_dir = _opencode_config_dir()
     jsonc = config_dir / "opencode.jsonc"
     config_path = config_dir / "opencode.json"
-    entry: dict[str, object] = {"type": "remote", "url": f"http://localhost:{resolve_port()}/mcp"}
+    entry: dict[str, object] = {"type": "remote", "url": get_memory_url()}
     try:
         for path in (jsonc, config_path):
             if path.exists() and path.stat().st_size > 0 and _opencode_has_server(load_jsonc_object(path), "memory"):
@@ -1335,11 +1331,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "agent_config",
         nargs="?",
         help="Path to the Kiro agent JSON file to patch (required for kiro).",
-    )
-    install.add_argument(
-        "--port",
-        default=resolve_port(),
-        help=f"HTTP port (default: MCP_MEMORY_PORT, else the installed service's port, else {_DEFAULT_PORT})",
     )
     teardown = sub.add_parser(
         "teardown", help="Remove the background service and the memory MCP server from agent config (keeps data)"

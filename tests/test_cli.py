@@ -856,13 +856,50 @@ class TestInstallKiroRemovesRetiredAgent:
         }
         agent_path.write_text(json.dumps(agent), encoding="utf-8")
 
-        cli._cmd_install_kiro(argparse.Namespace(port="8000", agent_config=str(agent_path)))
+        cli._cmd_install_kiro(argparse.Namespace(agent_config=str(agent_path)))
         data = json.loads(agent_path.read_text(encoding="utf-8"))
 
         assert data["mcpServers"] == {"memory": {"url": "u"}}
         assert data["allowedTools"] == ["@memory", "fs_read"]
         assert data["tools"] == ["@memory", "fs_read"]
         assert data["name"] == "a"
+
+
+class TestInstallUsesConfiguredUrl:
+    def test_pi_install_writes_the_configured_url(self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MCP_MEMORY_URL", "http://example:9/mcp")
+        monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path))
+        mcp_path = tmp_path / "mcp.json"
+        mcp_path.write_text("{}", encoding="utf-8")
+
+        cli._cmd_install_pi()
+
+        assert json.loads(mcp_path.read_text(encoding="utf-8"))["mcpServers"]["memory"]["url"] == "http://example:9/mcp"
+
+
+class TestInstallCodexUsesConfiguredUrl:
+    def test_registers_the_configured_url(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MCP_MEMORY_URL", "http://example:9/mcp")
+        monkeypatch.setattr(cli.shutil, "which", lambda _cmd: "/usr/bin/codex")
+        registered: list[tuple[str, str]] = []
+        monkeypatch.setattr(cli, "_register_codex_server", lambda _bin, name, url: registered.append((name, url)))
+        monkeypatch.setattr(cli, "_remove_codex_servers", lambda *_args: False)
+        monkeypatch.setattr(cli.subprocess, "run", lambda *_a, **_kw: type("R", (), {"returncode": 1, "stdout": ""})())
+
+        cli._cmd_install_codex()
+
+        assert ("memory", "http://example:9/mcp") in registered
+
+
+class TestServerIsRunningUsesConfiguredUrl:
+    def test_probes_the_host_and_port_of_the_configured_url(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            monkeypatch.setenv("MCP_MEMORY_URL", f"http://127.0.0.1:{listener.getsockname()[1]}/mcp")
+            monkeypatch.setenv("MCP_MEMORY_PORT", "1")
+
+            assert cli._server_is_running()
 
 
 class TestUninstallCopilot:
@@ -1298,8 +1335,22 @@ class TestCmdTelemetryFlush:
         monkeypatch.setattr(cli.urllib.request, "urlopen", fake_urlopen)
         cli._cmd_telemetry_flush(argparse.Namespace())
 
-        assert requests[0].full_url == "http://127.0.0.1:4321/api/telemetry/flush"
+        assert requests[0].full_url == "http://localhost:4321/api/telemetry/flush"
         assert requests[0].get_method() == "POST"
+
+    def test_posts_to_the_configured_url(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("MCP_MEMORY_URL", "http://example:9/mcp")
+        requests: list[cli.urllib.request.Request] = []
+
+        def fake_urlopen(request: cli.urllib.request.Request, timeout: float) -> io.BytesIO:
+            requests.append(request)
+            return io.BytesIO()
+
+        monkeypatch.setattr(cli.urllib.request, "urlopen", fake_urlopen)
+
+        cli._cmd_telemetry_flush(argparse.Namespace())
+
+        assert requests[0].full_url == "http://example:9/api/telemetry/flush"
 
     def test_is_silent_when_the_server_is_not_running(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

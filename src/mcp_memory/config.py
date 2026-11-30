@@ -8,8 +8,10 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import tomllib
 from typing import TYPE_CHECKING, Annotated, Any
+from urllib.parse import urlparse
 
 from pydantic import Field, TypeAdapter, ValidationError, field_validator
 from pydantic_settings import (
@@ -349,6 +351,21 @@ def resolve_port() -> str:
 def get_memory_url() -> str:
     """Return the mcp-memory server URL that dream spawns, the hooks and the CLI connect to."""
     return load_settings().url or f"http://localhost:{resolve_port()}/mcp"
+
+
+def is_server_reachable(timeout: float) -> bool:
+    """Return whether a process accepts connections on the memory URL's host and port."""
+    parsed = urlparse(get_memory_url())
+    try:
+        socket.create_connection((parsed.hostname or "localhost", parsed.port or 80), timeout=timeout).close()
+    except OSError:
+        return False
+    return True
+
+
+def api_base() -> str:
+    """Return the server's base URL for its HTTP API: the memory URL without its trailing ``/mcp``."""
+    return get_memory_url().rstrip("/").removesuffix("/mcp")
 
 
 def get_auto_vote_window_seconds() -> float:

@@ -20,7 +20,7 @@ mcp-memory setup-service          # run the server in the background
 mcp-memory install claude-code    # point an agent at it
 ```
 
-`mcp-memory install --help` lists the agents. For any other client, use the URL `http://localhost:<port>/mcp`.
+`mcp-memory install --help` lists the agents. For any other client, use the configured `url`, or `http://localhost:<port>/mcp` when no `url` is set.
 
 Other commands:
 
