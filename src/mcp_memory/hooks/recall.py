@@ -19,7 +19,7 @@ from cline_hooks.core.vocabulary import FILE_EDIT_TOOLS, FILE_READ_TOOLS, Canoni
 
 from mcp_memory import api_client
 from mcp_memory.atomic_write import write_json_atomic
-from mcp_memory.config import get_state_path
+from mcp_memory.config import StateFile, get_state_path
 from mcp_memory.hooks.tracker import take_unseen
 
 if TYPE_CHECKING:
@@ -105,7 +105,7 @@ def _git(directory: Path, *args: str, stdin: str | None = None) -> str:
 
 def _patch_ids_path() -> Path:
     """Return the path to the local map of commit sha to patch-id, next to the memory database."""
-    return get_state_path("recall-patch-ids.json")
+    return get_state_path(StateFile.RECALL_PATCH_IDS)
 
 
 def _patch_ids(directory: Path, shas: set[str]) -> frozenset[str]:
@@ -186,7 +186,7 @@ def matches(rows: list[TriggerRow], found: Facts, kind: str) -> list[TriggerRow]
 
 def _cache_path() -> Path:
     """Return the path to the local copy of the server's trigger rows, next to the memory database."""
-    return get_state_path("recall-triggers.json")
+    return get_state_path(StateFile.RECALL_TRIGGERS)
 
 
 def trigger_rows() -> list[TriggerRow]:

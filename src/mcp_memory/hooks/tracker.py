@@ -11,7 +11,7 @@ import uuid
 from cline_hooks.core.state import PluginStateStore
 
 from mcp_memory.atomic_write import locked
-from mcp_memory.config import get_state_path
+from mcp_memory.config import StateFile, get_state_path
 
 logger = logging.getLogger("hooks")
 
@@ -22,7 +22,7 @@ _MEMORY_WARN_THRESHOLD = _MEMORY_BLOCK_THRESHOLD * _MEMORY_WARN_RATIO
 
 def _state_path() -> Path:
     """Return the path to the state file, next to the memory database."""
-    return get_state_path("memory-tracker-state.json")
+    return get_state_path(StateFile.TRACKER)
 
 
 def _lock_path() -> Path:
@@ -30,7 +30,7 @@ def _lock_path() -> Path:
     return _state_path().with_suffix(".lock")
 
 
-_CONTEXT_FILE = "memory-tracker-context.json"
+_CONTEXT_FILE = StateFile.TRACKER_CONTEXT
 
 
 @dataclass

@@ -33,6 +33,9 @@ from . import api_client
 from .backup import restore_backup
 from .config import (
     _DEFAULT_PORT,
+    _LAUNCHD_LABEL,
+    _LAUNCHD_PLIST,
+    _SYSTEMD_UNIT,
     LOG_NAME,
     Settings,
     adopt_env_settings,
@@ -43,6 +46,7 @@ from .config import (
     get_memory_url,
     get_no_service,
     get_old_default_db_path,
+    get_pi_agent_dir,
     get_state_dir,
     get_surfaced_retention_days,
     load_settings,
@@ -65,9 +69,6 @@ _FLUSH_TIMEOUT_SECONDS = 10
 
 __all__ = ["Path", "argparse", "subprocess"]
 
-_LAUNCHD_LABEL = "com.mcp-memory"
-_LAUNCHD_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{_LAUNCHD_LABEL}.plist"
-_SYSTEMD_UNIT = Path("/etc/systemd/system/mcp-memory.service")
 _LEGACY_AGENT_LABEL = "com.memory-agent"
 _LEGACY_AGENT_PLIST = Path.home() / "Library" / "LaunchAgents" / f"{_LEGACY_AGENT_LABEL}.plist"
 _LEGACY_AGENT_UNIT = Path("/etc/systemd/system/memory-agent.service")
@@ -387,7 +388,7 @@ def _stop_service() -> bool:
         )
         return True
     if system == "Linux" and _SYSTEMD_UNIT.exists():
-        subprocess.run(["sudo", "systemctl", "stop", "mcp-memory.service"], check=False)
+        subprocess.run(["sudo", "systemctl", "stop", _SYSTEMD_UNIT.name], check=False)
         return True
     return False
 
@@ -1065,9 +1066,8 @@ def _cmd_uninstall_copilot(args: argparse.Namespace) -> None:
 
 
 def _pi_mcp_config_path() -> Path:
-    """Return pi's global MCP config, under `$PI_CODING_AGENT_DIR` or ~/.pi/agent."""
-    agent_dir = os.environ.get("PI_CODING_AGENT_DIR")
-    return (Path(agent_dir).expanduser() if agent_dir else Path.home() / ".pi" / "agent") / "mcp.json"
+    """Return pi's global MCP config, in the pi agent folder."""
+    return get_pi_agent_dir() / "mcp.json"
 
 
 def _register_mcp_server(

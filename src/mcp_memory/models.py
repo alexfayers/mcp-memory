@@ -10,6 +10,8 @@ EntityStatus = Literal["planned", "in-progress", "blocked", "resolved", "archive
 
 VALID_STATUSES = get_args(EntityStatus)
 
+VALID_ENTITY_TYPES = frozenset({"project", "feature", "task", "user-preferences", "pattern", "knowledge"})
+
 Provenance = Literal["user", "observed", "inferred"]
 
 VALID_PROVENANCES = get_args(Provenance)

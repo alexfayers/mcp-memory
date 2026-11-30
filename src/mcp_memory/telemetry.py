@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Any
 
 from . import nudge_count
 from .atomic_write import write_json_atomic
-from .config import get_state_path
+from .config import StateFile, get_state_path
 from .eval import EvalReport, evaluate_cached_async
 from .models import VALID_RELATION_TYPES
 from .tool_names import MUTATING_TOOLS, SEARCH_TOOLS
@@ -49,7 +49,7 @@ IDLE_SECONDS = 15 * 60
 POLL_SECONDS = 60
 EVAL_K = 10
 EVAL_MIN_CONTENT_TOKENS = 2
-_EVAL_STATE_FILE = "eval-telemetry.json"
+_EVAL_STATE_FILE = StateFile.EVAL_TELEMETRY
 _OTHER_LINK_TYPE = "other"
 _LIVE_LINKS = (
     "SELECT r.source_id, r.target_id FROM relations r "

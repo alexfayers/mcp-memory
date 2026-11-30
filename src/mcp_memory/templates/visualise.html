@@ -1134,7 +1134,7 @@ function applyDemotedRings() {
   });
 }
 
-const STATUSES = ["planned", "in-progress", "blocked", "resolved", "archived"];
+const STATUSES = {{STATUSES}};
 const LIST_PAGE = 100, SEARCH_DEBOUNCE_MS = 200;
 let listLimit = LIST_PAGE, listRows = [], searchSeq = 0, searchTimer = 0;
 const escapeHtml = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");

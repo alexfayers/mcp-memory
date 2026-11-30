@@ -33,15 +33,19 @@ from .config import (
 )
 from .dedupe import dedupe_read
 from .models import (
+    MAX_VOTE_MAGNITUDE,
     TRIGGER_ACTIONS,
+    VALID_ENTITY_TYPES,
     VALID_PROVENANCES,
     VALID_RELATION_TYPES,
+    VALID_STATUSES,
     Entity,
     Relation,
     normalize_relation_type,
 )
 from .payload import compact_json
 from .storage import GraphResult, NodeList, open_writable
+from .storage.pure.ranking import ARCHIVE_STALE_DAYS
 from .storage.pure.rows import reject_status_observation, strip_redundant_labels
 from .storage.repositories.entities import KEEP_USER_TOMBSTONES
 from .visualise import register_visualise_routes
@@ -216,14 +220,6 @@ _ENTITY_INPUTS = Annotated[
     }),
 ]
 
-VALID_ENTITY_TYPES = frozenset({
-    "project",
-    "feature",
-    "task",
-    "user-preferences",
-    "pattern",
-    "knowledge",
-})
 _RELATION_EXEMPT_ENTITY_TYPES = frozenset({"project"})
 _LINK_RULES = {
     "task": (
@@ -259,7 +255,7 @@ _TARGET_MAX_OBSERVATION_CHARS_DOC = (
 _RELATIONS_WIRE_DOC = ' Relations: "source relation-type target" strings.'
 CREATE_ENTITIES_DESC = (
     "Create entities with observations in a project. Raises if a name already exists there - use "
-    "add_observations. Types: project, feature, task, user-preferences, pattern, knowledge. "
+    "add_observations. Types: " + ", ".join(sorted(VALID_ENTITY_TYPES)) + ". "
     "A name MUST start with its type prefix (task/<id>, feature/<area>); a 'project' entity MUST be named "
     "exactly 'project/<project>' (one root per scope, auto-created on first write; if misnamed, rename_entity "
     "it, never add a second root). "
@@ -366,21 +362,22 @@ MOVE_ENTITY_CROSS_SCOPE_DESC = (
     "appending to it, then recreate a relation before the next `create_entities` touch."
 )
 SET_ENTITY_STATUS_DESC = (
-    "Set or clear (null) an entity's status: planned, in-progress, blocked, resolved, archived. "
+    f"Set or clear (null) an entity's status: {', '.join(VALID_STATUSES)}. "
     "archived entities are hidden from search_nodes/search_all_projects unless status='archived' or "
     "include_archived=true; archived hides, never deletes - get_entity_with_relations still fetches it. "
     "This is the only correct way to record status; a `STATUS:` observation is wrong. "
-    "Set resolved when the task completes. A resolved entity untouched for 56 days "
+    f"Set resolved when the task completes. A resolved entity untouched for {ARCHIVE_STALE_DAYS} days "
     "auto-archives unless it was ever surfaced and used in a search."
 )
 VOTE_DESC = (
     "Record a usefulness vote as you retrieve a memory: positive if useful, negative if stale or unhelpful. "
-    "Magnitude sets strength: +3/-3 for a direct user instruction, +1/-1 otherwise, in one call, not a loop. "
+    f"Magnitude sets strength: +{MAX_VOTE_MAGNITUDE}/-{MAX_VOTE_MAGNITUDE} for a direct "
+    "user instruction, +1/-1 otherwise, in one call, not a loop. "
     "Omit observation and observationHash to vote on the entity, or pass exactly one (observationHash, from "
     "read output, saves tokens) to vote on that observation. Votes nudge ranking (unhelpful memories "
     "sink but stay findable) without changing content or updated_at - a light alternative to "
     "delete_entity/delete_observations for memory not wrong enough to remove. "
-    "vote: a nonzero integer from -3 to 3; returns the new net vote_score. "
+    f"vote: a nonzero integer from -{MAX_VOTE_MAGNITUDE} to {MAX_VOTE_MAGNITUDE}; returns the new net vote_score. "
     "Prefer a downvote over deleting an entity. "
     "Show vote_score to the user as stars (e.g. \u26053), not the raw number."
 )

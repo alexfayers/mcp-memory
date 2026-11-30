@@ -18,7 +18,7 @@ import time
 from typing import NotRequired, TypedDict, cast
 
 from .atomic_write import locked, write_json_atomic
-from .config import get_state_path
+from .config import StateFile, get_state_path
 
 __all__ = ["time"]
 
@@ -260,7 +260,7 @@ def clear() -> None:
 
 def _status_path() -> Path:
     """Return the path of the persisted dream-status marker file."""
-    return get_state_path("dream-status.json")
+    return get_state_path(StateFile.DREAM_STATUS)
 
 
 def _write() -> None:
