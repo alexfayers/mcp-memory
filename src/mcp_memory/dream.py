@@ -48,6 +48,7 @@ from .config import (
     get_memory_url,
     get_pi_agent_dir,
 )
+from .jsonc import read_config, write_config
 from .plan_apply import apply_safe_steps, archive_stale
 from .storage import open_readonly, open_writable
 from .storage.operations.maintenance import GC_DOWNVOTE_FLOOR
@@ -381,7 +382,8 @@ def _prepare_pi_agent_dir(agent_dir: Path, user_dir: Path, memory_url: str) -> N
 
     ``settings.json`` is only created when absent. ``mcp.json`` always lists only the memory
     server, as ``http`` with its ``url``, ``direct`` exposure and the dream caller header (its other
-    settings, minus any stdio command, are kept), and its other top-level keys are kept.
+    settings, minus any stdio command, are kept), and its other top-level keys are kept. An
+    ``mcp.json`` that fails to parse raises and stays unchanged.
     ``auth.json`` and ``models.json`` link to the user's pi directory when that holds them, unless
     the agent directory has its own file.
     """
@@ -389,7 +391,7 @@ def _prepare_pi_agent_dir(agent_dir: Path, user_dir: Path, memory_url: str) -> N
     if not (agent_dir / "settings.json").exists():
         write_json_atomic(agent_dir / "settings.json", {})
     mcp_path = agent_dir / "mcp.json"
-    config = _read_json_object(mcp_path)
+    config = read_config(mcp_path)
     servers = config.get("mcpServers")
     current = servers.get("memory") if isinstance(servers, dict) else None
     kept = {k: v for k, v in current.items() if k not in _STDIO_KEYS} if isinstance(current, dict) else {}
@@ -397,7 +399,7 @@ def _prepare_pi_agent_dir(agent_dir: Path, user_dir: Path, memory_url: str) -> N
     headers = {**(kept_headers if isinstance(kept_headers, dict) else {}), DREAM_CALLER_HEADER: "1"}
     wanted = {**kept, "type": "http", "url": memory_url, "exposure": "direct", "headers": headers}
     if config.get("mcpServers") != {"memory": wanted}:
-        write_json_atomic(mcp_path, {**config, "mcpServers": {"memory": wanted}})
+        write_config(mcp_path, {**config, "mcpServers": {"memory": wanted}})
     for name in _PI_LINKED_FILES:
         link, target = agent_dir / name, user_dir / name
         if target.exists() and (link.is_symlink() or not link.exists()) and link.resolve() != target.resolve():
@@ -1050,7 +1052,7 @@ async def _run_pi_pass(pi_bin: str, spec: PassSpec) -> SpawnResult:
     agent_dir, user_dir = get_dream_agent_dir(), get_pi_agent_dir()
     try:
         _prepare_pi_agent_dir(agent_dir, user_dir, get_memory_url())
-    except OSError:
+    except (OSError, TypeError, ValueError):
         logger.exception("dream agent directory setup failed: %s", agent_dir)
         return _failed_spawn("dream agent directory setup failed", "setup_failed")
     model = _resolve_pi_model(heavy=spec.heavy, agent_dir=agent_dir, user_dir=user_dir)

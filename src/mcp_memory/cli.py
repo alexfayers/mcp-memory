@@ -53,7 +53,7 @@ from .config import (
     load_settings,
     resolve_port,
 )
-from .jsonc import load_jsonc_object
+from .jsonc import read_config, write_config
 from .path_migration import migrate
 from .relocate import SIDECAR_SUFFIXES, parse_db_path_from_plist, parse_db_path_from_systemd, relocate_db
 
@@ -743,6 +743,9 @@ def _any_entry(_entry: object) -> bool:
     return True
 
 
+_CONFIG_ERRORS = (OSError, TypeError, ValueError)
+
+
 def _remove_mcp_servers(
     mcp_path: Path,
     servers_path: tuple[str, ...],
@@ -750,9 +753,7 @@ def _remove_mcp_servers(
     owned: Callable[[object], bool] = _any_entry,
 ) -> bool:
     """Delete the named entries that `owned` accepts under `servers_path` in an MCP config, leaving all else intact."""
-    if not mcp_path.exists() or mcp_path.stat().st_size == 0:
-        return False
-    config = load_jsonc_object(mcp_path)
+    config = read_config(mcp_path)
     servers: object = config
     for key in servers_path:
         servers = servers.get(key) if isinstance(servers, dict) else None
@@ -762,7 +763,7 @@ def _remove_mcp_servers(
     for name in stale:
         del servers[name]
     if stale:
-        mcp_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+        write_config(mcp_path, config)
         print(f"Removed {', '.join(stale)} MCP server from {mcp_path}.")
     return bool(stale)
 
@@ -789,12 +790,10 @@ def _strip_kiro_servers(
 
 def _remove_kiro_servers(agent_path: Path) -> bool:
     """Remove the memory server from a Kiro agent config. Returns True if it was found."""
-    if not agent_path.exists():
-        return False
-    agent = load_jsonc_object(agent_path)
+    agent = read_config(agent_path)
     removed = _strip_kiro_servers(agent, ("memory",), _is_own_entry)
     if removed:
-        agent_path.write_text(json.dumps(agent, indent=2) + "\n", encoding="utf-8")
+        write_config(agent_path, agent)
         print(f"Removed memory entries ({', '.join(removed)}) from {agent_path}.")
     return bool(removed)
 
@@ -807,7 +806,20 @@ def _cmd_install_kiro(args: argparse.Namespace) -> None:
         print(f"error: {agent_path} does not exist", file=sys.stderr)
         sys.exit(1)
 
-    agent = json.loads(agent_path.read_text(encoding="utf-8"))
+    try:
+        agent = read_config(agent_path)
+        global_config = read_config(Path.home() / ".kiro" / "settings" / "mcp.json")
+        _patch_kiro_agent(agent, global_config, agent_path)
+    except _CONFIG_ERRORS as exc:
+        print(f"error: failed to update {agent_path}: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+def _patch_kiro_agent(agent: dict[str, Any], global_config: dict[str, Any], agent_path: Path) -> None:
+    """Add the memory server and its tool entries to a Kiro agent config, writing it if anything changed.
+
+    The server entry is skipped when the global Kiro config already has one.
+    """
     changed = False
 
     removed = _strip_kiro_servers(agent, _LEGACY_AGENT_SERVERS)
@@ -815,21 +827,10 @@ def _cmd_install_kiro(args: argparse.Namespace) -> None:
         changed = True
         print(f"Removed retired memory-agent entries ({', '.join(removed)}) from {agent_path}.")
 
-    # Check agent config and global mcp.json for existing memory entry.
-    agent_servers: dict[str, object] = agent.get("mcpServers", {})
-    global_mcp = Path.home() / ".kiro" / "settings" / "mcp.json"
-    global_has_memory = False
-    if global_mcp.exists():
-        global_config = json.loads(global_mcp.read_text(encoding="utf-8"))
-        global_has_memory = "memory" in global_config.get("mcpServers", {})
-
-    if "memory" not in agent_servers and not global_has_memory:
-        agent_servers["memory"] = {"url": get_memory_url()}
-        agent["mcpServers"] = agent_servers
-        changed = True
-        print(f"Added memory MCP server ({get_memory_url()}) to {agent_path}.")
-    else:
+    if "memory" in global_config.get("mcpServers", {}):
         print(f"{agent_path} already has memory MCP server.")
+    else:
+        changed |= _add_mcp_server(agent, ("mcpServers",), "memory", {"url": get_memory_url()}, str(agent_path))
 
     allowed: list[str] = agent.get("allowedTools", [])
     if "@memory" not in allowed:
@@ -848,7 +849,7 @@ def _cmd_install_kiro(args: argparse.Namespace) -> None:
         print(f"Added @memory to tools in {agent_path}.")
 
     if changed:
-        agent_path.write_text(json.dumps(agent, indent=2) + "\n", encoding="utf-8")
+        write_config(agent_path, agent)
 
 
 def _register_claude_code_server(claude_bin: str, name: str, url: str) -> None:
@@ -869,13 +870,13 @@ def _register_claude_code_server(claude_bin: str, name: str, url: str) -> None:
         print(f"Added {name} MCP server to Claude Code (url: {url}).")
 
     settings_path = Path.home() / ".claude" / "settings.json"
-    settings = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
+    settings = read_config(settings_path)
     permissions: dict[str, list[str]] = settings.setdefault("permissions", {})
     allow: list[str] = permissions.setdefault("allow", [])
     rule = f"mcp__{name}__*"
     if rule not in allow:
         allow.append(rule)
-        settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+        write_config(settings_path, settings)
         print(f"Added {rule} to permissions.allow.")
 
 
@@ -923,15 +924,13 @@ def _remove_claude_code_servers(
     found = any(registered.values())
 
     settings_path = Path.home() / ".claude" / "settings.json"
-    if not settings_path.exists():
-        return found
-    settings = load_jsonc_object(settings_path)
+    settings = read_config(settings_path)
     permissions = settings.get("permissions", {})
     allow = permissions.get("allow", []) if isinstance(permissions, dict) else []
     stale = {f"mcp__{name}__*" for name in names if registered.get(name, True)}
     if isinstance(permissions, dict) and stale & set(allow):
         permissions["allow"] = [rule for rule in allow if rule not in stale]
-        settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+        write_config(settings_path, settings)
         print(f"Removed {', '.join(sorted(stale & set(allow)))} from permissions.allow in {settings_path}.")
         found = True
     return found
@@ -944,8 +943,12 @@ def _cmd_install_claude_code() -> None:
         print("error: claude not found on PATH", file=sys.stderr)
         sys.exit(1)
 
-    _remove_claude_code_servers(claude_bin, _LEGACY_AGENT_SERVERS)
-    _register_claude_code_server(claude_bin, "memory", get_memory_url())
+    try:
+        _remove_claude_code_servers(claude_bin, _LEGACY_AGENT_SERVERS)
+        _register_claude_code_server(claude_bin, "memory", get_memory_url())
+    except _CONFIG_ERRORS as exc:
+        print(f"error: failed to update Claude Code settings: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 def _register_codex_server(codex_bin: str, name: str, url: str) -> None:
@@ -1004,22 +1007,17 @@ def _cmd_install_antigravity() -> None:
     agy_bin = shutil.which("agy")
     url = get_memory_url()
     mcp_path = _antigravity_mcp_config_path()
-    _remove_mcp_servers(mcp_path, ("mcpServers",))
+    try:
+        _remove_mcp_servers(mcp_path, ("mcpServers",))
+        if not agy_bin:
+            _register_mcp_server(
+                mcp_path, ("mcpServers",), "memory", {"serverUrl": url, "disabled": False}, "Antigravity"
+            )
+    except _CONFIG_ERRORS as exc:
+        print(f"error: failed to update {mcp_path}: {exc}", file=sys.stderr)
+        sys.exit(1)
     if agy_bin:
         _register_antigravity_server(agy_bin, "memory", url)
-    else:
-        mcp_path.parent.mkdir(parents=True, exist_ok=True)
-        config: dict[str, object] = {}
-        if mcp_path.exists() and mcp_path.stat().st_size > 0:
-            try:
-                config = json.loads(mcp_path.read_text(encoding="utf-8"))
-            except Exception:
-                config = {}
-        servers_obj = config.setdefault("mcpServers", {})
-        if isinstance(servers_obj, dict):
-            servers_obj["memory"] = {"serverUrl": url, "disabled": False}
-        mcp_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-        print(f"Added memory MCP server to Antigravity config {mcp_path}")
 
 
 def _default_copilot_mcp_config_path() -> Path:
@@ -1058,7 +1056,7 @@ def _cmd_uninstall_copilot(args: argparse.Namespace) -> None:
     mcp_path = Path(args.mcp_config).expanduser() if args.mcp_config else _default_copilot_mcp_config_path()
     try:
         _remove_mcp_servers(mcp_path, ("servers",), ("memory", *_LEGACY_AGENT_SERVERS))
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except _CONFIG_ERRORS as exc:
         print(f"error: failed to update {mcp_path}: {exc}", file=sys.stderr)
         sys.exit(1)
 
@@ -1071,32 +1069,53 @@ def _pi_mcp_config_path() -> Path:
 def _register_mcp_server(
     path: Path, servers_path: tuple[str, ...], name: str, entry: dict[str, object], label: str
 ) -> None:
-    """Add one MCP server entry under `servers_path` in a JSON config if missing.
+    """Add one MCP server entry under `servers_path` in a JSON or JSONC config file if missing."""
+    config = read_config(path)
+    if _add_mcp_server(config, servers_path, name, entry, label):
+        write_config(path, config)
 
-    An existing entry keeps its settings; only pi's legacy `directTools` and
-    `toolPrefix` keys are dropped.
+
+def _add_mcp_server(
+    config: dict[str, Any], servers_path: tuple[str, ...], name: str, entry: dict[str, object], label: str
+) -> bool:
+    """Add one MCP server entry under `servers_path` in a loaded config if missing. Returns whether it changed.
+
+    An existing entry keeps its settings. Its URL takes `entry`'s when it is another local mcp-memory URL.
+    Pi's legacy `directTools` and `toolPrefix` keys are dropped.
     """
-    config: dict[str, object] = load_jsonc_object(path) if path.exists() and path.stat().st_size > 0 else {}
     servers = config
     for index, key in enumerate(servers_path):
         servers_obj = servers.setdefault(key, {})
         if not isinstance(servers_obj, dict):
-            msg = f"error: {path} has non-object '{'.'.join(servers_path[: index + 1])}'"
+            msg = f"{label} config has non-object '{'.'.join(servers_path[: index + 1])}'"
             raise TypeError(msg)
         servers = servers_obj
     existing = servers.get(name)
+    if isinstance(existing, dict):
+        stale = {
+            key: url
+            for key in ("url", "serverUrl")
+            if (url := entry.get(key))
+            and isinstance(old := existing.get(key), str)
+            and old != url
+            and _OWN_SERVER_URL_RE.fullmatch(old)
+        }
+        legacy = {"directTools", "toolPrefix"} & existing.keys()
+        existing.update(stale)
+        for key in legacy:
+            del existing[key]
+        if stale:
+            print(f"Updated {name} MCP server URL in {label} to {', '.join(map(str, stale.values()))}.")
+        else:
+            print(f"{name} MCP server already configured in {label}.")
+        return bool(stale or legacy)
     if existing is not None:
-        if isinstance(existing, dict) and ({"directTools", "toolPrefix"} & existing.keys()):
-            existing.pop("directTools", None)
-            existing.pop("toolPrefix", None)
-            path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
         print(f"{name} MCP server already configured in {label}.")
-        return
+        return False
 
     servers[name] = entry
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    print(f"Added {name} MCP server to {label} (url: {entry['url']}).")
+    print(f"Added {name} MCP server to {label} (url: {entry.get('url', entry.get('serverUrl'))}).")
+    return True
 
 
 def _cmd_install_pi() -> None:
@@ -1105,7 +1124,7 @@ def _cmd_install_pi() -> None:
     try:
         _remove_mcp_servers(mcp_path, ("mcpServers",))
         _register_mcp_server(mcp_path, ("mcpServers",), "memory", {"url": get_memory_url()}, "Pi")
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except _CONFIG_ERRORS as exc:
         print(f"error: failed to update {mcp_path}: {exc}", file=sys.stderr)
         sys.exit(1)
 
@@ -1138,11 +1157,11 @@ def _cmd_install_opencode() -> None:
     entry: dict[str, object] = {"type": "remote", "url": get_memory_url()}
     try:
         for path in (jsonc, config_path):
-            if path.exists() and path.stat().st_size > 0 and _opencode_has_server(load_jsonc_object(path), "memory"):
+            if _opencode_has_server(read_config(path), "memory"):
                 print("memory MCP server already configured in opencode.")
                 return
         _register_mcp_server(config_path, ("mcp", "servers"), "memory", entry, "opencode")
-    except (OSError, TypeError, ValueError) as exc:
+    except _CONFIG_ERRORS as exc:
         print(f"error: failed to update {config_path}: {exc}", file=sys.stderr)
         sys.exit(1)
 
@@ -1185,7 +1204,7 @@ def _cmd_teardown(args: argparse.Namespace) -> None:
     for label, remove in itertools.chain.from_iterable(steps[agent] for agent in agents):
         try:
             found.append(remove())
-        except (OSError, TypeError, ValueError):
+        except _CONFIG_ERRORS:
             print(f"warning: could not update {label}, skipped it", file=sys.stderr)
             skipped = True
     if skipped:
