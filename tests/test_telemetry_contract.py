@@ -15,7 +15,7 @@ PARAMETERS = {
     "may_send": {"max_age": 86400},
     "post": {"body": inspect.Parameter.empty},
     "post_event": {"event": inspect.Parameter.empty, "install_id": inspect.Parameter.empty},
-    "send": {"event": inspect.Parameter.empty, "install_id": inspect.Parameter.empty, "module": core.__name__},
+    "send": {"event": inspect.Parameter.empty, "install_id": inspect.Parameter.empty},
     "versions": {"config": inspect.Parameter.empty, "found": None},
     "overlay_versions": {"config": inspect.Parameter.empty},
     "resolve_versions": {"body": inspect.Parameter.empty},
