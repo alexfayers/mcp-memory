@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: alexfayers/llm-prompts-ci/.github/actions/setup-just@main
+      - uses: llm-prompts/llm-prompts-ci/.github/actions/setup-just@main
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: alexfayers/llm-prompts-ci/.github/actions/setup-just@main
+      - uses: llm-prompts/llm-prompts-ci/.github/actions/setup-just@main
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -45,7 +45,7 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      - uses: alexfayers/llm-prompts-ci/.github/actions/setup-just@main
+      - uses: llm-prompts/llm-prompts-ci/.github/actions/setup-just@main
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -65,7 +65,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: alexfayers/llm-prompts-ci/.github/actions/setup-just@main
+      - uses: llm-prompts/llm-prompts-ci/.github/actions/setup-just@main
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -81,7 +81,7 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v7
-      - uses: alexfayers/llm-prompts-ci/.github/actions/setup-just@main
+      - uses: llm-prompts/llm-prompts-ci/.github/actions/setup-just@main
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -127,7 +127,7 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
-      - uses: alexfayers/llm-prompts-ci/.github/actions/setup-just@main
+      - uses: llm-prompts/llm-prompts-ci/.github/actions/setup-just@main
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
@@ -147,13 +147,13 @@ jobs:
   prompt-checks:
     permissions:
       contents: read
-    uses: alexfayers/llm-prompts-ci/.github/workflows/prompt-checks.yml@main
+    uses: llm-prompts/llm-prompts-ci/.github/workflows/prompt-checks.yml@main
     with:
       prompts-root: src/mcp_memory/prompts
 
   upgrade-smoke:
     permissions:
       contents: read
-    uses: alexfayers/llm-prompts-ci/.github/workflows/upgrade-smoke.yml@main
+    uses: llm-prompts/llm-prompts-ci/.github/workflows/upgrade-smoke.yml@main
     with:
       repo: mcp-memory

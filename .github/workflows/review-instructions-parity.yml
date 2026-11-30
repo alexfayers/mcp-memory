@@ -15,4 +15,4 @@ jobs:
   parity:
     permissions:
       contents: read
-    uses: alexfayers/llm-prompts-ci/.github/workflows/review-instructions-parity.yml@main
+    uses: llm-prompts/llm-prompts-ci/.github/workflows/review-instructions-parity.yml@main

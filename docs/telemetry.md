@@ -1,6 +1,6 @@
 # Telemetry
 
-With [llm-prompts](https://github.com/alexfayers/llm-prompts) installed, the server sends anonymous usage events to PostHog (EU) under llm-prompts' install id. It follows llm-prompts' opt-out. It sends nothing without llm-prompts, or when no llm-prompts command ran in the last day. The llm-prompts README lists the opt-out settings.
+With [llm-prompts](https://github.com/llm-prompts/llm-prompts) installed, the server sends anonymous usage events to PostHog (EU) under llm-prompts' install id. It follows llm-prompts' opt-out. It sends nothing without llm-prompts, or when no llm-prompts command ran in the last day. The llm-prompts README lists the opt-out settings.
 
 Never sent: project names, entity names, tool options, query text, memory contents, paths or hostnames.
 
@@ -8,7 +8,7 @@ Every event carries the OS, the Python version and the version tags. For llm-pro
 
 Size ranges are powers of ten: the database size in MB, and the entity, project, link and linked-entity counts.
 
-The table names each event's field groups. [`telemetry.py`](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/telemetry.py) builds each event and holds the exact fields and the idle delay.
+The table names each event's field groups. [`telemetry.py`](https://github.com/llm-prompts/mcp-memory/blob/main/src/mcp_memory/telemetry.py) builds each event and holds the exact fields and the idle delay.
 
 | Event | When | What |
 |---|---|---|
