@@ -31,7 +31,7 @@
 | src/mcp\_memory/migrations/schema.py                 |       23 |        0 |    100% |           |
 | src/mcp\_memory/models.py                            |       81 |        1 |     99% |        68 |
 | src/mcp\_memory/nudge\_count.py                      |       32 |        0 |    100% |           |
-| src/mcp\_memory/path\_migration.py                   |       75 |       18 |     76% |28, 54-64, 68, 108, 110, 114-115, 149 |
+| src/mcp\_memory/path\_migration.py                   |      112 |       12 |     89% |28-29, 57, 59, 100-101, 167-169, 186-188 |
 | src/mcp\_memory/path\_resolver.py                    |       22 |        1 |     95% |        15 |
 | src/mcp\_memory/payload.py                           |       12 |        0 |    100% |           |
 | src/mcp\_memory/plan\_apply.py                       |       43 |        1 |     98% |        44 |
@@ -63,7 +63,7 @@
 | src/mcp\_memory/storage/services/triggers.py         |        9 |        0 |    100% |           |
 | src/mcp\_memory/telemetry.py                         |      191 |        6 |     97% |65-66, 146-147, 173-174 |
 | src/mcp\_memory/tool\_names.py                       |        4 |        0 |    100% |           |
-| src/mcp\_memory/tool\_paths.py                       |       14 |        3 |     79% | 23-24, 34 |
+| src/mcp\_memory/tool\_paths.py                       |       15 |        4 |     73% | 23-25, 35 |
 | src/mcp\_memory/usefulness.py                        |       73 |        2 |     97% |     51-52 |
 | src/mcp\_memory/visualise.py                         |      190 |        5 |     97% |169, 241-242, 315, 319 |
 | tests/\_\_init\_\_.py                                |       43 |        1 |     98% |        85 |
@@ -108,6 +108,7 @@
 | tests/test\_metrics.py                               |      183 |        0 |    100% |           |
 | tests/test\_models.py                                |       13 |        0 |    100% |           |
 | tests/test\_nudge\_count.py                          |       12 |        0 |    100% |           |
+| tests/test\_path\_migration.py                       |      168 |        0 |    100% |           |
 | tests/test\_path\_resolver.py                        |       41 |        2 |     95% |     56-57 |
 | tests/test\_payload.py                               |       68 |        0 |    100% |           |
 | tests/test\_plan\_apply.py                           |       27 |        0 |    100% |           |
@@ -124,7 +125,7 @@
 | tests/test\_tracker.py                               |       88 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      708 |        0 |    100% |           |
-| **TOTAL**                                            | **18746** |  **485** | **97%** |           |
+| **TOTAL**                                            | **18952** |  **480** | **97%** |           |
 
 
 ## Setup coverage badge
