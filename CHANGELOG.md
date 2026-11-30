@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.8.0](https://github.com/alexfayers/mcp-memory/compare/v0.7.1...v0.8.0) (2026-11-30)
+
+
+### Features
+
+* **dream:** report token, turn and cost usage per pass ([#271](https://github.com/alexfayers/mcp-memory/issues/271)) ([17ea582](https://github.com/alexfayers/mcp-memory/commit/17ea582b0236f53a3187c3951daa16675bbd6edd))
+* **rules:** surface memory conflicts to the user ([#272](https://github.com/alexfayers/mcp-memory/issues/272)) ([1329278](https://github.com/alexfayers/mcp-memory/commit/1329278e5781c2bef45d5cd16fe059c7d5c5935f))
+
+
+### Bug Fixes
+
+* **prompts:** trim tool descriptions ([#274](https://github.com/alexfayers/mcp-memory/issues/274)) ([e303700](https://github.com/alexfayers/mcp-memory/commit/e30370034e9875ce61a4c5e25300112232040f60))
+* **telemetry:** drop the module parameter from the send contract ([#288](https://github.com/alexfayers/mcp-memory/issues/288)) ([c0b443d](https://github.com/alexfayers/mcp-memory/commit/c0b443d162fe1377701ccc1d6190f1a1e8767dbb))
+
+
+### Miscellaneous Chores
+
+* **deps:** lock file maintenance ([#289](https://github.com/alexfayers/mcp-memory/issues/289)) ([8cd340a](https://github.com/alexfayers/mcp-memory/commit/8cd340ad1a54d7abbcb2c2d9fc6889b094650fcc))
+* **deps:** lock file maintenance ([#291](https://github.com/alexfayers/mcp-memory/issues/291)) ([ef21096](https://github.com/alexfayers/mcp-memory/commit/ef21096d2d43a1ada0197c3c688afc560d1d270a))
+* sync shared files from llm-prompts-ci ([#277](https://github.com/alexfayers/mcp-memory/issues/277)) ([7f7f471](https://github.com/alexfayers/mcp-memory/commit/7f7f471af594c19b1dbd3bdf42e0e2b0e42c6ccc))
+* sync shared files from llm-prompts-ci ([#286](https://github.com/alexfayers/mcp-memory/issues/286)) ([8140ded](https://github.com/alexfayers/mcp-memory/commit/8140dedd53b1314563bbb3444c60eb65e90f9efa))
+* sync shared files from llm-prompts-ci ([#287](https://github.com/alexfayers/mcp-memory/issues/287)) ([a073260](https://github.com/alexfayers/mcp-memory/commit/a073260e4c48ba8ff88fc4d8bb4fd6356d4c09c6))
+* sync shared files from llm-prompts-ci ([#292](https://github.com/alexfayers/mcp-memory/issues/292)) ([04cfc1a](https://github.com/alexfayers/mcp-memory/commit/04cfc1aee9f9f9a8cc1960c4accb2f9784d61075))
+* sync shared files from llm-prompts-ci ([#294](https://github.com/alexfayers/mcp-memory/issues/294)) ([756bed2](https://github.com/alexfayers/mcp-memory/commit/756bed219fc2046d895bcca36842d0693dd9a431))
+* sync shared files from llm-prompts-ci ([#295](https://github.com/alexfayers/mcp-memory/issues/295)) ([fea2378](https://github.com/alexfayers/mcp-memory/commit/fea237803b40a1898de0a39605861cf3d1b96c54))
+
 ## [0.7.1](https://github.com/alexfayers/mcp-memory/compare/v0.7.0...v0.7.1) (2026-11-29)
 
 
