@@ -13,6 +13,7 @@ import shlex
 
 from cline_hooks.core.parameters import FileEditParameters, ReadParameters, ShellParameters
 from cline_hooks.core.plugin import HookResult, HooksPlugin, collect_contributions, hookimpl, hookspec, is_subagent
+from cline_hooks.core.protocol import get_protocol
 from cline_hooks.core.vocabulary import (
     AGENT_SPAWN_TOOLS,
     BOOKKEEPING_TOOLS,
@@ -22,6 +23,7 @@ from cline_hooks.core.vocabulary import (
     PLAN_EXIT_TOOLS,
     SHELL_TOOLS,
     SKILL_TOOLS,
+    CanonicalHook,
 )
 from cline_hooks.plugins.startup_blocks import StartupBlock
 
@@ -824,7 +826,7 @@ class MemoryPlugin(HooksPlugin):
         return _with_recalled(self._gate_stop(**kwargs), kwargs, "mention")
 
     def _gate_stop(self, **kwargs: object) -> HookResult | None:
-        """Block finishing wide work once without a `task/`, then start the next piece of work."""
+        """Block finishing wide work once per user prompt, or per stop where no prompt hook runs, without a `task/`."""
         task_id = str(kwargs.get("task_id", ""))
         if (
             _is_exempt_agent(str(kwargs.get("agent_type", "")))
@@ -833,7 +835,8 @@ class MemoryPlugin(HooksPlugin):
             or any(has_flag(task_id, name) for name in (_WROTE_TASK, _STOP_BLOCKED))
             or not _is_memory_server_reachable()
         ):
-            reset_work(task_id, (_WIDE_WORK, _WROTE_TASK, _STOP_BLOCKED))
+            if CanonicalHook.USER_PROMPT_SUBMIT not in get_protocol().supported_hooks:
+                reset_work(task_id, (_WIDE_WORK, _WROTE_TASK, _STOP_BLOCKED))
             return None
         mark_flag(task_id, _STOP_BLOCKED)
         return HookResult(block=_TASKS_REQUIRED_BLOCK)
@@ -847,9 +850,11 @@ class MemoryPlugin(HooksPlugin):
         return HookResult(notes=[note]) if note else None
 
     def _on_user_prompt_submit(self, **kwargs: object) -> HookResult | None:
-        """Name memories that match the message, and nudge on a review backlog or a frustration signal."""
+        """Start new work on a real message, name memories matching it, and nudge on a review backlog or frustration."""
         task_id = str(kwargs.get("task_id", ""))
         message = str(kwargs.get("message", ""))
+        if message.strip():
+            reset_work(task_id, (_WIDE_WORK, _WROTE_TASK, _STOP_BLOCKED))
         notes: list[str] = []
         scope = _task_scope(task_id, _str_list(kwargs.get("workspace_roots", [])))
         surfaced = surface(task_id, message, [scope, "global"])

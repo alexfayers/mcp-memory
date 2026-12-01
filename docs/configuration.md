@@ -74,7 +74,7 @@ State files and the server log are in `$XDG_STATE_HOME/mcp-memory` (default `~/.
 
 What the plugin does:
 
-- After wide work, such as a `git commit` or edits to several files, it blocks Stop once until a `task/` write.
+- After wide work, such as a `git commit` or edits to several files, it blocks Stop once per user prompt until a `task/` write. A wake with no user message, such as a fork result, does not reset it. On a frontend with no UserPromptSubmit hook, such as Antigravity, each passing Stop resets it.
 - After enough calls since the first file edit, it shows `MEMORY CHECK`, then blocks. The limits are `_MEMORY_*` in [tracker.py](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/hooks/tracker.py).
 - It runs observation [triggers](tools.md#triggers) for every agent, including subagents and calls nested in a wrapper tool. A `mention` trigger needs a frontend with a transcript reader.
 - On each user message, it names entities from the task's project and `global` that strongly match the message, each once per agent.
