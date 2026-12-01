@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.9.0](https://github.com/alexfayers/mcp-memory/compare/v0.8.0...v0.9.0) (2026-12-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** build server and API URLs from one helper ([#311](https://github.com/alexfayers/mcp-memory/issues/311))
+
+### Features
+
+* move settings to a config file ([#305](https://github.com/alexfayers/mcp-memory/issues/305)) ([e75e42f](https://github.com/alexfayers/mcp-memory/commit/e75e42fd369d07ecc0c00bb749d3fb7db843c931))
+
+
+### Bug Fixes
+
+* read and write every agent config with one JSONC reader and atomic writer ([#313](https://github.com/alexfayers/mcp-memory/issues/313)) ([9a807da](https://github.com/alexfayers/mcp-memory/commit/9a807dac9802255776917ea31d749f1f94c9b16a))
+
+#### cli
+
+* build server and API URLs from one helper ([#311](https://github.com/alexfayers/mcp-memory/issues/311)) ([40c913a](https://github.com/alexfayers/mcp-memory/commit/40c913af254b44673a9279ffacfeaeee2863adf7))
+
+
+### Miscellaneous Chores
+
+* sync shared files from llm-prompts-ci ([#303](https://github.com/alexfayers/mcp-memory/issues/303)) ([2912af2](https://github.com/alexfayers/mcp-memory/commit/2912af25821811ca22afd2d291e3d33489323284))
+* sync shared files from llm-prompts-ci ([#306](https://github.com/alexfayers/mcp-memory/issues/306)) ([0296bd1](https://github.com/alexfayers/mcp-memory/commit/0296bd183f7ff063c9b2379a0f6551678445b584))
+* sync shared files from llm-prompts-ci ([#316](https://github.com/alexfayers/mcp-memory/issues/316)) ([f80eb2d](https://github.com/alexfayers/mcp-memory/commit/f80eb2d8ff995833655a95e47b31c53812670071))
+* sync shared files from llm-prompts-ci ([#317](https://github.com/alexfayers/mcp-memory/issues/317)) ([a162bb2](https://github.com/alexfayers/mcp-memory/commit/a162bb222f0ec9d2221bf29bc537f9267e72160d))
+* sync shared files from llm-prompts-ci ([#318](https://github.com/alexfayers/mcp-memory/issues/318)) ([736c768](https://github.com/alexfayers/mcp-memory/commit/736c768843c95809ab8915b40e11a22efe2b5558))
+* sync shared files from llm-prompts-ci ([#319](https://github.com/alexfayers/mcp-memory/issues/319)) ([91391a8](https://github.com/alexfayers/mcp-memory/commit/91391a826d7d72504c5929601051f7c7d2fd3df3))
+* sync shared files from llm-prompts-ci ([#321](https://github.com/alexfayers/mcp-memory/issues/321)) ([77beb29](https://github.com/alexfayers/mcp-memory/commit/77beb29f840853c2553e2db2f280748ef6ac7ef3))
+* sync shared files from llm-prompts-ci ([#322](https://github.com/alexfayers/mcp-memory/issues/322)) ([79c9d9a](https://github.com/alexfayers/mcp-memory/commit/79c9d9a9c4ea6840d9098c63c107b27e2c5fa84d))
+
 ## [0.8.0](https://github.com/alexfayers/mcp-memory/compare/v0.7.1...v0.8.0) (2026-11-30)
 
 
