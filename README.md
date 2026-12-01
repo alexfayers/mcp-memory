@@ -1,7 +1,7 @@
 # mcp-memory
 
-![tool output](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/alexfayers/mcp-memory/benchmark-badge/size.json)
-![recall@10](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/alexfayers/mcp-memory/benchmark-badge/ranking.json)
+![tool output](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/fayers-ai/memory/benchmark-badge/size.json)
+![recall@10](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/fayers-ai/memory/benchmark-badge/ranking.json)
 
 An MCP server that gives coding agents a per-project memory. It keeps a knowledge graph in SQLite and serves it on localhost.
 
@@ -10,7 +10,7 @@ An MCP server that gives coding agents a per-project memory. It keeps a knowledg
 Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv tool install "git+https://github.com/alexfayers/mcp-memory.git"
+uv tool install "git+https://github.com/fayers-ai/memory.git"
 ```
 
 ## Quick start
@@ -46,12 +46,12 @@ Settings are in `~/.config/mcp-memory/config.toml` (under `$XDG_CONFIG_HOME` whe
 
 ## As an llm-prompts overlay
 
-mcp-memory ships rules and skills for [llm-prompts](https://github.com/alexfayers/llm-prompts) and a hook plugin for [cline-hooks](https://github.com/alexfayers/cline-hooks). Add this to `~/.config/llm-prompts/config.toml`, then run `llm-prompts setup`:
+mcp-memory ships rules and skills for [llm-prompts](https://github.com/fayers-ai/prompts) and a hook plugin for [cline-hooks](https://github.com/fayers-ai/hooks). Add this to `~/.config/llm-prompts/config.toml`, then run `llm-prompts setup`:
 
 ```toml
 [[tools]]
 name = "mcp-memory"
-source = "git+https://github.com/alexfayers/mcp-memory.git"
+source = "git+https://github.com/fayers-ai/memory.git"
 ```
 
 ## Docs

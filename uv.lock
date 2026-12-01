@@ -226,7 +226,7 @@ wheels = [
 [[package]]
 name = "cline-hooks"
 version = "0.7.1"
-source = { git = "https://github.com/alexfayers/cline-hooks.git#a4893a18eed5e18d1e84412eef069331a614fa04" }
+source = { git = "https://github.com/fayers-ai/hooks.git#a4893a18eed5e18d1e84412eef069331a614fa04" }
 dependencies = [
     { name = "bashlex" },
     { name = "gitpython" },
@@ -700,7 +700,7 @@ wheels = [
 [[package]]
 name = "llm-prompts"
 version = "0.12.0"
-source = { git = "https://github.com/alexfayers/llm-prompts#a1d96f1da0168eea3e407103aca48e887bc88fc3" }
+source = { git = "https://github.com/fayers-ai/prompts#a1d96f1da0168eea3e407103aca48e887bc88fc3" }
 dependencies = [
     { name = "cline-hooks" },
     { name = "jinja2" },
@@ -893,7 +893,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "better-profanity" },
-    { name = "cline-hooks", git = "https://github.com/alexfayers/cline-hooks" },
+    { name = "cline-hooks", git = "https://github.com/fayers-ai/hooks" },
     { name = "httpx" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pydantic", specifier = ">=2.14.1" },
@@ -902,9 +902,9 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "cline-hooks", git = "https://github.com/alexfayers/cline-hooks" },
+    { name = "cline-hooks", git = "https://github.com/fayers-ai/hooks" },
     { name = "fayers-configs", git = "https://github.com/alexfayers/fayers-configs" },
-    { name = "llm-prompts", git = "https://github.com/alexfayers/llm-prompts" },
+    { name = "llm-prompts", git = "https://github.com/fayers-ai/prompts" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=6.1" },

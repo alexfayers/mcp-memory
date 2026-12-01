@@ -44,7 +44,7 @@ Reads sort observations by vote and trim them to the character budget. Each obse
 - A stored provenance only rises (`user` > `observed` > `inferred` > none). A duplicate add raises it. Only `edit_observation` can lower it.
 - A dream pass cannot set provenance, and cannot delete, trim, merge away or downvote a `user` observation or an entity that holds one. Its writes take a live copy's provenance, never `user`. It cannot create a project root over a deleted entity that holds a `user` observation.
 - Orphan GC never removes an entity that holds a `user` observation.
-- On first start, the server tags untagged observations from their opening words, once, after a backup. The word list is in [`provenance_backfill.py`](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/provenance_backfill.py).
+- On first start, the server tags untagged observations from their opening words, once, after a backup. The word list is in [`provenance_backfill.py`](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/provenance_backfill.py).
 
 ### Triggers
 
@@ -57,7 +57,7 @@ A trigger makes the memory hook recall the observations. It is `{kind, value, to
 | `mention` | Regex over the agent's turn text | Shows them after the turn |
 | `change` | A commit's `git patch-id --stable` | Shows them before an edit of lines `git blame` gives to that commit |
 
-The server rejects a value over `MAX_TRIGGER_CHARS` ([models.py](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/models.py)) or a regex that nests quantifiers, as in `(a+)+`. Merges, export and import keep triggers.
+The server rejects a value over `MAX_TRIGGER_CHARS` ([models.py](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/models.py)) or a regex that nests quantifiers, as in `(a+)+`. Merges, export and import keep triggers.
 
 ## Projects
 
