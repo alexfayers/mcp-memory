@@ -14,8 +14,11 @@
 
 ### Bug Fixes
 
-* **cli:** build server and API URLs from one helper ([#311](https://github.com/alexfayers/mcp-memory/issues/311)) ([40c913a](https://github.com/alexfayers/mcp-memory/commit/40c913af254b44673a9279ffacfeaeee2863adf7))
 * read and write every agent config with one JSONC reader and atomic writer ([#313](https://github.com/alexfayers/mcp-memory/issues/313)) ([9a807da](https://github.com/alexfayers/mcp-memory/commit/9a807dac9802255776917ea31d749f1f94c9b16a))
+
+#### cli
+
+* build server and API URLs from one helper ([#311](https://github.com/alexfayers/mcp-memory/issues/311)) ([40c913a](https://github.com/alexfayers/mcp-memory/commit/40c913af254b44673a9279ffacfeaeee2863adf7))
 
 
 ### Miscellaneous Chores
