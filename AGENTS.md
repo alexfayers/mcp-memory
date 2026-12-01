@@ -5,7 +5,7 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 
 ## Build and test
 
-- `uv sync` installs the dev environment. To edit [cline-hooks](https://github.com/alexfayers/cline-hooks) too, clone it as a sibling and run `uv pip install -e ../cline-hooks` after `uv sync`.
+- `uv sync` installs the dev environment. To edit [cline-hooks](https://github.com/fayers-ai/hooks) too, clone it as a sibling and run `uv pip install -e ../cline-hooks` after `uv sync`.
 - `just` runs every check. Run it before every commit. CI runs the same checks. `just --list` lists the recipes.
 
 ## Benchmark

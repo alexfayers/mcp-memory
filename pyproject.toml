@@ -117,8 +117,8 @@ relative_files = true
 
 [tool.uv.sources]
 fayers-configs = { git = "https://github.com/alexfayers/fayers-configs" }
-cline-hooks = { git = "https://github.com/alexfayers/cline-hooks" }
-llm-prompts = { git = "https://github.com/alexfayers/llm-prompts" }
+cline-hooks = { git = "https://github.com/fayers-ai/hooks" }
+llm-prompts = { git = "https://github.com/fayers-ai/prompts" }
 
 [dependency-groups]
 dev = ["ruff>=0.11", "mypy>=1.15", "pytest>=8", "pytest-cov>=6.1", "fayers-configs", "cline-hooks", "llm-prompts"]

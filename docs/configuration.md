@@ -1,6 +1,6 @@
 # Configuration
 
-Settings live in `config.toml` in the mcp-memory config folder, `$XDG_CONFIG_HOME/mcp-memory` (default `~/.config/mcp-memory`), as `name = value` lines. The server, the CLI and the hook plugin read the file each time they use a setting. `mcp-memory settings schema` prints the JSON schema of every setting with its default and description. To find a default, see `Settings` in [config.py](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/config.py). Some limits are fixed in code: the archive age (`ARCHIVE_STALE_DAYS` in [ranking.py](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/storage/pure/ranking.py)) and the GC vote floor (`GC_DOWNVOTE_FLOOR` in [maintenance.py](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/storage/operations/maintenance.py)).
+Settings live in `config.toml` in the mcp-memory config folder, `$XDG_CONFIG_HOME/mcp-memory` (default `~/.config/mcp-memory`), as `name = value` lines. The server, the CLI and the hook plugin read the file each time they use a setting. `mcp-memory settings schema` prints the JSON schema of every setting with its default and description. To find a default, see `Settings` in [config.py](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/config.py). Some limits are fixed in code: the archive age (`ARCHIVE_STALE_DAYS` in [ranking.py](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/storage/pure/ranking.py)) and the GC vote floor (`GC_DOWNVOTE_FLOOR` in [maintenance.py](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/storage/operations/maintenance.py)).
 
 ```toml
 dream_enabled = true
@@ -75,7 +75,7 @@ State files and the server log are in `$XDG_STATE_HOME/mcp-memory` (default `~/.
 What the plugin does:
 
 - After wide work, such as a `git commit` or edits to several files, it blocks Stop once until a `task/` write.
-- After enough calls since the first file edit, it shows `MEMORY CHECK`, then blocks. The limits are `_MEMORY_*` in [tracker.py](https://github.com/alexfayers/mcp-memory/blob/main/src/mcp_memory/hooks/tracker.py).
+- After enough calls since the first file edit, it shows `MEMORY CHECK`, then blocks. The limits are `_MEMORY_*` in [tracker.py](https://github.com/fayers-ai/memory/blob/main/src/mcp_memory/hooks/tracker.py).
 - It runs observation [triggers](tools.md#triggers) for every agent, including subagents and calls nested in a wrapper tool. A `mention` trigger needs a frontend with a transcript reader.
 - On each user message, it names entities from the task's project and `global` that strongly match the message, each once per agent.
 
