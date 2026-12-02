@@ -7,11 +7,11 @@ uv_run := if sibling_llm_prompts == "" { "uv run" } else { "uv run --with-editab
 ci: lint-check naming-check type-check (test "-vv" "--cov=.") js-test
 
 lint:
-    {{uv_run}} ruff check --fix src/ tests/
-    {{uv_run}} ruff format src/ tests/
+    {{uv_run}} ruff check --fix src/ tests/ scripts/
+    {{uv_run}} ruff format src/ tests/ scripts/
 
 lint-check:
-    {{uv_run}} ruff check src/ tests/
+    {{uv_run}} ruff check src/ tests/ scripts/
 
 type-check:
     {{uv_run}} mypy src/
@@ -27,6 +27,9 @@ test *args:
 
 js-test:
     node --test tests/js/*.test.mjs
+
+measure-visualise *args:
+    uv run scripts/measure_visualise.py {{args}}
 
 baseline:
     {{uv_run}} python -m tests.eval.regen_baseline

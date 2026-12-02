@@ -13,6 +13,11 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 - CI compares the base and the PR on the benchmark and posts the result as a PR comment. The `benchmark` job in `.github/workflows/ci.yml` sets what gates and which labels accept a regression.
 - `just bench-diff [ref]` runs the same comparison locally (default `origin/main`). `just baseline` writes the current numbers to `tests/eval/baseline.json` (untracked).
 
+## Visualiser performance
+
+- `just measure-visualise [url]` reports the graph page's load time, frame rate and long tasks while it settles, idles, zooms and pans. The default URL is `http://localhost:8000/visualise`.
+- Add `--headed --channel chrome` to render on the GPU in the installed Google Chrome. Headless Chromium renders in software.
+
 ## Observation budgeting
 
 - `max_observation_chars` trims observations after ranking, so it MUST NOT change ranking. `tests/test_ranking_eval.py::TestBudgetingIsOrthogonalToRanking` guards this.

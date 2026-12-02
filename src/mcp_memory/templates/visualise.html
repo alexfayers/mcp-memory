@@ -274,8 +274,10 @@ svg.searching .node:not(.search-hit) { opacity: 0.25; }
 <canvas id="graph-canvas" hidden></canvas>
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script src="/visualise/lib.js"></script>
+<script type="application/json" id="vis-config">{{CONFIG}}</script>
 <script>
-const MAX_VOTE_MAGNITUDE = {{MAX_VOTE_MAGNITUDE}};
+const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
+const MAX_VOTE_MAGNITUDE = CONFIG.maxVoteMagnitude;
 const TYPE_COLOURS = {
   project: "#58a6ff", feature: "#3fb950", task: "#d29922",
   "user-preferences": "#bc8cff", pattern: "#f778ba",
@@ -1134,7 +1136,7 @@ function applyDemotedRings() {
   });
 }
 
-const STATUSES = {{STATUSES}};
+const STATUSES = CONFIG.statuses;
 const LIST_PAGE = 100, SEARCH_DEBOUNCE_MS = 200;
 let listLimit = LIST_PAGE, listRows = [], searchSeq = 0, searchTimer = 0;
 const escapeHtml = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
