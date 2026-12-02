@@ -24,6 +24,7 @@ from cline_hooks.core.vocabulary import (
     SHELL_TOOLS,
     SKILL_TOOLS,
     CanonicalHook,
+    CanonicalTool,
 )
 from cline_hooks.plugins.startup_blocks import StartupBlock
 
@@ -127,7 +128,7 @@ _DEFAULT_READ_ONLY_AGENT_TYPES = frozenset({"Explore", "Plan"})
 
 _EDIT_TOOL_WEIGHT = 0.25
 
-_DEFAULT_WRAPPER_TOOLS = frozenset({"codemode"})
+_DEFAULT_WRAPPER_TOOLS = frozenset({CanonicalTool.CODEMODE})
 
 _UNCOUNTED_TOOLS = BOOKKEEPING_TOOLS | SKILL_TOOLS | MESSAGE_TOOLS
 
@@ -151,10 +152,10 @@ def _is_exempt_agent(agent_type: str) -> bool:
 
 _SHELL_OPERATORS = ";&|()\n"
 _GIT_VALUE_OPTIONS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"})
-_SPAWN_TOOLS = AGENT_SPAWN_TOOLS | {"fork"}
 _ENV_ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _GIT_COMMIT = re.compile(r"(?:^|[;&|(\n])\s*git\b[^;&|\n]*?\scommit\b")
 _SPAWNED_AGENT_KEYS = ("subagent_type", "definition", "agent_type", "agent")
+_NON_FORK_SPAWN_KEYS = (*_SPAWNED_AGENT_KEYS, "session")
 _ENTITY_NAME_KEYS = {
     "add_observations": "entityName",
     "edit_observation": "entityName",
@@ -199,9 +200,10 @@ def _runs_git_commit(command: str) -> bool:
 
 def _is_wide_work(task_id: str, tool_name: str, parameters: dict[str, object]) -> bool:
     """Return True if the call commits, presents a plan, delegates work or edits a second file."""
-    if tool_name == "fork":
-        return parameters.get("role") == "writer"
-    if tool_name in _SPAWN_TOOLS:
+    if tool_name in AGENT_SPAWN_TOOLS:
+        if "task" in parameters and not any(key in parameters for key in _NON_FORK_SPAWN_KEYS):
+            role = parameters.get("role") or ("writer" if "from" in parameters else None)
+            return isinstance(role, str) and role in {"writer", "team"}
         return not any(_is_exempt_agent(str(parameters.get(key, ""))) for key in _SPAWNED_AGENT_KEYS)
     if tool_name in SHELL_TOOLS:
         return _runs_git_commit(ShellParameters.build(parameters).command)
