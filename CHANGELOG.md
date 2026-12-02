@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.1](https://github.com/fayers-ai/memory/compare/v0.9.0...v0.9.1) (2026-12-02)
+
+
+### Bug Fixes
+
+#### ci
+
+* pass the org app secrets to release dispatch ([#336](https://github.com/fayers-ai/memory/issues/336)) ([0189e08](https://github.com/fayers-ai/memory/commit/0189e083d6c1e1af1f337acf28437bb38ed793e1))
+
+
+### Miscellaneous Chores
+
+* stop passing PROJECTS_TOKEN to the dependencies workflow ([#328](https://github.com/fayers-ai/memory/issues/328)) ([8b7d6b0](https://github.com/fayers-ai/memory/commit/8b7d6b0fbf8034d9867e2ef4ff6feb39d78ea896))
+* sync shared files from ci ([#326](https://github.com/fayers-ai/memory/issues/326)) ([befa62c](https://github.com/fayers-ai/memory/commit/befa62cba8118df1c54f838be632a831d2117aab))
+* sync shared files from ci ([#331](https://github.com/fayers-ai/memory/issues/331)) ([0040249](https://github.com/fayers-ai/memory/commit/004024914e280c58c9edf1a3991014528c9953ba))
+* sync shared files from ci ([#334](https://github.com/fayers-ai/memory/issues/334)) ([1dc9fec](https://github.com/fayers-ai/memory/commit/1dc9fec2ad704dbda782e000408ccb0aa3b5b524))
+* sync shared files from ci ([#337](https://github.com/fayers-ai/memory/issues/337)) ([e9a16fb](https://github.com/fayers-ai/memory/commit/e9a16fb5ea3f9b211c6c391c777c0aafb46097a3))
+* sync shared files from llm-prompts-ci ([#323](https://github.com/fayers-ai/memory/issues/323)) ([12713c3](https://github.com/fayers-ai/memory/commit/12713c306c946f9107dbfd402cf9ca9cb82c5856))
+
 ## [0.9.0](https://github.com/alexfayers/mcp-memory/compare/v0.8.0...v0.9.0) (2026-12-01)
 
 
