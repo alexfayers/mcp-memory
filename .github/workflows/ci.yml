@@ -61,7 +61,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   test-macos:
-    if: github.head_ref != 'release-please--branches--main'
+    if: github.event_name == 'merge_group'
+    timeout-minutes: 30
     runs-on: macos-latest
     permissions:
       contents: read
