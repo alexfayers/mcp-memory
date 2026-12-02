@@ -98,7 +98,7 @@ def live_server(monkeypatch: pytest.MonkeyPatch) -> None:
     """Send server calls to the real /api handlers, over the per-test database."""
     monkeypatch.setattr(server, "_db", None)
     ranking_eval.clear_cache()
-    client = TestClient(server.mcp.streamable_http_app(stateless_http=True, json_response=True))
+    client = TestClient(server.build_http_app(server.mcp))
 
     def call(op: str, args: dict[str, Any] | None = None, *, timeout: float = 0) -> Any:
         response = client.post(f"/api/call/{op}", json=args or {})

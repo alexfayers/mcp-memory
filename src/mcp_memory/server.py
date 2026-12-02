@@ -16,7 +16,9 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.types import CallToolResult, TextContent, Tool, ToolAnnotations
 from pydantic import ValidationError, WithJsonSchema
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
+import uvicorn
 
 from . import activity, backup, dream, metrics, provenance_backfill, telemetry, usefulness
 from .activity import record_tool
@@ -53,6 +55,7 @@ from .visualise import register_visualise_routes
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from starlette.applications import Starlette
     from starlette.requests import Request
 
     from .storage import Storage
@@ -1688,6 +1691,13 @@ def _prepare_paths() -> None:
         logger.warning("Ignored %s: set them in %s instead", ", ".join(names), get_config_path())
 
 
+def build_http_app(app_server: MCPServer) -> Starlette:
+    """Build the stateless streamable HTTP app, with gzipped responses."""
+    app = app_server.streamable_http_app(stateless_http=True, json_response=True)
+    app.add_middleware(GZipMiddleware)
+    return app
+
+
 async def _serve() -> None:
     """Serve over streamable HTTP, running the maintenance sweep loop, backup loop and dream coordinator alongside.
 
@@ -1703,11 +1713,8 @@ async def _serve() -> None:
     reporter = asyncio.create_task(_telemetry_loop())
     dreamer = dream.start_coordinator()
     try:
-        await mcp.run_streamable_http_async(
-            port=int(resolve_port()),
-            stateless_http=True,
-            json_response=True,
-        )
+        config = uvicorn.Config(build_http_app(mcp), port=int(resolve_port()), log_level=mcp.settings.log_level.lower())
+        await uvicorn.Server(config).serve()
     finally:
         for task in (sweeper, backer, reporter, dreamer):
             if task is not None:
