@@ -64,7 +64,7 @@ def _isolate_service_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
 @pytest.fixture(autouse=True)
 def _isolate_hook_context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Start each test with no hook context and keep its context anchors in a per-test directory."""
-    monkeypatch.setattr(hook_state, "_ANCHORS_DIR", tmp_path / "context-anchors")
+    monkeypatch.setattr(hook_state, "_anchors_dir", lambda: tmp_path / "context-anchors")
     monkeypatch.setattr(hook_state, "_context", hook_state._HookContext())
 
 
