@@ -5,7 +5,9 @@
 
 ### Bug Fixes
 
-* **ci:** pass the org app secrets to release dispatch ([#336](https://github.com/fayers-ai/memory/issues/336)) ([0189e08](https://github.com/fayers-ai/memory/commit/0189e083d6c1e1af1f337acf28437bb38ed793e1))
+#### ci
+
+* pass the org app secrets to release dispatch ([#336](https://github.com/fayers-ai/memory/issues/336)) ([0189e08](https://github.com/fayers-ai/memory/commit/0189e083d6c1e1af1f337acf28437bb38ed793e1))
 
 
 ### Miscellaneous Chores
