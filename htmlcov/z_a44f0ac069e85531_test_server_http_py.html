@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_a44f0ac069e85531_test_telemetry_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-02 15:29 +0000
+            created at 2026-12-02 18:30 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -125,7 +125,7 @@
     <p class="run"><span class="n"><a id="t43" href="#t43">43</a></span><span class="t"><span class="op">@</span><span class="nam">contextlib</span><span class="op">.</span><span class="nam">asynccontextmanager</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t44" href="#t44">44</a></span><span class="t"><span class="key">async</span> <span class="key">def</span> <span class="nam">_serving</span><span class="op">(</span><span class="op">)</span> <span class="op">-&gt;</span> <span class="nam">AsyncGenerator</span><span class="op">[</span><span class="nam">str</span><span class="op">,</span> <span class="key">None</span><span class="op">]</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t45" href="#t45">45</a></span><span class="t">    <span class="str">&quot;&quot;&quot;Serve the MCP app over HTTP on a free port exactly as production does; yield its URL.&quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t46" href="#t46">46</a></span><span class="t">    <span class="nam">app</span> <span class="op">=</span> <span class="nam">server</span><span class="op">.</span><span class="nam">mcp</span><span class="op">.</span><span class="nam">streamable_http_app</span><span class="op">(</span><span class="nam">stateless_http</span><span class="op">=</span><span class="key">True</span><span class="op">,</span> <span class="nam">json_response</span><span class="op">=</span><span class="key">True</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t46" href="#t46">46</a></span><span class="t">    <span class="nam">app</span> <span class="op">=</span> <span class="nam">server</span><span class="op">.</span><span class="nam">build_http_app</span><span class="op">(</span><span class="nam">server</span><span class="op">.</span><span class="nam">mcp</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t47" href="#t47">47</a></span><span class="t">    <span class="nam">sock</span> <span class="op">=</span> <span class="nam">socket</span><span class="op">.</span><span class="nam">socket</span><span class="op">(</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t48" href="#t48">48</a></span><span class="t">    <span class="nam">sock</span><span class="op">.</span><span class="nam">bind</span><span class="op">(</span><span class="op">(</span><span class="str">&quot;127.0.0.1&quot;</span><span class="op">,</span> <span class="num">0</span><span class="op">)</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t49" href="#t49">49</a></span><span class="t">    <span class="nam">uvicorn_server</span> <span class="op">=</span> <span class="nam">uvicorn</span><span class="op">.</span><span class="nam">Server</span><span class="op">(</span><span class="nam">uvicorn</span><span class="op">.</span><span class="nam">Config</span><span class="op">(</span><span class="nam">app</span><span class="op">,</span> <span class="nam">log_level</span><span class="op">=</span><span class="str">&quot;warning&quot;</span><span class="op">)</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
@@ -273,7 +273,7 @@
             <a class="nav" href="z_a44f0ac069e85531_test_telemetry_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-02 15:29 +0000
+            created at 2026-12-02 18:30 +0000
         </p>
     </div>
 </footer>

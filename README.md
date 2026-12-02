@@ -13,7 +13,7 @@
 | src/mcp\_memory/audit.py                             |      192 |        1 |     99% |       437 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
 | src/mcp\_memory/cli.py                               |      801 |       87 |     89% |197, 204-207, 226-231, 249-262, 267-276, 309, 321, 375, 377, 572, 594-595, 612-614, 628-629, 636-637, 641-643, 718-720, 806-807, 831, 943-944, 949-951, 978-979, 1043-1050, 1059-1061, 1113-1114, 1391, 1393, 1395, 1401-1403, 1427, 1429, 1435, 1437, 1440-1447 |
-| src/mcp\_memory/config.py                            |      268 |        4 |     99% |404-405, 539, 555 |
+| src/mcp\_memory/config.py                            |      268 |        3 |     99% |404-405, 539 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
 | src/mcp\_memory/dream.py                             |      572 |       13 |     98% |274, 362-364, 374-376, 687, 692, 737, 804, 944-945 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
@@ -37,7 +37,7 @@
 | src/mcp\_memory/plan\_apply.py                       |       43 |        1 |     98% |        44 |
 | src/mcp\_memory/provenance\_backfill.py              |       26 |        0 |    100% |           |
 | src/mcp\_memory/relocate.py                          |       50 |        2 |     96% |     33-34 |
-| src/mcp\_memory/server.py                            |      707 |       36 |     95% |97-98, 139, 170, 540, 550, 586, 599, 690-692, 696, 790-791, 821-822, 830, 838, 854-855, 923-924, 938-939, 1138-1139, 1284, 1679-1680, 1686, 1721-1725, 1729 |
+| src/mcp\_memory/server.py                            |      714 |       36 |     95% |100-101, 142, 173, 543, 553, 589, 602, 693-695, 699, 793-794, 824-825, 833, 841, 857-858, 926-927, 941-942, 1141-1142, 1287, 1682-1683, 1689, 1728-1732, 1736 |
 | src/mcp\_memory/storage/\_\_init\_\_.py              |        5 |        0 |    100% |           |
 | src/mcp\_memory/storage/bootstrap.py                 |       37 |        0 |    100% |           |
 | src/mcp\_memory/storage/connection.py                |       69 |        0 |    100% |           |
@@ -117,7 +117,7 @@
 | tests/test\_recall.py                                |       52 |        0 |    100% |           |
 | tests/test\_relocate.py                              |      175 |        0 |    100% |           |
 | tests/test\_review\_tracker.py                       |       35 |        0 |    100% |           |
-| tests/test\_server.py                                |     1172 |        1 |     99% |      1940 |
+| tests/test\_server.py                                |     1173 |        1 |     99% |      1941 |
 | tests/test\_server\_http.py                          |      121 |        0 |    100% |           |
 | tests/test\_telemetry.py                             |      467 |        1 |     99% |       807 |
 | tests/test\_telemetry\_contract.py                   |       11 |        0 |    100% |           |
@@ -125,8 +125,8 @@
 | tests/test\_tool\_schemas.py                         |       71 |        0 |    100% |           |
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
-| tests/test\_visualise.py                             |      713 |        0 |    100% |           |
-| **TOTAL**                                            | **19275** |  **456** | **98%** |           |
+| tests/test\_visualise.py                             |      717 |        0 |    100% |           |
+| **TOTAL**                                            | **19287** |  **455** | **98%** |           |
 
 
 ## Setup coverage badge
