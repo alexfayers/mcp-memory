@@ -22,6 +22,7 @@ pytest.importorskip("cline_hooks")
 from cline_hooks.core.plugin import HooksPlugin, collect_hook_results, hookimpl, load_plugins, plugins_override
 from cline_hooks.core.state import set_hook_context
 from cline_hooks.core.vocabulary import BOOKKEEPING_TOOLS, FILE_EDIT_TOOLS, MESSAGE_TOOLS, SKILL_TOOLS
+from cline_hooks.frontends.antigravity.protocol import AntigravityProtocol
 from cline_hooks.frontends.claude_code.protocol import ClaudeCodeProtocol
 from cline_hooks.plugins.startup_blocks import RESERVE_CHARS, StartupBlocksPlugin
 
@@ -2294,6 +2295,11 @@ class TestFailedMemoryWriteKeepsTheGate:
 
 
 class TestStopNeedsTaskAfterWideWork:
+    @pytest.fixture(autouse=True)
+    def _claude_code(self) -> Iterator[None]:
+        with patch("cline_hooks.core.protocol._active_protocol", ClaudeCodeProtocol()):
+            yield
+
     @staticmethod
     def _post(plugin: MemoryPlugin, tool_name: str, **parameters: object) -> None:
         plugin.on_hook("PostToolUse", task_id="t1", tool_name=tool_name, parameters=parameters)
@@ -2321,6 +2327,24 @@ class TestStopNeedsTaskAfterWideWork:
         assert blocked is not None
         assert "task/" in (blocked.block or "")
         assert live_plugin.on_hook("Stop", task_id="t1") is None
+
+    def test_only_a_real_prompt_rearms_the_gate(self, live_plugin: MemoryPlugin) -> None:
+        self._post(live_plugin, "plan_mode_respond")
+        assert live_plugin.on_hook("Stop", task_id="t1") is not None
+        assert live_plugin.on_hook("Stop", task_id="t1") is None
+        self._post(live_plugin, "plan_mode_respond")
+        assert live_plugin.on_hook("Stop", task_id="t1") is None
+        live_plugin.on_hook("UserPromptSubmit", task_id="t1", message="next change")
+        self._post(live_plugin, "plan_mode_respond")
+        assert live_plugin.on_hook("Stop", task_id="t1") is not None
+
+    def test_a_passing_stop_rearms_the_gate_without_a_prompt_hook(self, live_plugin: MemoryPlugin) -> None:
+        with patch("cline_hooks.core.protocol._active_protocol", AntigravityProtocol()):
+            self._post(live_plugin, "plan_mode_respond")
+            assert live_plugin.on_hook("Stop", task_id="t1") is not None
+            assert live_plugin.on_hook("Stop", task_id="t1") is None
+            self._post(live_plugin, "plan_mode_respond")
+            assert live_plugin.on_hook("Stop", task_id="t1") is not None
 
     def test_a_task_write_lets_wide_work_stop(self, live_plugin: MemoryPlugin) -> None:
         self._post(live_plugin, "plan_mode_respond")
