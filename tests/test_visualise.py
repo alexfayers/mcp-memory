@@ -17,6 +17,7 @@ from mcp_memory import (
     eval as eval_module,
 )
 from mcp_memory.models import MAX_VOTE_MAGNITUDE, VALID_STATUSES, Relation
+from mcp_memory.server import build_http_app
 from mcp_memory.storage.pure.rows import hash_observation
 from mcp_memory.visualise import (
     get_all_graph_data,
@@ -46,8 +47,7 @@ def client(store: Storage) -> httpx.AsyncClient:
     """Create an async test client with visualise routes registered."""
     mcp = MCPServer("test")
     register_visualise_routes(mcp, lambda: store)
-    app = mcp.streamable_http_app(stateless_http=True, json_response=True)
-    transport = httpx.ASGITransport(app=app)
+    transport = httpx.ASGITransport(app=build_http_app(mcp))
     return httpx.AsyncClient(transport=transport, base_url="http://test")
 
 
@@ -156,6 +156,11 @@ class TestVisualisePage:
         assert resp.status_code == 200
         assert "text/html" in resp.headers["content-type"]
         assert "mcp-memory graph" in resp.text
+
+    @pytest.mark.anyio
+    async def test_gzips_the_page(self, client: httpx.AsyncClient) -> None:
+        resp = await client.get("/visualise", headers={"Accept-Encoding": "gzip"})
+        assert resp.headers["content-encoding"] == "gzip"
 
     @pytest.mark.anyio
     async def test_serves_the_ui_logic_module(self, client: httpx.AsyncClient) -> None:

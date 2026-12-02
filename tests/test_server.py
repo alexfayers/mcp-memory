@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from unittest.mock import MagicMock
 
 import pytest
+import uvicorn
 
 from mcp_memory import config, dream, server
 from mcp_memory.config import get_max_observation_chars
@@ -1900,11 +1901,11 @@ class TestServe:
             started.append("sweeping")
             await asyncio.sleep(3600)
 
-        async def fake_serve_http(**_: Any) -> None:
+        async def fake_serve_http(_: uvicorn.Server) -> None:
             await asyncio.sleep(0.02)
 
         monkeypatch.setattr(server, "_sweep_loop", fake_sweep_loop)
-        monkeypatch.setattr(server.mcp, "run_streamable_http_async", fake_serve_http)
+        monkeypatch.setattr(uvicorn.Server, "serve", fake_serve_http)
 
     def test_starts_and_cancels_sweep_loop(self, monkeypatch: pytest.MonkeyPatch) -> None:
         started: list[str] = []
@@ -1931,19 +1932,19 @@ class TestServe:
         assert sorted(started) == ["backing up", "sweeping"]
 
     def test_serves_on_the_configured_port(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        served: dict[str, Any] = {}
+        served: list[uvicorn.Config] = []
 
-        async def fake_serve_http(**kwargs: Any) -> None:
-            served.update(kwargs)
+        async def fake_serve_http(http_server: uvicorn.Server) -> None:
+            served.append(http_server.config)
 
         async def fake_sweep_loop() -> None:
             await asyncio.sleep(3600)
 
         monkeypatch.setenv("MCP_MEMORY_PORT", "8123")
         monkeypatch.setattr(server, "_sweep_loop", fake_sweep_loop)
-        monkeypatch.setattr(server.mcp, "run_streamable_http_async", fake_serve_http)
+        monkeypatch.setattr(uvicorn.Server, "serve", fake_serve_http)
         asyncio.run(server._serve())
-        assert served["port"] == 8123
+        assert [config.port for config in served] == [8123]
 
 
 def test_prepare_paths_copies_the_state_files_and_warns_about_unread_variables(

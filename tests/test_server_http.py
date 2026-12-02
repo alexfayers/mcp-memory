@@ -43,7 +43,7 @@ def _text(result: CallToolResult) -> str:
 @contextlib.asynccontextmanager
 async def _serving() -> AsyncGenerator[str, None]:
     """Serve the MCP app over HTTP on a free port exactly as production does; yield its URL."""
-    app = server.mcp.streamable_http_app(stateless_http=True, json_response=True)
+    app = server.build_http_app(server.mcp)
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     uvicorn_server = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
