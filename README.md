@@ -65,7 +65,7 @@
 | src/mcp\_memory/tool\_names.py                       |        4 |        0 |    100% |           |
 | src/mcp\_memory/tool\_paths.py                       |       26 |        0 |    100% |           |
 | src/mcp\_memory/usefulness.py                        |       73 |        2 |     97% |     51-52 |
-| src/mcp\_memory/visualise.py                         |      191 |        5 |     97% |174, 246-247, 320, 324 |
+| src/mcp\_memory/visualise.py                         |      191 |        5 |     97% |173, 245-246, 319, 323 |
 | tests/\_\_init\_\_.py                                |       43 |        1 |     98% |        85 |
 | tests/conftest.py                                    |       68 |        0 |    100% |           |
 | tests/eval/\_\_init\_\_.py                           |        0 |        0 |    100% |           |
@@ -125,8 +125,8 @@
 | tests/test\_tool\_schemas.py                         |       71 |        0 |    100% |           |
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
-| tests/test\_visualise.py                             |      717 |        0 |    100% |           |
-| **TOTAL**                                            | **19287** |  **455** | **98%** |           |
+| tests/test\_visualise.py                             |      648 |        0 |    100% |           |
+| **TOTAL**                                            | **19218** |  **455** | **98%** |           |
 
 
 ## Setup coverage badge
