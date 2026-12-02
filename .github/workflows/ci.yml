@@ -13,31 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
-    if: github.head_ref != 'release-please--branches--main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup-just@main
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked
-      - run: just lint-check
-      - run: just naming-check
-
-  type-check:
-    if: github.head_ref != 'release-please--branches--main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup-just@main
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked
-      - run: just type-check
-
   test:
     if: github.head_ref != 'release-please--branches--main'
     runs-on: ubuntu-latest
@@ -46,35 +21,18 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup-just@main
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: fayers-ai/ci/.github/actions/setup@main
+      - run: just ci
+      - uses: fayers-ai/ci/.github/actions/repo-refs@main
+      - uses: fayers-ai/ci/.github/actions/prompt-check@main
         with:
-          enable-cache: true
-      - run: uv sync --locked
-      - run: just test -vv --cov=.
-      - run: just js-test
+          prompts-root: src/mcp_memory/prompts
       - uses: py-cov-action/python-coverage-comment-action@v4.7
         if: github.event_name != 'merge_group'
         with:
           ANNOTATE_MISSING_LINES: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-  test-macos:
-    if: github.event_name == 'merge_group'
-    timeout-minutes: 30
-    runs-on: macos-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup-just@main
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked
-      - run: just test -vv
-      - run: just js-test
 
   benchmark:
     if: github.event_name == 'pull_request' && github.head_ref != 'release-please--branches--main'
@@ -84,11 +42,7 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup-just@main
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked
+      - uses: fayers-ai/ci/.github/actions/setup@main
       - name: Measure base and head
         id: benchmark
         env:
@@ -130,11 +84,7 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup-just@main
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked
+      - uses: fayers-ai/ci/.github/actions/setup@main
       - run: just baseline
       - run: uv run python -m tests.eval.badge_endpoints tests/eval/baseline.json "$RUNNER_TEMP/badge"
       - name: Publish badge endpoints
@@ -147,16 +97,11 @@ jobs:
           git commit --message "chore: update benchmark badges for $GITHUB_SHA"
           git push --force "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" HEAD:benchmark-badge
 
-  prompt-checks:
-    permissions:
-      contents: read
-    uses: fayers-ai/ci/.github/workflows/prompt-checks.yml@main
-    with:
-      prompts-root: src/mcp_memory/prompts
-
   upgrade-smoke:
+    if: github.event_name != 'push'
     permissions:
       contents: read
     uses: fayers-ai/ci/.github/workflows/upgrade-smoke.yml@main
     with:
       repo: mcp-memory
+      macos-test: test js-test
