@@ -187,15 +187,11 @@ class TestVisualisePage:
         assert 'e.key === "/"' in resp.text
 
     @pytest.mark.anyio
-    async def test_offers_a_vote_size_up_to_the_max_magnitude(self, client: httpx.AsyncClient) -> None:
+    async def test_passes_the_statuses_and_max_vote_magnitude_as_config(self, client: httpx.AsyncClient) -> None:
         resp = await client.get("/visualise")
-        assert f"const MAX_VOTE_MAGNITUDE = {MAX_VOTE_MAGNITUDE};" in resp.text
+        config = resp.text.split('<script type="application/json" id="vis-config">', 1)[1].split("</script>", 1)[0]
+        assert json.loads(config) == {"statuses": list(VALID_STATUSES), "maxVoteMagnitude": MAX_VOTE_MAGNITUDE}
         assert 'id="vote-size"' in resp.text
-
-    @pytest.mark.anyio
-    async def test_lists_every_entity_status(self, client: httpx.AsyncClient) -> None:
-        resp = await client.get("/visualise")
-        assert f"const STATUSES = {json.dumps(VALID_STATUSES)};" in resp.text
 
     @pytest.mark.anyio
     async def test_includes_the_dream_card(self, client: httpx.AsyncClient) -> None:

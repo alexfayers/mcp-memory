@@ -28,8 +28,7 @@ _VISUALISE_HTML = (
     _TEMPLATES
     .joinpath("visualise.html")
     .read_text()
-    .replace("{{MAX_VOTE_MAGNITUDE}}", str(MAX_VOTE_MAGNITUDE))
-    .replace("{{STATUSES}}", json.dumps(VALID_STATUSES))
+    .replace("{{CONFIG}}", json.dumps({"statuses": VALID_STATUSES, "maxVoteMagnitude": MAX_VOTE_MAGNITUDE}))
 )
 _VISUALISE_LIB_JS = _TEMPLATES.joinpath("visualise-lib.js").read_text()
 
