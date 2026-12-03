@@ -1,7 +1,7 @@
 name: Tool path files parity
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
     paths:
       - '**/tool_paths.py'
