@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+from mcp_memory.config import OLD_HEAVY_DREAM_STATE, StateFile, get_data_dir, get_state_dir
 from mcp_memory.hooks import review_tracker
 
 
@@ -47,5 +50,16 @@ class TestCorruptState:
         assert review_tracker.should_nudge(threshold=1) is False
 
     def test_corrupt_file_treated_as_zero(self, tmp_path: Path) -> None:
-        (tmp_path / "memory-review-state.json").write_text("not json")
+        (tmp_path / "heavy-dream-state.json").write_text("not json")
         assert review_tracker.record_write() == 1
+
+
+class TestOldStateFile:
+    @pytest.mark.parametrize("folder", [get_state_dir, get_data_dir])
+    def test_renames_the_old_file_in_its_folder(self, folder) -> None:
+        directory = folder()
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / OLD_HEAVY_DREAM_STATE).write_text('{"writes": 7}')
+        assert review_tracker.record_write() == 8
+        assert not (directory / OLD_HEAVY_DREAM_STATE).exists()
+        assert (directory / StateFile.HEAVY_DREAM).exists()

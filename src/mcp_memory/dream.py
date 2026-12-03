@@ -159,7 +159,13 @@ AGENT_SETTINGS: dict[str, object] = {"permissions": {"allow": ["mcp__memory__*"]
 
 # ``--bare`` skips CLAUDE.md and every built-in extra, so the dream rules are appended to the
 # system prompt from the files llm-prompts installs under the Claude config directory.
-_RULE_FILES = ("rules/memory.md", "rules/memory-read.md", "skills/memory-review/SKILL.md")
+# Each entry lists a file's paths in order of preference. shortcut: the memory-review path serves installs
+# that predate the heavy-dream rename, drop it once llm-prompts reinstalls everywhere.
+_RULE_FILES = (
+    ("rules/memory.md",),
+    ("rules/memory-read.md",),
+    ("skills/heavy-dream/SKILL.md", "skills/memory-review/SKILL.md"),
+)
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 _RULES_PRECEDENCE = (
     "Background memory rules follow. Your task prompt overrides them wherever they conflict. "
@@ -206,7 +212,7 @@ _HEAVY_DREAM_PREAMBLE = (
     "The mcp__memory server may report as 'still connecting' on your very first "
     "turn; ignore that and CALL a memory tool anyway - the connection completes "
     "before the call runs. "
-    "Work through the memory-review checklist in your background rules. These headless rules OVERRIDE "
+    "Work through the heavy-dream checklist in your background rules. These headless rules OVERRIDE "
     "the checklist: there are no subagents, no user and no CLI, and the deterministic "
     "audit below is already done. Skip any step that needs a denied tool and never try "
     "to work around a denial. "
@@ -344,12 +350,12 @@ _STDIO_KEYS = frozenset({"command", "args", "env", "cwd"})
 
 
 def load_dream_rules(home: Path | None = None) -> str:
-    """Return the installed memory rules and memory-review skill under ``home``, skipping any that are missing.
+    """Return the installed memory rules and heavy-dream skill under ``home``, skipping any that are missing.
 
     ``home`` defaults to the Claude config directory.
     """
     home = home or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    texts = [text for name in _RULE_FILES if (text := _read_rule(home / name))]
+    texts = [text for paths in _RULE_FILES if (text := next(filter(None, (_read_rule(home / p) for p in paths)), ""))]
     return "\n\n".join([_RULES_PRECEDENCE, *texts]) if texts else ""
 
 

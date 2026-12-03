@@ -1,6 +1,6 @@
 """Read-only structural audit of the memory graph.
 
-Backs the memory-review skill's mechanical checks: enumerates the deterministic,
+Backs the heavy-dream skill's mechanical checks: enumerates the deterministic,
 zero-judgment hygiene violations (orphans, naming, bloat, relation/star-graph
 errors, strongly-downvoted entities) as one JSON report. All fix decisions
 (merge/delete/rename, duplicate detection) stay LLM-driven in the skill - this
@@ -40,7 +40,7 @@ STANDARD_PREFIXES = (
     "knowledge/",
 )
 
-# Observation-count ceilings per entity type, from memory-review SKILL.md section 3's
+# Observation-count ceilings per entity type, from heavy-dream SKILL.md section 3's
 # "Size targets" table. An entity whose observation count exceeds its ceiling is oversized.
 _OBS_CEILINGS = {
     "user-preferences": 30,
@@ -223,7 +223,7 @@ def _scan_labels(rows: list[sqlite3.Row]) -> dict[str, list[dict[str, object]]]:
 def audit_graph(db: Storage, project: str | None = None) -> dict[str, object]:
     """Build the structural-hygiene report for one project scope, or all when project is None.
 
-    The report is informational: it locates mechanical violations for the memory-review
+    The report is informational: it locates mechanical violations for the heavy-dream
     skill to act on. It never mutates the graph. Every finding carries its project, so an
     all-projects report stays attributable.
     """

@@ -48,14 +48,15 @@ class StateFile(StrEnum):
     DREAM_STATUS = "dream-status.json"
     RECALL_PATCH_IDS = "recall-patch-ids.json"
     RECALL_TRIGGERS = "recall-triggers.json"
-    REVIEW = "memory-review-state.json"
+    HEAVY_DREAM = "heavy-dream-state.json"
     TRACKER = "memory-tracker-state.json"
     TRACKER_CONTEXT = "memory-tracker-context.json"
     NUDGES = "memory-nudges.json"
     EVAL_TELEMETRY = "eval-telemetry.json"
 
 
-_STATE_FILES = (*StateFile, LOG_NAME)
+OLD_HEAVY_DREAM_STATE = "memory-review-state.json"
+_STATE_FILES = (*StateFile, LOG_NAME, OLD_HEAVY_DREAM_STATE)
 
 
 def get_config_path() -> Path:
@@ -155,7 +156,7 @@ class Settings(BaseSettings):
         default=15, description="Advisory cap on entities and observations demoted per light pass"
     )
     dream_heavy_enabled: bool = Field(
-        default=False, description="Enable the heavy dream tier and turn off the memory-review nudge"
+        default=False, description="Enable the heavy dream tier and turn off the heavy-dream nudge"
     )
     dream_heavy_idle_seconds: float = Field(default=5400, description="Idle time before the heavy pass fires")
     dream_heavy_poll_seconds: float = Field(default=900, description="How often to check whether the heavy pass is due")

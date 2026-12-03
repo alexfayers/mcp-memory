@@ -1,4 +1,4 @@
-"""Cumulative memory-write tracker - nudges a memory-review once a threshold is reached.
+"""Cumulative memory-write tracker - nudges a heavy dream once a threshold is reached.
 
 Unlike hooks/tracker.py (which counts tool calls *without* a memory write and blocks
 at a low threshold), this is a single global counter of memory *writes* that persists
@@ -7,11 +7,12 @@ across sessions and tasks. It is never cleared on task lifecycle events.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 from pathlib import Path
 
-from mcp_memory.config import StateFile, get_state_path
+from mcp_memory.config import OLD_HEAVY_DREAM_STATE, StateFile, get_state_path
 
 logger = logging.getLogger("hooks")
 
@@ -20,8 +21,12 @@ _WRITES_KEY = "writes"
 
 
 def _state_path() -> Path:
-    """Return the path to the state file, next to the memory database."""
-    return get_state_path(StateFile.REVIEW)
+    """Return the path to the state file, renaming the file in place from its old name if only that one exists."""
+    old = get_state_path(OLD_HEAVY_DREAM_STATE)
+    if old.exists() and not get_state_path(StateFile.HEAVY_DREAM).exists():
+        with contextlib.suppress(OSError):
+            old.replace(old.with_name(StateFile.HEAVY_DREAM))
+    return get_state_path(StateFile.HEAVY_DREAM)
 
 
 def _read_count() -> int:
