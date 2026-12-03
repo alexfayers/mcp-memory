@@ -12,10 +12,10 @@
 | src/mcp\_memory/atomic\_write.py                     |       31 |        3 |     90% |     34-36 |
 | src/mcp\_memory/audit.py                             |      192 |        1 |     99% |       437 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
-| src/mcp\_memory/cli.py                               |      801 |       87 |     89% |197, 204-207, 226-231, 249-262, 267-276, 309, 321, 375, 377, 572, 594-595, 612-614, 628-629, 636-637, 641-643, 718-720, 806-807, 831, 943-944, 949-951, 978-979, 1043-1050, 1059-1061, 1113-1114, 1391, 1393, 1395, 1401-1403, 1427, 1429, 1435, 1437, 1440-1447 |
+| src/mcp\_memory/cli.py                               |      805 |       87 |     89% |197, 204-207, 226-231, 249-262, 267-276, 309, 321, 375, 377, 575, 597-598, 615-617, 631-632, 639-640, 644-646, 721-723, 809-810, 834, 946-947, 952-954, 981-982, 1046-1053, 1062-1064, 1116-1117, 1395, 1397, 1399, 1405-1407, 1431, 1433, 1439, 1441, 1444-1451 |
 | src/mcp\_memory/config.py                            |      269 |        3 |     99% |405-406, 540 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
-| src/mcp\_memory/dream.py                             |      572 |       13 |     98% |280, 368-370, 380-382, 693, 698, 743, 810, 950-951 |
+| src/mcp\_memory/dream.py                             |      584 |       13 |     98% |280, 368-370, 380-382, 693, 698, 743, 835, 975-976 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
 | src/mcp\_memory/eval.py                              |      135 |        0 |    100% |           |
 | src/mcp\_memory/export\_import.py                    |       74 |        4 |     95% |52-53, 88, 90 |
@@ -65,7 +65,7 @@
 | src/mcp\_memory/tool\_names.py                       |        4 |        0 |    100% |           |
 | src/mcp\_memory/tool\_paths.py                       |       26 |        0 |    100% |           |
 | src/mcp\_memory/usefulness.py                        |       73 |        2 |     97% |     51-52 |
-| src/mcp\_memory/visualise.py                         |      191 |        5 |     97% |173, 245-246, 319, 323 |
+| src/mcp\_memory/visualise.py                         |      195 |        5 |     97% |173, 250-251, 324, 328 |
 | tests/\_\_init\_\_.py                                |       43 |        1 |     98% |        85 |
 | tests/conftest.py                                    |       68 |        0 |    100% |           |
 | tests/eval/\_\_init\_\_.py                           |        0 |        0 |    100% |           |
@@ -97,12 +97,12 @@
 | tests/test\_atomic\_write.py                         |       14 |        1 |     93% |        21 |
 | tests/test\_audit.py                                 |      353 |        0 |    100% |           |
 | tests/test\_backup.py                                |      141 |        0 |    100% |           |
-| tests/test\_cli.py                                   |     1049 |        0 |    100% |           |
+| tests/test\_cli.py                                   |     1058 |        0 |    100% |           |
 | tests/test\_config.py                                |      133 |        0 |    100% |           |
 | tests/test\_database.py                              |     2145 |        1 |     99% |       630 |
 | tests/test\_db\_access.py                            |       13 |        0 |    100% |           |
 | tests/test\_docs\_parity.py                          |       21 |        0 |    100% |           |
-| tests/test\_dream.py                                 |      905 |        5 |     99% |512-513, 610, 1073, 1132 |
+| tests/test\_dream.py                                 |      913 |        5 |     99% |513-514, 611, 1090, 1149 |
 | tests/test\_dream\_status.py                         |      262 |        0 |    100% |           |
 | tests/test\_export\_import.py                        |      335 |        0 |    100% |           |
 | tests/test\_hooks\_plugin.py                         |     1271 |       66 |     95% |1788-1793, 1798-1801, 1806-1814, 1825-1828, 1857-1860, 1902-1905, 1909-1912, 1916-1920, 1924-1926, 1931-1933, 1938-1943, 1947-1948, 1952-1954, 1959-1967 |
@@ -125,8 +125,8 @@
 | tests/test\_tool\_schemas.py                         |       71 |        0 |    100% |           |
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
-| tests/test\_visualise.py                             |      648 |        0 |    100% |           |
-| **TOTAL**                                            | **19243** |  **455** | **98%** |           |
+| tests/test\_visualise.py                             |      653 |        0 |    100% |           |
+| **TOTAL**                                            | **19285** |  **455** | **98%** |           |
 
 
 ## Setup coverage badge
