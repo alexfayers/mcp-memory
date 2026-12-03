@@ -2,7 +2,6 @@ name: Review instructions parity
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
     paths:
       - .github/instructions/review.instructions.md
       - .github/instructions/python.instructions.md
