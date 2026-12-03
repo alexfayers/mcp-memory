@@ -2311,7 +2311,11 @@ class TestStopNeedsTaskAfterWideWork:
             pytest.param([("replace_in_file", {"path": "a.py"}), ("replace_in_file", {"path": "b.py"})], id="files"),
             pytest.param([("plan_mode_respond", {})], id="plan"),
             pytest.param([("spawn_agent", {"subagent_type": "general"})], id="delegation"),
-            pytest.param([("fork", {"role": "writer"})], id="fork"),
+            pytest.param([("spawn_agent", {"task": "x", "role": "writer"})], id="fork"),
+            pytest.param([("spawn_agent", {"task": "x", "role": "team"})], id="team-fork"),
+            pytest.param([("spawn_agent", {"task": "x", "from": "w"})], id="from-fork-no-role"),
+            pytest.param([("spawn_agent", {"task": "x", "from": "w", "role": None})], id="from-fork-null-role"),
+            pytest.param([("spawn_agent", {"session": "s", "task": "x"})], id="continue-agent"),
             pytest.param([("execute_command", {"command": "git commit -F - <<'EOF'\nit's\nEOF"})], id="heredoc"),
             pytest.param([("execute_command", {"command": "echo a#b; git commit"})], id="hash-in-word"),
             pytest.param([("execute_command", {"command": "# note\ngit commit"})], id="after-comment"),
@@ -2372,7 +2376,9 @@ class TestStopNeedsTaskAfterWideWork:
     def test_a_small_fix_stops_without_a_task(self, live_plugin: MemoryPlugin) -> None:
         self._post(live_plugin, "replace_in_file", path="a.py")
         self._post(live_plugin, "execute_command", command="git -P log --grep commit")
-        self._post(live_plugin, "fork", role="reader")
+        self._post(live_plugin, "spawn_agent", task="x")
+        self._post(live_plugin, "spawn_agent", task="x", **{"from": "w", "role": "reader"})
+        self._post(live_plugin, "spawn_agent", task="x", role=["writer"])
         assert live_plugin.on_hook("Stop", task_id="t1") is None
 
 
