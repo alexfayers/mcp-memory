@@ -241,7 +241,7 @@ _LINK_RULES = {
     ),
 }
 
-# Mirrors audit._RESOLVED_TASK_CEILING and the memory-review SKILL.md resolved-task
+# Mirrors audit._RESOLVED_TASK_CEILING and the heavy-dream SKILL.md resolved-task
 # size target (1-3 obs).
 _RESOLVED_OBS_CEILING = 3
 

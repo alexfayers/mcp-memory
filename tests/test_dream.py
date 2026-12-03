@@ -90,13 +90,19 @@ class TestBuildMcpConfig:
 class TestLoadDreamRules:
     def test_joins_installed_rules_and_skill_without_frontmatter(self, tmp_path: Path) -> None:
         (tmp_path / "rules").mkdir()
-        (tmp_path / "skills" / "memory-review").mkdir(parents=True)
+        (tmp_path / "skills" / "heavy-dream").mkdir(parents=True)
         (tmp_path / "rules" / "memory.md").write_text("WRITE RULE\n")
         (tmp_path / "rules" / "memory-read.md").write_text("READ RULE\n")
-        (tmp_path / "skills" / "memory-review" / "SKILL.md").write_text("---\nname: memory-review\n---\nREVIEW SKILL\n")
+        skill = tmp_path / "skills" / "heavy-dream" / "SKILL.md"
+        skill.write_text("---\nname: heavy-dream\n---\nHEAVY DREAM SKILL\n")
         rules = dream.load_dream_rules(tmp_path)
-        assert rules.endswith("WRITE RULE\n\nREAD RULE\n\nREVIEW SKILL")
-        assert "name: memory-review" not in rules
+        assert rules.endswith("WRITE RULE\n\nREAD RULE\n\nHEAVY DREAM SKILL")
+        assert "name: heavy-dream" not in rules
+
+    def test_falls_back_to_the_old_skill_folder(self, tmp_path: Path) -> None:
+        (tmp_path / "skills" / "memory-review").mkdir(parents=True)
+        (tmp_path / "skills" / "memory-review" / "SKILL.md").write_text("OLD SKILL\n")
+        assert dream.load_dream_rules(tmp_path).endswith("OLD SKILL")
 
     def test_skips_files_that_are_not_installed(self, tmp_path: Path) -> None:
         (tmp_path / "rules").mkdir()

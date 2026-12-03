@@ -93,9 +93,9 @@ _WIDE_WORK = "wide_work"
 _WROTE_TASK = "wrote_task"
 _STOP_BLOCKED = "stop_blocked"
 _MEMORY_COMPACT_WARNING = "MUST save lasting decisions and gotchas to memory NOW."
-_MEMORY_REVIEW_NUDGE = (
-    "MEMORY REVIEW DUE: many memory writes have accumulated since the last review. "
-    "Mention this to the user and let them run `/memory-review` when they choose - "
+_HEAVY_DREAM_NUDGE = (
+    "HEAVY DREAM DUE: many memory writes have accumulated since the last heavy dream. "
+    "Mention this to the user and let them run `/heavy-dream` when they choose - "
     "e.g. at the next lull (session wind-down, no active task). This fires "
     "periodically by design."
 )
@@ -865,7 +865,7 @@ class MemoryPlugin(HooksPlugin):
         if should_nudge() and not _server_runs_heavy_dreams():
             reset_review()
             nudge_count.record(NudgeKind.REVIEW)
-            notes.append(_MEMORY_REVIEW_NUDGE)
+            notes.append(_HEAVY_DREAM_NUDGE)
         frustration_note = self._frustration_note(message)
         if frustration_note:
             notes.append(frustration_note)

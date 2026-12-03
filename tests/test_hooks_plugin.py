@@ -1698,7 +1698,7 @@ class TestSubagentIdentification:
         assert result.block is not None
 
 
-class TestMemoryReviewNudge:
+class TestHeavyDreamNudge:
     def test_memory_write_resets_counter(self) -> None:
         with (
             patch("mcp_memory.hooks.plugin.clear"),
@@ -1752,7 +1752,7 @@ class TestMemoryReviewNudge:
         assert result is not None
         assert len(result.notes) == 1
         note = result.notes[0]
-        assert "memory-review" in note
+        assert "heavy-dream" in note
         assert "user" in note.lower()
         mock_reset.assert_called_once_with()
 

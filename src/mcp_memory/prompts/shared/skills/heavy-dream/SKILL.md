@@ -1,12 +1,12 @@
 ---
-name: memory-review
+name: heavy-dream
 description: Audit and clean up the memory graph - fix orphans, consolidate duplicates, trim bloat, and enforce naming conventions. Run periodically or when asked about memory health.
 disable-model-invocation: true
 ---
 
-# memory-review
+# heavy-dream
 
-**MUST run only when explicitly asked, or at a genuine lull (session wind-down, no active task)** - a long, heavyweight audit, invoked only via the user's explicit `/memory-review`. The periodic "review due" hook reminder is a nudge to mention to the user, not an instruction to launch this skill automatically; MUST surface it and let the user decide.
+**MUST run only when explicitly asked, or at a genuine lull (session wind-down, no active task)** - a long, heavyweight audit, invoked only via the user's explicit `/heavy-dream`. The periodic "heavy dream due" hook reminder is a nudge to mention to the user, not an instruction to launch this skill automatically; MUST surface it and let the user decide.
 
 MUST work through this checklist to audit and clean up the memory graph. The `/visualise` endpoint gives a visual overview, but auditors MUST read the graph data via the **read-only memory MCP tools** (`read_graph`, `search_nodes`, `get_entity_with_relations`), NOT via `curl`/`Read` of `/api/graph`.
 

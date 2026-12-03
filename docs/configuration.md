@@ -94,7 +94,7 @@ def memory_workspace_markers(self) -> frozenset[str]:
 Dreaming curates memory while the server is idle. It runs a headless `pi -p` session when pi and a pi model are available, else `claude -p`. The session connects back to the server. Both tiers are off by default.
 
 - Light (`dream_enabled`): downvotes stale, superseded or duplicate entities and observations. It never deletes.
-- Heavy (`dream_heavy_enabled`): also applies the audit's safe fixes, then merges, trims, splits, relinks and soft-deletes wrong content, with reversible tools only. It never deletes an entity with live `depends-on` or `implements` links. While it is on and a `pi` or `claude` CLI is on `PATH`, the hook skips the "MEMORY REVIEW DUE" nudge.
+- Heavy (`dream_heavy_enabled`): also applies the audit's safe fixes, then merges, trims, splits, relinks and soft-deletes wrong content, with reversible tools only. It never deletes an entity with live `depends-on` or `implements` links. While it is on and a `pi` or `claude` CLI is on `PATH`, the hook skips the "HEAVY DREAM DUE" nudge.
 
 Each tier runs once per idle period, one pass at a time. To run a pass now, even with its tier off, use the visualiser's Run light or Run heavy button, or `mcp-memory dream light|heavy`. The command exits non-zero when the server is down or refuses, and `--wait` prints the pass's changes, result, action counts and usage. `/api/dream` returns a pass's changes as `progress` and its usage as `last_pass.metrics`. A failed agent's exit code, stderr and stdout tail go to the server log.
 
@@ -106,7 +106,7 @@ Each tier runs once per idle period, one pass at a time. To run a pass now, even
 | `dream_model` | Full `claude-<family>-<version>` model id, not an alias |
 | `dream_timeout` | Timeout per pass, seconds |
 | `dream_max_votes` | Advisory cap on entities and observations demoted per pass |
-| `dream_heavy_enabled` | Enable the heavy tier and turn off the memory-review nudge |
+| `dream_heavy_enabled` | Enable the heavy tier and turn off the heavy-dream nudge |
 | `dream_heavy_idle_seconds` | Idle time before the heavy pass fires |
 | `dream_heavy_poll_seconds` | How often to check whether it is due |
 | `dream_heavy_model` | Full `claude-<family>-<version>` model id, not an alias |
