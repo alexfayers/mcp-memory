@@ -1244,6 +1244,11 @@ class TestCmdDream:
         body = io.BytesIO(json.dumps({"started": False, "reason": reason}).encode())
         return cli.urllib.error.HTTPError("http://x", 409, "Conflict", None, body)  # type: ignore[arg-type]
 
+    def test_still_accepts_the_old_wait_flag_as_following(self) -> None:
+        args = cli._build_parser().parse_args(["dream", "heavy", "--wait"])
+
+        assert (args.tier, args.detach) == ("heavy", False)
+
     def test_posts_the_tier_and_reports_started(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -1251,7 +1256,7 @@ class TestCmdDream:
         monkeypatch.setenv("MCP_MEMORY_PORT", "9999")
         requests = self._fake_urlopen(monkeypatch, {"started": True})
 
-        cli._cmd_dream(argparse.Namespace(tier="heavy", wait=False))
+        cli._cmd_dream(argparse.Namespace(tier="heavy", detach=True))
 
         assert requests[0].full_url == "http://example.test:4321/api/dream/trigger"
         assert requests[0].get_method() == "POST"
@@ -1264,7 +1269,7 @@ class TestCmdDream:
         self._fake_urlopen(monkeypatch, self._conflict("already running"))
 
         with pytest.raises(SystemExit) as exit_info:
-            cli._cmd_dream(argparse.Namespace(tier="light", wait=False))
+            cli._cmd_dream(argparse.Namespace(tier="light", detach=True))
 
         assert exit_info.value.code == 1
         assert "already running" in capsys.readouterr().err
@@ -1275,12 +1280,12 @@ class TestCmdDream:
         self._fake_urlopen(monkeypatch, cli.urllib.error.URLError("refused"))
 
         with pytest.raises(SystemExit) as exit_info:
-            cli._cmd_dream(argparse.Namespace(tier="light", wait=False))
+            cli._cmd_dream(argparse.Namespace(tier="light", detach=True))
 
         assert exit_info.value.code == 1
         assert "not running" in capsys.readouterr().err
 
-    def test_wait_polls_until_the_pass_finishes_then_prints_it(
+    def test_follow_polls_until_the_pass_finishes_then_prints_it(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: None))
@@ -1291,12 +1296,16 @@ class TestCmdDream:
             {"running": None, "last_pass": {"tier": "light", "summary": "LAST-PASS-MARK"}},
         )
 
-        cli._cmd_dream(argparse.Namespace(tier="light", wait=True))
+        cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
 
-        assert [r.full_url.rsplit("/api/", 1)[1] for r in requests] == ["dream/trigger", "dream", "dream"]
+        assert [r.full_url.rsplit("/api/", 1)[1] for r in requests] == [
+            "dream/trigger",
+            "dream?session=0",
+            "dream?session=0",
+        ]
         assert "LAST-PASS-MARK" in capsys.readouterr().out
 
-    def test_wait_prints_a_usage_summary(
+    def test_follow_prints_a_usage_summary(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: None))
@@ -1312,11 +1321,11 @@ class TestCmdDream:
             monkeypatch, {"started": True}, {"running": None, "last_pass": {"tier": "light", "metrics": metrics}}
         )
 
-        cli._cmd_dream(argparse.Namespace(tier="light", wait=True))
+        cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
 
         assert "tokens: 123k in / 4k out / 98k cache read, 37 turns, $1.23, 361s" in capsys.readouterr().out
 
-    def test_wait_prints_a_count_per_action(
+    def test_follow_prints_a_count_per_action(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: None))
@@ -1325,38 +1334,39 @@ class TestCmdDream:
             monkeypatch, {"started": True}, {"running": None, "last_pass": {"tier": "heavy", "operations": operations}}
         )
 
-        cli._cmd_dream(argparse.Namespace(tier="heavy", wait=True))
+        cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
 
         assert "actions: merge 2, trim 1" in capsys.readouterr().out
 
-    def test_wait_prints_each_new_progress_line_once(
+    def test_follow_prints_each_session_line_once_from_its_offset(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: None))
-
-        def progress(*calls: str) -> dict[str, object]:
-            return {"reads": 2, "calls": list(calls)}
-
-        self._fake_urlopen(
+        requests = self._fake_urlopen(
             monkeypatch,
             {"started": True},
-            {"running": "light", "last_pass": None, "progress": progress("vote p a -1")},
-            {"running": "light", "last_pass": None, "progress": progress("vote p a -1", "rename_entity p b c")},
-            {
-                "running": None,
-                "last_pass": {"tier": "light"},
-                "progress": progress("vote p a -1", "rename_entity p b c", "vote p d -1"),
-            },
+            {"running": "light", "last_pass": None, "session": ["Looking.", "> vote p a -1"]},
+            {"running": "light", "last_pass": None, "session": []},
+            {"running": None, "last_pass": {"tier": "light"}, "session": ["Done.\nnothing \x1b[31mmore"]},
         )
 
-        cli._cmd_dream(argparse.Namespace(tier="light", wait=True))
+        cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
 
         out = capsys.readouterr().out
-        assert out.count("vote p a -1") == 1
-        assert out.count("rename_entity p b c") == 1
-        assert out.index("vote p d -1") < out.index('"tier": "light"')
+        assert [r.full_url.rsplit("=", 1)[1] for r in requests[1:]] == ["0", "2", "2"]
+        assert "Looking.\n> vote p a -1\nDone.\nnothing more\n" in out
+        assert out.index("nothing more") < out.index('"tier": "light"')
 
-    def test_wait_on_a_terminal_redraws_a_live_status_line(
+    def test_follow_exits_nonzero_when_the_pass_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: None))
+        self._fake_urlopen(monkeypatch, {"started": True}, {"running": None, "last_pass": {"ok": False}})
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
+
+        assert exit_info.value.code == 1
+
+    def test_follow_on_a_terminal_redraws_a_live_status_line(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         clock = iter([100.0, 105.0, 172.0])
@@ -1367,19 +1377,19 @@ class TestCmdDream:
         self._fake_urlopen(
             monkeypatch,
             {"started": True},
-            {"running": "light", "progress": {"calls": [], "turns": 2, "current": "search_nodes \x1b[31mq"}},
-            {"running": "light", "progress": {"calls": ["vote p a -1"], "turns": 3, "current": "x" * 60}},
-            {"running": None, "last_pass": last_pass, "progress": {"calls": ["vote p a -1"]}},
+            {"running": "light", "progress": {"turns": 2, "current": "search_nodes \x1b[31mq"}},
+            {"running": "light", "progress": {"turns": 3, "current": "x" * 60}, "session": ["> vote p a -1"]},
+            {"running": None, "last_pass": last_pass},
         )
 
-        cli._cmd_dream(argparse.Namespace(tier="light", wait=True))
+        cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
 
         out = capsys.readouterr().out
         assert "\r\x1b[Kturn 2, 5s: search_nodes q" in out
-        assert "\r\x1b[Kvote p a -1\nturn 3, 72s: " + "x" * 26 + "\r" in out
+        assert "\r\x1b[K> vote p a -1\nturn 3, 72s: " + "x" * 26 + "\r" in out
         assert out.endswith("\r\x1b[K" + json.dumps(last_pass, indent=2) + "\n")
 
-    def test_wait_strips_control_characters_from_the_status_line(
+    def test_follow_strips_control_characters_from_the_status_line(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         monkeypatch.setattr(cli, "time", SimpleNamespace(sleep=lambda _: None, monotonic=lambda: 0.0))
@@ -1391,11 +1401,11 @@ class TestCmdDream:
             {"running": None, "last_pass": {"tier": "light"}},
         )
 
-        cli._cmd_dream(argparse.Namespace(tier="light", wait=True))
+        cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
 
         assert "\r\x1b[Kturn 1, 0s: s_n abc\r\x1b[K{" in capsys.readouterr().out
 
-    def test_ctrl_c_during_a_live_wait_clears_the_status_line_and_exits_130(
+    def test_ctrl_c_while_following_clears_the_status_line_and_exits_130(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         def interrupt(_seconds: float) -> None:
@@ -1406,10 +1416,12 @@ class TestCmdDream:
         self._fake_urlopen(monkeypatch, {"started": True}, {"running": "light", "progress": {"calls": [], "turns": 1}})
 
         with pytest.raises(SystemExit) as exit_info:
-            cli._cmd_dream(argparse.Namespace(tier="light", wait=True))
+            cli._cmd_dream(argparse.Namespace(tier="light", detach=False))
 
         assert exit_info.value.code == 130
-        assert capsys.readouterr().out.endswith("turn 1, 0s\r\x1b[K")
+        captured = capsys.readouterr()
+        assert captured.out.endswith("turn 1, 0s\r\x1b[K")
+        assert "keeps running" in captured.err
 
 
 class TestCmdRestore:

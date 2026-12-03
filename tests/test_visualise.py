@@ -478,6 +478,14 @@ class TestApiDream:
         assert data["running"] == "heavy"
 
     @pytest.mark.anyio
+    async def test_session_returns_the_pass_session_from_an_offset(
+        self, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(dream, "_session_lines", ["one", "two", "three"])
+        assert (await client.get("/api/dream?session=1")).json()["session"] == ["two", "three"]
+        assert "session" not in (await client.get("/api/dream")).json()
+
+    @pytest.mark.anyio
     async def test_polling_dream_does_not_record_activity(self, client: httpx.AsyncClient) -> None:
         await client.get("/api/dream")
         assert (await client.get("/api/activity")).json() == {"events": [], "seq": 0}
