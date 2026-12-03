@@ -36,7 +36,6 @@ from .config import (
     _LAUNCHD_PLIST,
     _SYSTEMD_UNIT,
     LOG_NAME,
-    Settings,
     adopt_env_settings,
     api_base,
     get_backup_dir,
@@ -52,6 +51,7 @@ from .config import (
     is_server_reachable,
     load_settings,
     resolve_port,
+    settings_export,
 )
 from .jsonc import read_config, write_config
 from .path_migration import migrate
@@ -1434,7 +1434,7 @@ def main() -> None:
     elif args.command == "utils":
         _cmd_utils(args)
     elif args.command == "settings":
-        print(json.dumps(Settings.model_json_schema(), indent=2))
+        print(json.dumps(settings_export()["schema"], indent=2))
     elif args.command == "export":
         _cmd_export(args)
     elif args.command == "import":

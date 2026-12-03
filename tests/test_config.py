@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from importlib.metadata import entry_points
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -168,6 +169,16 @@ class TestSettingsFile:
         properties = config.Settings.model_json_schema()["properties"]
         assert {"db_path", "port", "dream_enabled", "workspace_markers"} <= properties.keys()
         assert properties["dream_enabled"]["default"] is False
+
+    def test_exports_its_config_file_and_schema_to_llm_prompts_without_creating_the_file(self) -> None:
+        (entry,) = entry_points(group="llm_prompts.settings", name="mcp-memory")
+        exported = entry.load()()
+        assert exported == {
+            "config_file": str(config.get_config_path()),
+            "schema": config.Settings.model_json_schema(),
+        }
+        assert Path(exported["config_file"]).is_absolute()
+        assert not config.get_config_path().exists()
 
 
 class TestStatePaths:
