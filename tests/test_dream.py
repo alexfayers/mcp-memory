@@ -32,6 +32,7 @@ def _reset_coordinator_state() -> None:
     """Reset the dream status marker and the coordinator state per test."""
     dream_status.clear()
     dream._dream_running = False
+    dream._session_lines.clear()
     dream._manual_tasks.clear()
     dream._session = dream._SessionState()
 
@@ -812,6 +813,22 @@ class TestSpawnProgress:
         status = dream_status.read_status()
         assert status is not None
         assert status["progress"]["calls"] == ["vote p e -1", "edit_observation p e ab12"]
+
+    def test_the_session_shows_the_agent_text_and_every_tool_call(self) -> None:
+        self._spawn([
+            _pi_message("Looking for duplicates."),
+            json.dumps({"type": "tool_execution_start", "toolName": "mcp__memory__search_nodes", "args": {"q": "x"}}),
+            json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "Merging."}]}}),
+            _assistant_tool_call("mcp__memory__merge_entities", {"project": "p", "source": "a", "target": "b"}),
+            _pi_message(""),
+            "not json",
+        ])
+        assert dream.session_lines(1) == ["> search_nodes x", "Merging.", "> merge_entities p a b"]
+
+    def test_claiming_a_new_pass_clears_the_session(self) -> None:
+        self._spawn([_pi_message("old pass")])
+        assert dream._claim_dream()
+        assert dream.session_lines(0) == []
 
     def test_reads_are_counted_and_foreign_tools_ignored(self) -> None:
         dream_status.clear()

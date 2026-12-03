@@ -235,7 +235,12 @@ def register_visualise_routes(mcp: MCPServer, get_db: Callable[[], Storage]) -> 
 
     @mcp.custom_route("/api/dream", methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
     async def api_dream(request: Request) -> JSONResponse:
-        return JSONResponse(get_dream_state())
+        """Return the dream state, plus the pass's session lines from offset ``session`` when it is given."""
+        state = get_dream_state()
+        start = request.query_params.get("session")
+        if start is not None and start.isdigit():
+            state["session"] = dream.session_lines(int(start))
+        return JSONResponse(state)
 
     @mcp.custom_route("/api/dream/trigger", methods=["POST"], include_in_schema=False)  # type: ignore[untyped-decorator]
     async def api_dream_trigger(request: Request) -> JSONResponse:

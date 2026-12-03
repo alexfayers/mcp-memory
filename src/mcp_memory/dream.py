@@ -774,9 +774,34 @@ def _starts_turn(event: dict[str, object]) -> bool:
     return True
 
 
+# The running or latest pass's agent session as the lines a user follows, cleared when a pass is claimed.
+_session_lines: list[str] = []
+
+
+def session_lines(start: int) -> list[str]:
+    """Return the session lines of the running or latest pass from ``start`` on."""
+    return _session_lines[start:]
+
+
+def _render_event(event: dict[str, object]) -> list[str]:
+    """Render one agent event as session lines: its assistant text, then a ``> tool args`` line per tool call."""
+    message = event.get("message")
+    is_assistant = event.get("type") == "assistant" or (
+        event.get("type") == "message_end" and isinstance(message, dict) and message.get("role") == "assistant"
+    )
+    text = _message_text(message).strip() if is_assistant and isinstance(message, dict) else ""
+    calls = [
+        f"> {str(name).removeprefix(_MEMORY_TOOL_PREFIX)} {_short_args(args)}".rstrip()
+        for name, args in _tool_calls(event)
+    ]
+    return [text, *calls] if text else calls
+
+
 def _record_progress(line: str) -> None:
-    """Record every agent turn and memory tool call in one agent output line on the dream status."""
+    """Record every agent turn and memory tool call in one agent output line on the dream status and session."""
     event = _parse_event(line)
+    if event:
+        _session_lines.extend(_render_event(event))
     if event and _starts_turn(event):
         dream_status.record_turn()
     for name, tool_input in _tool_calls(event) if event else []:
@@ -1236,6 +1261,7 @@ def _claim_dream() -> bool:
     if _dream_running:
         return False
     _dream_running = True
+    _session_lines.clear()
     return True
 
 

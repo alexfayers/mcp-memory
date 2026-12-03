@@ -451,10 +451,9 @@ def _dream_api(path: str, body: dict[str, str] | None = None) -> dict[str, objec
     return payload
 
 
-def _progress_calls(state: dict[str, object]) -> list[str]:
-    """Return the mutating tool-call lines a dream status reports, or none when it has no progress."""
-    progress = state.get("progress")
-    return cast("list[str]", progress["calls"]) if isinstance(progress, dict) else []
+def _plain(text: str) -> str:
+    """Strip terminal escapes and control characters from one line of server text."""
+    return _CONTROL_CHARACTER.sub("", _TERMINAL_ESCAPE.sub("", text))
 
 
 def _status_line(state: dict[str, object], elapsed: float) -> str:
@@ -462,7 +461,7 @@ def _status_line(state: dict[str, object], elapsed: float) -> str:
     progress = state.get("progress")
     progress = progress if isinstance(progress, dict) else {}
     line = f"turn {progress.get('turns', 0)}, {round(elapsed)}s"
-    if current := _CONTROL_CHARACTER.sub("", _TERMINAL_ESCAPE.sub("", str(progress.get("current", "")))):
+    if current := _plain(str(progress.get("current", ""))):
         line = f"{line}: {current}"
     return line[: shutil.get_terminal_size().columns - 1]
 
@@ -498,21 +497,22 @@ def _action_counts(last_pass: object) -> str:
     return ", ".join(f"{action} {count}" for action, count in counts.items())
 
 
-def _wait_for_pass(*, live: bool) -> dict[str, object]:
-    """Poll the running pass until it finishes, printing each new progress line, and return its final state.
+def _follow_pass(*, live: bool) -> dict[str, object]:
+    """Poll the running pass until it finishes, printing each new line of its agent session, and return its final state.
 
-    On a terminal, a live status line is redrawn in place below the progress lines.
+    On a terminal, a live status line is redrawn in place below the session lines.
     """
     started = time.monotonic() if live else 0.0
     printed = 0
     while True:
-        state = _dream_api("dream")
-        calls = _progress_calls(state)
+        state = _dream_api(f"dream?session={printed}")
+        session = cast("list[str]", state.get("session") or [])
         if live:
             print(_CLEAR_LINE, end="")
-        for line in calls[printed:]:
-            print(line, flush=True)
-        printed = len(calls)
+        for entry in session:
+            for line in entry.splitlines():
+                print(_plain(line), flush=True)
+        printed += len(session)
         if not state["running"]:
             return state
         if live:
@@ -521,17 +521,18 @@ def _wait_for_pass(*, live: bool) -> dict[str, object]:
 
 
 def _cmd_dream(args: argparse.Namespace) -> None:
-    """Trigger a dream pass on the running server, optionally waiting for it to finish."""
+    """Trigger a dream pass on the running server and follow its agent session until it ends, unless detached."""
     _dream_api("dream/trigger", {"tier": args.tier})
     print(f"Started {args.tier} dream pass.")
-    if not args.wait:
+    if args.detach:
         return
     live = sys.stdout.isatty()
     try:
-        state = _wait_for_pass(live=live)
+        state = _follow_pass(live=live)
     except KeyboardInterrupt:
         if live:
             print(_CLEAR_LINE, end="", flush=True)
+        print("Stopped following. The dream pass keeps running on the server.", file=sys.stderr)
         sys.exit(130)
     print(json.dumps(state["last_pass"], indent=2))
     counts = _action_counts(state["last_pass"])
@@ -540,6 +541,8 @@ def _cmd_dream(args: argparse.Namespace) -> None:
     summary = _pass_summary(state["last_pass"])
     if summary:
         print(summary)
+    if isinstance(state["last_pass"], dict) and state["last_pass"].get("ok") is False:
+        sys.exit(1)
 
 
 def _cmd_telemetry_flush(_args: argparse.Namespace) -> None:
@@ -1318,9 +1321,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("restart", help="Restart the running background service")
 
-    dream = sub.add_parser("dream", help="Run a dream pass now on the running server")
+    dream = sub.add_parser("dream", help="Run a dream pass now on the running server and follow its agent session")
     dream.add_argument("tier", choices=["light", "heavy"], help="Dream tier to run")
-    dream.add_argument("--wait", action="store_true", help="Wait for the pass to finish and print its result")
+    dream.add_argument("--detach", action="store_true", help="Start the pass and return without following it")
+    dream.add_argument("--wait", action="store_true", help=argparse.SUPPRESS)
 
     _add_utils_parser(sub)
 
