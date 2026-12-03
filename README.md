@@ -13,7 +13,7 @@
 | src/mcp\_memory/audit.py                             |      192 |        1 |     99% |       437 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
 | src/mcp\_memory/cli.py                               |      805 |       87 |     89% |197, 204-207, 226-231, 249-262, 267-276, 309, 321, 375, 377, 575, 597-598, 615-617, 631-632, 639-640, 644-646, 721-723, 809-810, 834, 946-947, 952-954, 981-982, 1046-1053, 1062-1064, 1116-1117, 1395, 1397, 1399, 1405-1407, 1431, 1433, 1439, 1441, 1444-1451 |
-| src/mcp\_memory/config.py                            |      269 |        3 |     99% |405-406, 540 |
+| src/mcp\_memory/config.py                            |      271 |        3 |     99% |410-411, 545 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
 | src/mcp\_memory/dream.py                             |      584 |       13 |     98% |281, 369-371, 381-383, 694, 699, 744, 836, 976-977 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
@@ -99,7 +99,7 @@
 | tests/test\_audit.py                                 |      353 |        0 |    100% |           |
 | tests/test\_backup.py                                |      141 |        0 |    100% |           |
 | tests/test\_cli.py                                   |     1058 |        0 |    100% |           |
-| tests/test\_config.py                                |      133 |        0 |    100% |           |
+| tests/test\_config.py                                |      142 |        0 |    100% |           |
 | tests/test\_database.py                              |     2145 |        1 |     99% |       630 |
 | tests/test\_db\_access.py                            |       13 |        0 |    100% |           |
 | tests/test\_docs\_parity.py                          |       21 |        0 |    100% |           |
@@ -128,7 +128,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      653 |        0 |    100% |           |
-| **TOTAL**                                            | **19737** |  **456** | **98%** |           |
+| **TOTAL**                                            | **19748** |  **456** | **98%** |           |
 
 
 ## Setup coverage badge
