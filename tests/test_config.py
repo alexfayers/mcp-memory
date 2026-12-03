@@ -170,15 +170,19 @@ class TestSettingsFile:
         assert {"db_path", "port", "dream_enabled", "workspace_markers"} <= properties.keys()
         assert properties["dream_enabled"]["default"] is False
 
-    def test_exports_its_config_file_and_schema_to_llm_prompts_without_creating_the_file(self) -> None:
+    def test_exports_its_config_file_and_schema_to_llm_prompts_without_creating_the_file(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        monkeypatch.delenv("LLM_PROMPTS_HOME")
+        monkeypatch.setenv("XDG_CONFIG_HOME", "relative-config")
+        monkeypatch.chdir(tmp_path)
         (entry,) = entry_points(group="llm_prompts.settings", name="mcp-memory")
         exported = entry.load()()
         assert exported == {
-            "config_file": str(config.get_config_path()),
+            "config_file": str(tmp_path / "relative-config" / "mcp-memory" / "config.toml"),
             "schema": config.Settings.model_json_schema(),
         }
-        assert Path(exported["config_file"]).is_absolute()
-        assert not config.get_config_path().exists()
+        assert not (tmp_path / "relative-config").exists()
 
 
 class TestStatePaths:

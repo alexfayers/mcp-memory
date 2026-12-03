@@ -193,7 +193,7 @@ class Settings(BaseSettings):
 
 def settings_export() -> dict[str, Any]:
     """Return the config file path and the settings JSON schema, for ``llm-prompts settings``."""
-    return {"config_file": str(get_config_path()), "schema": Settings.model_json_schema()}
+    return {"config_file": str(get_config_path().absolute()), "schema": Settings.model_json_schema()}
 
 
 def load_settings() -> Settings:
