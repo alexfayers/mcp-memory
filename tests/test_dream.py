@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
@@ -1015,6 +1017,23 @@ class TestRunHeavyDreamPass:
     @pytest.fixture(autouse=True)
     def _database(self) -> None:
         open_writable(get_db_path()).connection.close()
+
+    def test_prepass_resolves_a_task_that_git_shows_done(self, tmp_path: Path) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        git = str(shutil.which("git"))
+        subprocess.run([git, "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run([git, "-C", str(repo), *identity, "commit", "--allow-empty", "-qm", "x (#5)"], check=True)
+        subprocess.run([git, "-C", str(repo), "remote", "add", "origin", "git@github.com:acme/repo.git"], check=True)
+        db = open_writable(get_db_path())
+        opened = "Opened https://github.com/acme/repo/pull/5."
+        task = {"name": "task/t", "entityType": "task", "observations": [opened], "status": "planned"}
+        db.entities.create("proj", [task])
+        db.projects.add_path("proj", str(repo))
+        db.connection.close()
+
+        assert "[proj/task/t] - resolved: PR #5 merged on main (auto)" in dream._dream_prepass()
 
     def test_returns_audit_summary_end_to_end(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(dream.shutil, "which", lambda _: "/usr/bin/claude")

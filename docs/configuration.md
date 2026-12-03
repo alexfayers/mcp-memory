@@ -34,7 +34,7 @@ State files and the server log are in `$XDG_STATE_HOME/mcp-memory` (default `~/.
 | `dedupe_turns` | Tool calls for which a read shows observations it already returned in the same context window as hashes in `seen`. `0` disables |
 | `strict_policy` | Reject project-scoped `user-preferences` and direct `task -> project` relations |
 | `sweep_interval_seconds` | How often the maintenance sweep runs. It also runs once at startup |
-| `archive_enabled` | Sweep: archive resolved entities left untouched for a long time, unless they were surfaced and then acted on |
+| `archive_enabled` | Sweep: archive resolved entities left untouched for a long time, unless they were surfaced and then acted on. The heavy dream and `--apply` also archive planned `task/` entities left untouched as long, unless a live, unarchived entity has a relation to them |
 | `gc_enabled` | Sweep: soft-delete strongly downvoted orphan entities with no live incoming relation |
 | `purge_enabled` | Sweep: permanently delete items soft-deleted before the grace window. Nothing else removes them for good |
 | `purge_grace_days` | Grace window for the purge |
@@ -94,7 +94,7 @@ def memory_workspace_markers(self) -> frozenset[str]:
 Dreaming curates memory while the server is idle. It runs a headless `pi -p` session when pi and a pi model are available, else `claude -p`. The session connects back to the server. Both tiers are off by default.
 
 - Light (`dream_enabled`): downvotes stale, superseded or duplicate entities and observations. It never deletes.
-- Heavy (`dream_heavy_enabled`): also applies the audit's safe fixes, then merges, trims, splits, relinks and soft-deletes wrong content, with reversible tools only. It never deletes an entity with live `depends-on` or `implements` links. While it is on and a `pi` or `claude` CLI is on `PATH`, the hook skips the "HEAVY DREAM DUE" nudge.
+- Heavy (`dream_heavy_enabled`): also applies the audit's safe fixes and resolves each planned or in-progress `task/` whose observations name one `commit <sha>` or one pull request URL. The commit must be on the default branch (`origin/HEAD`, `origin/main`, `origin/master`, else a checked-out `main` or `master`) of the local repo holding its `location`, else of a repo registered to its project. The pull request must have merged on that default branch of the one such repo whose `origin` has the URL's host, owner and repo. It ignores a pull request URL that follows "depends on", "blocked by", "after", "see", "upstream" or a similar word in its sentence. It skips a task naming more than one, a commit that landed before the task was created, a pull request that merged more than a day before, and reverted work. Then it merges, trims, splits, relinks and soft-deletes wrong content, with reversible tools only. It never deletes an entity with live `depends-on` or `implements` links. While it is on and a `pi` or `claude` CLI is on `PATH`, the hook skips the "HEAVY DREAM DUE" nudge.
 
 Each tier runs once per idle period, one pass at a time. To run a pass now, even with its tier off, use the visualiser's Run light or Run heavy button, or `mcp-memory dream light|heavy`. The command exits non-zero when the server is down or refuses, and `--wait` prints the pass's changes, result, action counts and usage. `/api/dream` returns a pass's changes as `progress` and its usage as `last_pass.metrics`. A failed agent's exit code, stderr and stdout tail go to the server log.
 

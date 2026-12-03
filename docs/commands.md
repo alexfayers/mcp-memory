@@ -51,7 +51,7 @@ Read-only unless `--apply` is given. Prints a JSON report of graph hygiene probl
 
 `--propose-plan` prints `{"steps": [...]}` of fix-up tool calls instead. A step with `needs_review: false` is safe to apply unreviewed. Every trim is a soft delete, restorable with `restore_observations`.
 
-`--apply` implies `--propose-plan`. It runs the `false` steps and archives stale resolved entities, then prints `{"applied": [...], "steps": [...]}` with the steps left.
+`--apply` implies `--propose-plan`. It runs the `false` steps, resolves tasks that git shows done as the heavy dream does, and archives stale resolved entities and stale planned tasks, then prints `{"applied": [...], "steps": [...]}` with the steps left.
 
 ## eval
 
