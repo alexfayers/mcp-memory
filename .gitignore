@@ -11,3 +11,4 @@ dist/
 tests/eval/baseline.json
 .bench-*.json
 .deps/
+node_modules/

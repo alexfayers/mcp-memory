@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import lib from "../../src/mcp_memory/templates/visualise-lib.js";
+import * as lib from "../../frontend/src/lib.ts";
 
 const event = kind => ({ kind, tool: "t", entities: [], project: "p" });
 

@@ -153,7 +153,7 @@ class TestGetAllGraphData:
 
 
 class _Page(HTMLParser):
-    """The visualiser page split into its markup ids, script sources, inline scripts and styles."""
+    """The visualiser page split into its markup ids, script sources, scripts and styles."""
 
     def __init__(self, html: str) -> None:
         super().__init__()
@@ -180,7 +180,9 @@ class _Page(HTMLParser):
 
 
 async def _get_page(client: httpx.AsyncClient) -> _Page:
-    return _Page((await client.get("/visualise")).text)
+    page = _Page((await client.get("/visualise")).text)
+    page.scripts += (await client.get("/visualise/app.js")).text
+    return page
 
 
 class TestVisualisePage:
@@ -197,20 +199,12 @@ class TestVisualisePage:
         assert resp.headers["content-encoding"] == "gzip"
 
     @pytest.mark.anyio
-    async def test_serves_the_ui_logic_module(self, client: httpx.AsyncClient) -> None:
-        page = await _get_page(client)
-        resp = await client.get("/visualise/lib.js")
+    async def test_serves_the_app_bundle(self, client: httpx.AsyncClient) -> None:
+        page = _Page((await client.get("/visualise")).text)
+        resp = await client.get("/visualise/app.js")
         assert resp.status_code == 200
         assert "javascript" in resp.headers["content-type"]
-        assert "/visualise/lib.js" in page.script_srcs
-
-    @pytest.mark.anyio
-    async def test_uses_only_functions_the_ui_logic_module_exports(self, client: httpx.AsyncClient) -> None:
-        page = await _get_page(client)
-        lib = (await client.get("/visualise/lib.js")).text
-        exported = set(re.findall(r"\w+", lib.split("const lib = {", 1)[1].split("}", 1)[0]))
-        used = set(re.findall(r"VisLib\.(\w+)", page.scripts))
-        assert {"shouldRefetchGraph", "moveSelection"} <= used <= exported
+        assert "/visualise/app.js" in page.script_srcs
 
     @pytest.mark.anyio
     async def test_calls_only_registered_routes(self, client: httpx.AsyncClient, store: Storage) -> None:
@@ -262,39 +256,39 @@ class TestVisualisePage:
 
     @pytest.mark.anyio
     async def test_dream_buttons_include_enable_tooltips(self, client: httpx.AsyncClient) -> None:
-        resp = await client.get("/visualise")
-        assert "dream_enabled = true" in resp.text
-        assert "dream_heavy_enabled = true" in resp.text
-        assert "lightButton.disabled = !lightEnabled" in resp.text
-        assert "heavyButton.disabled = !heavyEnabled" in resp.text
+        app = (await client.get("/visualise/app.js")).text
+        assert "dream_enabled = true" in app
+        assert "dream_heavy_enabled = true" in app
+        assert "lightButton.disabled = !lightEnabled" in app
+        assert "heavyButton.disabled = !heavyEnabled" in app
 
     @pytest.mark.anyio
     async def test_ignores_stale_observation_responses(self, client: httpx.AsyncClient) -> None:
-        resp = await client.get("/visualise")
-        assert "if (d.obsVersion !== version) return;" in resp.text
-        assert resp.text.count("touchObservations(d)") == 3
-        assert resp.text.count("const d = panelDatum, { project, name } = d;") == 2
-        assert "if (panelDatum === d) renderObservations(d);" in resp.text
+        app = (await client.get("/visualise/app.js")).text
+        assert "if (d.obsVersion !== version) return;" in app
+        assert app.count("touchObservations(d)") == 3
+        assert app.count("const d = panelDatum, { project, name } = d;") == 2
+        assert "if (panelDatum === d) renderObservations(d);" in app
 
     @pytest.mark.anyio
     async def test_includes_observation_merge_ui(self, client: httpx.AsyncClient) -> None:
-        resp = await client.get("/visualise")
-        assert "castObservationMerge" in resp.text
-        assert "/api/merge-observation" in resp.text
-        assert "mergeSource" in resp.text
+        app = (await client.get("/visualise/app.js")).text
+        assert "castObservationMerge" in app
+        assert "/api/merge-observation" in app
+        assert "mergeSource" in app
 
     @pytest.mark.anyio
     async def test_dream_card_renders_both_tiers_and_merge_ops(self, client: httpx.AsyncClient) -> None:
-        resp = await client.get("/visualise")
-        assert "tierLine" in resp.text  # per-tier status line helper
-        assert "d.tiers" in resp.text  # renderDream reads the per-tier configs
-        assert '"merge": { label: "merged"' in resp.text  # merge vs demote glyph branch
+        app = (await client.get("/visualise/app.js")).text
+        assert "tierLine" in app  # per-tier status line helper
+        assert "d.tiers" in app  # renderDream reads the per-tier configs
+        assert '"merge": { label: "merged"' in app  # merge vs demote glyph branch
 
     @pytest.mark.anyio
     async def test_renders_explicit_off_labels_for_dream(self, client: httpx.AsyncClient) -> None:
-        resp = await client.get("/visualise")
-        assert '"dream \u00b7 on"' in resp.text
-        assert '"dream \u00b7 off"' in resp.text
+        app = (await client.get("/visualise/app.js")).text
+        assert '"dream \u00b7 on"' in app
+        assert '"dream \u00b7 off"' in app
 
 
 class TestApiProjects:

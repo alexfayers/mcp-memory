@@ -27,10 +27,12 @@ _TEMPLATES = importlib.resources.files("mcp_memory").joinpath("templates")
 _VISUALISE_HTML = (
     _TEMPLATES
     .joinpath("visualise.html")
-    .read_text()
+    .read_text(encoding="utf-8")
     .replace("{{CONFIG}}", json.dumps({"statuses": VALID_STATUSES, "maxVoteMagnitude": MAX_VOTE_MAGNITUDE}))
 )
-_VISUALISE_LIB_JS = _TEMPLATES.joinpath("visualise-lib.js").read_text()
+_VISUALISE_APP_JS = (
+    importlib.resources.files("mcp_memory").joinpath("static", "visualise.js").read_text(encoding="utf-8")
+)
 # Linux PID_MAX_LIMIT, the largest PID any supported platform hands out.
 _MAX_PID = 4_194_304
 
@@ -391,6 +393,6 @@ def register_visualise_routes(mcp: MCPServer, get_db: Callable[[], Storage]) -> 
     async def visualise_page(request: Request) -> HTMLResponse:
         return HTMLResponse(_VISUALISE_HTML)
 
-    @mcp.custom_route("/visualise/lib.js", methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
-    async def visualise_lib(request: Request) -> Response:
-        return Response(_VISUALISE_LIB_JS, media_type="text/javascript")
+    @mcp.custom_route("/visualise/app.js", methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
+    async def visualise_app(request: Request) -> Response:
+        return Response(_VISUALISE_APP_JS, media_type="text/javascript")
