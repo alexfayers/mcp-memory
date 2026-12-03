@@ -8,7 +8,6 @@ from fnmatch import fnmatchcase
 import json
 from pathlib import Path, PurePosixPath
 import re
-import shutil
 import subprocess
 import time
 from typing import TYPE_CHECKING
@@ -20,6 +19,7 @@ from cline_hooks.core.vocabulary import FILE_EDIT_TOOLS, FILE_READ_TOOLS, Canoni
 from mcp_memory import api_client
 from mcp_memory.atomic_write import write_json_atomic
 from mcp_memory.config import StateFile, get_state_path
+from mcp_memory.git_read import GitReader
 from mcp_memory.hooks.tracker import take_unseen
 
 if TYPE_CHECKING:
@@ -86,21 +86,7 @@ def _turn_text(event: Mapping[str, object]) -> str:
     return get_protocol().transcript.turn_assistant_text(transcript_path)
 
 
-def _git(directory: Path, *args: str, stdin: str | None = None) -> str:
-    """Return a git command's output, or an empty string if it fails."""
-    git = shutil.which("git")
-    if git is None:
-        return ""
-    run = subprocess.run(
-        [git, *args],
-        check=False,
-        cwd=directory,
-        input=stdin,
-        capture_output=True,
-        text=True,
-        timeout=_GIT_TIMEOUT_SECONDS,
-    )
-    return run.stdout if run.returncode == 0 else ""
+_git = GitReader(_GIT_TIMEOUT_SECONDS, strict=True)
 
 
 def _patch_ids_path() -> Path:

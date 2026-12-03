@@ -644,7 +644,7 @@ class TestArchiveStale:
         with store.connection.transaction():
             store.connection.write("UPDATE entities SET updated_at = datetime('now', '-60 days') WHERE name = 'e1'")
 
-        assert store.maintenance.archive_stale_entities(threshold_days=56) == [("proj", "e1")]
+        assert store.maintenance.archive_stale_entities(threshold_days=56) == [("proj", "e1", "resolved")]
         assert store.reads.get_entity("proj", "e1").status == "archived"
 
     def test_keeps_resolved_entity_inside_threshold(self, store: Storage) -> None:
@@ -680,7 +680,7 @@ class TestArchiveStale:
             store.connection.write("UPDATE entities SET updated_at = datetime('now', '-60 days') WHERE name = 'e1'")
         store.telemetry.record_surfaced("search_nodes", "q", "rid", [("proj", "e1", 1)])
 
-        assert store.maintenance.archive_stale_entities(threshold_days=56) == [("proj", "e1")]
+        assert store.maintenance.archive_stale_entities(threshold_days=56) == [("proj", "e1", "resolved")]
         assert store.reads.get_entity("proj", "e1").status == "archived"
 
     def test_ignores_non_resolved_statuses(self, store: Storage) -> None:

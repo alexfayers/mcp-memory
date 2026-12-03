@@ -119,24 +119,34 @@ class Maintenance:
         return cursor.rowcount
 
     def archive_stale_entities(
-        self, threshold_days: int = ARCHIVE_STALE_DAYS, project: str | None = None
-    ) -> list[tuple[str, str]]:
-        """Auto-archive stale resolved entities, returning the archived (project, name) pairs.
+        self, threshold_days: int = ARCHIVE_STALE_DAYS, project: str | None = None, *, planned_tasks: bool = False
+    ) -> list[tuple[str, str, str]]:
+        """Auto-archive stale resolved entities, returning the archived (project, name, old status) triples.
 
-        Limited to one project when given, otherwise every project.
+        Limited to one project when given, otherwise every project. With planned_tasks, a stale
+        planned task/ entity is archived too, unless any live, unarchived entity relates to it.
 
-        Archives an entity that is all of: live, status='resolved', last updated more than
-        threshold_days ago, and outside the never-evict set - entities ever acted on after
-        being surfaced (a row in surfaced_entities with used_at set). Any write or acted-on
-        retrieval bumps updated_at, so renewal is already handled elsewhere.
+        Archives an entity that is all of: live, status='resolved' (or, with planned_tasks, a
+        planned task/ as above), last updated more than threshold_days ago, and outside the
+        never-evict set - entities ever acted on after being surfaced (a row in
+        surfaced_entities with used_at set). Any write, status change or acted-on retrieval
+        bumps updated_at, so renewal is already handled elsewhere.
         """
         with self._conn.transaction():
             rows = self._conn.query_all(
-                "SELECT entities.id, p.name AS project, entities.name FROM entities "
+                "SELECT entities.id, p.name AS project, entities.name, entities.status FROM entities "
                 "JOIN projects p ON entities.project_id = p.id "
                 "WHERE entities.deleted_at IS NULL "
-                "AND entities.status = 'resolved' "
-                "AND entities.updated_at < datetime('now', ?) "
+                + (
+                    "AND (entities.status = 'resolved' "
+                    "OR (entities.status = 'planned' AND entities.name LIKE 'task/%' AND NOT EXISTS ("
+                    "SELECT 1 FROM relations r JOIN entities src ON r.source_id = src.id "
+                    "WHERE r.target_id = entities.id AND r.deleted_at IS NULL AND src.deleted_at IS NULL "
+                    "AND src.status IS NOT 'archived'))) "
+                    if planned_tasks
+                    else "AND entities.status = 'resolved' "
+                )
+                + "AND entities.updated_at < datetime('now', ?) "
                 "AND NOT EXISTS (SELECT 1 FROM surfaced_entities s WHERE s.used_at IS NOT NULL "
                 "AND s.project = p.name AND s.entity_name = entities.name)"
                 + ("" if project is None else " AND p.name = ?"),
@@ -145,7 +155,24 @@ class Maintenance:
             self._conn.write_many(
                 "UPDATE entities SET status = 'archived' WHERE id = ?", [(row["id"],) for row in rows]
             )
-        return [(row["project"], row["name"]) for row in rows]
+        return [(row["project"], row["name"], row["status"]) for row in rows]
+
+    def open_tasks(self, project: str | None = None) -> list[tuple[str, str, str | None, str | None, str]]:
+        """Return (project, name, location, created_at, observation text) for each live planned or in-progress task/.
+
+        Limited to one project when given, otherwise every project.
+        """
+        rows = self._conn.query_all(
+            "SELECT p.name AS project, e.name, e.location, e.created_at, "
+            "group_concat(o.content, char(10)) AS text FROM entities e "
+            "JOIN projects p ON e.project_id = p.id "
+            "LEFT JOIN observations o ON o.entity_id = e.id AND o.deleted_at IS NULL "
+            "WHERE e.deleted_at IS NULL AND e.status IN ('planned', 'in-progress') AND e.name LIKE 'task/%' "
+            + ("" if project is None else "AND p.name = ? ")
+            + "GROUP BY e.id",
+            () if project is None else (project,),
+        )
+        return [(row["project"], row["name"], row["location"], row["created_at"], row["text"] or "") for row in rows]
 
     def run_sweeps(self) -> None:
         """Run best-effort maintenance in a fixed order, tolerating lock contention.

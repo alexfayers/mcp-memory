@@ -49,7 +49,7 @@ from .config import (
     get_pi_agent_dir,
 )
 from .jsonc import read_config, write_config
-from .plan_apply import apply_safe_steps, archive_stale
+from .plan_apply import apply_safe_steps, archive_stale, resolve_done_tasks
 from .storage import open_readonly, open_writable
 from .storage.operations.maintenance import GC_DOWNVOTE_FLOOR
 from .tool_names import MUTATING_TOOLS
@@ -218,13 +218,14 @@ _HEAVY_DREAM_PREAMBLE = (
     "to work around a denial. "
     "Your ONLY permitted mutations are the tools not denied to you. Code has already "
     "applied the safe audit steps (renames, merges of an unprefixed entity into its prefixed twin, "
-    "feature relinks, redundant label edits, stale archives) before this pass, and the audit below "
+    "feature relinks, redundant label edits, done-task resolves, stale archives) before this pass, and the audit below "
     "was taken after that. "
     "NEVER cast a positive vote. Delete only content that is outright wrong or misleading "
     "and that you read live. Prefer merge_entities, merge_observations or a -1 vote to a delete. "
     "Use rename_entity only for audit rename_entity steps with needs_review false. "
     "Use merge_observations (same entity, by content_hash) to fold duplicate observations. "
-    "Do not archive or change status. Code archives stale resolved entities. The checklist's "
+    "Do not archive or change status. Code already resolved planned and in-progress tasks that git shows done, "
+    "and archived stale planned tasks and stale resolved entities. The checklist's "
     "section 5 'archive or delete resolved tasks' does not apply: never delete a task for being "
     "old or resolved. Never delete an entity that has live depends-on or implements edges. "
     "Use trim_observations_to_outcome only on audit trim steps. Their must_keep_hashes are the "
@@ -318,11 +319,11 @@ def _heavy_dream_audit(max_ops: int) -> str:
 
 
 def _dream_prepass() -> list[str]:
-    """Apply the safe audit steps and archive stale entities in code, returning one audit line per change."""
+    """Apply the safe audit steps, resolve done tasks and archive stale entities in code, one audit line per change."""
     db = open_writable(get_db_path())
     try:
         steps = propose_plan(db, audit_graph(db, None))
-        lines = [*apply_safe_steps(db, steps), *archive_stale(db)]
+        lines = [*apply_safe_steps(db, steps), *resolve_done_tasks(db), *archive_stale(db)]
     finally:
         db.connection.close()
     return [line for block in lines for line in block.splitlines()]
