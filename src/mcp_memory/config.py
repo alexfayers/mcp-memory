@@ -191,6 +191,11 @@ class Settings(BaseSettings):
         return init_settings, _KeptEnvSource(settings_cls), TomlConfigSettingsSource(settings_cls, get_config_path())
 
 
+def settings_export() -> dict[str, Any]:
+    """Return the config file path and the settings JSON schema, for ``llm-prompts settings``."""
+    return {"config_file": str(get_config_path().absolute()), "schema": Settings.model_json_schema()}
+
+
 def load_settings() -> Settings:
     """Return the settings as they are now, so a change to the file or the environment applies at once."""
     return Settings()

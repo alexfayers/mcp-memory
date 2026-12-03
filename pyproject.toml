@@ -17,6 +17,9 @@ memory = "mcp_memory.hooks.plugin:MemoryPlugin"
 [project.entry-points."llm_prompts"]
 memory = "mcp_memory"
 
+[project.entry-points."llm_prompts.settings"]
+mcp-memory = "mcp_memory.config:settings_export"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
