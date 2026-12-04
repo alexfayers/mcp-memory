@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from html.parser import HTMLParser
 import json
+import os
 import re
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
@@ -511,6 +512,56 @@ class TestApiDreamTrigger:
         resp = await client.post("/api/dream/trigger", json={})
         assert resp.status_code == 400
         assert resp.json()["started"] is False
+
+
+class TestApiDreamSession:
+    @pytest.mark.anyio
+    async def test_claim_then_release(self, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(dream, "_session_holder", None)
+        monkeypatch.setattr(dream, "_dream_running", False)
+
+        claimed = await client.post("/api/dream/claim", json={"pid": os.getpid()})
+        refused = await client.post("/api/dream/claim", json={"pid": os.getpid()})
+        await client.post("/api/dream/release", json={"token": "not-the-token"})
+        running_after_wrong = dream._dream_running
+        released = await client.post("/api/dream/release", json={"token": claimed.json()["token"]})
+
+        assert claimed.status_code == 200
+        assert claimed.json()["started"] is True
+        assert (refused.status_code, refused.json()["reason"]) == (409, "already running")
+        assert running_after_wrong is True
+        assert released.status_code == 200
+        assert dream._dream_running is False
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("body", [{}, {"pid": 0}, {"pid": -1}, {"pid": 2**70}, {"pid": "1"}, {"pid": True}])
+    async def test_an_invalid_pid_returns_400(self, client: httpx.AsyncClient, body: dict[str, object]) -> None:
+        resp = await client.post("/api/dream/claim", json=body)
+        assert resp.status_code == 400
+
+    @pytest.mark.anyio
+    async def test_release_without_a_token_returns_400(self, client: httpx.AsyncClient) -> None:
+        resp = await client.post("/api/dream/release", json={"pid": os.getpid()})
+        assert resp.status_code == 400
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("path", ["/api/dream/claim", "/api/dream/release", "/api/dream/trigger"])
+    async def test_a_non_json_body_returns_415(self, client: httpx.AsyncClient, path: str) -> None:
+        resp = await client.post(path, content=b"pid=1", headers={"Content-Type": "application/x-www-form-urlencoded"})
+        assert resp.status_code == 415
+
+    @pytest.mark.anyio
+    async def test_a_status_read_frees_a_dead_holder(
+        self, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(dream, "_session_holder", None)
+        monkeypatch.setattr(dream, "_dream_running", False)
+        await client.post("/api/dream/claim", json={"pid": 12345})
+        monkeypatch.setattr(dream, "_pid_alive", lambda pid: pid != 12345)
+
+        await client.get("/api/dream")
+
+        assert dream._dream_running is False
 
 
 class TestApiUsageTrend:

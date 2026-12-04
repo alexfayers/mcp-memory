@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,6 +35,7 @@ def _reset_coordinator_state() -> None:
     """Reset the dream status marker and the coordinator state per test."""
     dream_status.clear()
     dream._dream_running = False
+    dream._session_holder = None
     dream._session_lines.clear()
     dream._manual_tasks.clear()
     dream._session = dream._SessionState()
@@ -112,6 +114,40 @@ class TestLoadDreamRules:
         (tmp_path / "rules" / "memory.md").write_text("WRITE RULE")
         assert dream.load_dream_rules(tmp_path).endswith("WRITE RULE")
         assert dream.load_dream_rules(tmp_path / "missing") == ""
+
+
+class TestInteractiveHeavyDreamCommand:
+    @staticmethod
+    def _install(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pi: str | None, claude: str | None) -> None:
+        (tmp_path / "skills" / "heavy-dream").mkdir(parents=True)
+        (tmp_path / "skills" / "heavy-dream" / "SKILL.md").write_text("---\nname: heavy-dream\n---\nCHECKLIST\n")
+        monkeypatch.setattr(dream, "_pi_bin", lambda: pi)
+        monkeypatch.setattr(dream, "_claude_bin", lambda: claude)
+        monkeypatch.setattr(dream, "get_pi_agent_dir", lambda: tmp_path)
+        monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+
+    def test_prefers_pi_and_appends_the_checklist(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        self._install(monkeypatch, tmp_path, "/bin/pi", "/bin/claude")
+
+        command = dream.interactive_heavy_dream_command()
+
+        assert command is not None
+        assert command[:3] == ["/bin/pi", "--append-system-prompt", "CHECKLIST"]
+        assert "-p" not in command
+        assert "ask me whether it is done" in command[-1]
+
+    def test_falls_back_to_claude(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        self._install(monkeypatch, tmp_path, None, "/bin/claude")
+
+        command = dream.interactive_heavy_dream_command()
+
+        assert command is not None
+        assert command[0] == "/bin/claude"
+
+    def test_is_none_without_an_agent(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        self._install(monkeypatch, tmp_path, None, None)
+
+        assert dream.interactive_heavy_dream_command() is None
 
 
 class TestMemoryToolClassification:
@@ -826,6 +862,55 @@ class TestSpawnProgress:
             "not json",
         ])
         assert dream.session_lines(1) == ["> search_nodes x", "Merging.", "> merge_entities p a b"]
+
+    def test_a_session_claim_holds_the_slot_until_released(self) -> None:
+        claimed = dream.claim_for_session(os.getpid())
+        assert claimed["started"]
+        assert not dream._claim_dream()
+        assert dream.claim_for_session(os.getpid())["reason"] == "already running"
+
+        dream.release_session(str(claimed["token"]))
+
+        assert dream._claim_dream()
+
+    def test_a_session_claim_returns_a_new_random_token(self) -> None:
+        first = dream.claim_for_session(os.getpid())["token"]
+        dream.release_session(str(first))
+        second = dream.claim_for_session(os.getpid())["token"]
+
+        assert isinstance(first, str)
+        assert len(first) >= 32
+        assert first != second
+
+    def test_a_session_claim_is_refused_while_a_pass_runs(self) -> None:
+        assert dream._claim_dream()
+
+        assert dream.claim_for_session(os.getpid()) == {"started": False, "reason": "already running"}
+
+    def test_a_dead_session_holder_frees_the_slot(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert dream.claim_for_session(12345)["started"]
+        monkeypatch.setattr(dream, "_pid_alive", lambda pid: pid != 12345)
+
+        assert dream._claim_dream()
+
+    def test_releasing_with_a_wrong_token_keeps_the_slot(self) -> None:
+        assert dream.claim_for_session(os.getpid())["started"]
+
+        dream.release_session("not-the-token")
+
+        assert not dream._claim_dream()
+
+    def test_a_dead_session_holder_frees_the_slot_on_a_status_read(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        assert dream.claim_for_session(12345)["started"]
+        monkeypatch.setattr(dream, "_pid_alive", lambda pid: pid != 12345)
+
+        dream.free_stale_session()
+
+        assert dream._dream_running is False
+
+    @pytest.mark.parametrize("pid", [2**70, -(2**70)])
+    def test_an_out_of_range_pid_is_not_alive(self, pid: int) -> None:
+        assert dream._pid_alive(pid) is False
 
     def test_claiming_a_new_pass_clears_the_session(self) -> None:
         self._spawn([_pi_message("old pass")])
