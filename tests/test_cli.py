@@ -1244,6 +1244,104 @@ class TestCmdDream:
         body = io.BytesIO(json.dumps({"started": False, "reason": reason}).encode())
         return cli.urllib.error.HTTPError("http://x", 409, "Conflict", None, body)  # type: ignore[arg-type]
 
+    @staticmethod
+    def _fake_terminal(monkeypatch: pytest.MonkeyPatch, command: list[str] | None) -> list[list[str]]:
+        """Make stdin and stdout look like a terminal and record each agent command run."""
+        monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
+        monkeypatch.setattr(cli.sys.stdout, "isatty", lambda: True)
+        monkeypatch.setattr(dream, "interactive_heavy_dream_command", lambda: command)
+        monkeypatch.setattr(cli, "get_backup_enabled", lambda: False)
+        runs: list[list[str]] = []
+
+        def fake_run(argv: list[str], **_kwargs: object) -> SimpleNamespace:
+            runs.append(argv)
+            return SimpleNamespace(returncode=0)
+
+        monkeypatch.setattr(cli.subprocess, "run", fake_run)
+        return runs
+
+    def test_heavy_on_a_terminal_runs_an_interactive_agent_not_the_server_pass(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        requests = self._fake_urlopen(monkeypatch, {"started": True, "token": "t0k"}, {})
+
+        cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        assert runs == [["pi", "prompt"]]
+        assert [request.full_url.rsplit("/api/", 1)[1] for request in requests] == ["dream/claim", "dream/release"]
+        assert json.loads(requests[0].data) == {"pid": os.getpid()}  # type: ignore[arg-type]
+        assert json.loads(requests[1].data) == {"token": "t0k"}  # type: ignore[arg-type]
+
+    def test_heavy_on_a_terminal_with_no_server_exits_before_backup_or_agent(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        monkeypatch.setattr(cli, "get_backup_enabled", lambda: True)
+        backups: list[None] = []
+        monkeypatch.setattr(cli, "backup_database", lambda: backups.append(None))
+        self._fake_urlopen(monkeypatch, cli.urllib.error.URLError("refused"))
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        assert exit_info.value.code == 1
+        assert (runs, backups) == ([], [])
+        assert "server is not running" in capsys.readouterr().err
+
+    def test_heavy_on_a_terminal_while_a_pass_runs_exits_without_the_agent(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        self._fake_urlopen(monkeypatch, self._conflict("already running"))
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        assert exit_info.value.code == 1
+        assert runs == []
+        assert "already running" in capsys.readouterr().err
+
+    def test_heavy_on_a_terminal_with_a_failed_backup_exits_and_releases_the_slot(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        monkeypatch.setattr(cli, "get_backup_enabled", lambda: True)
+
+        def failing_backup() -> None:
+            raise OSError("disk full")
+
+        monkeypatch.setattr(cli, "backup_database", failing_backup)
+        requests = self._fake_urlopen(monkeypatch, {"started": True, "token": "t0k"}, {})
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        assert exit_info.value.code == 1
+        assert runs == []
+        assert requests[-1].full_url.endswith("/api/dream/release")
+        assert "Error: database backup failed: disk full" in capsys.readouterr().err
+
+    def test_heavy_detached_on_a_terminal_still_uses_the_server_pass(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        requests = self._fake_urlopen(monkeypatch, {"started": True})
+
+        cli._cmd_dream(argparse.Namespace(tier="heavy", detach=True))
+
+        assert runs == []
+        assert len(requests) == 1
+
+    def test_heavy_on_a_terminal_without_an_agent_exits_nonzero(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._fake_terminal(monkeypatch, None)
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        assert exit_info.value.code == 1
+        assert "pi or claude" in capsys.readouterr().err
+
     def test_still_accepts_the_old_wait_flag_as_following(self) -> None:
         args = cli._build_parser().parse_args(["dream", "heavy", "--wait"])
 

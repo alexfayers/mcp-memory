@@ -95,7 +95,7 @@ _STOP_BLOCKED = "stop_blocked"
 _MEMORY_COMPACT_WARNING = "MUST save lasting decisions and gotchas to memory NOW."
 _HEAVY_DREAM_NUDGE = (
     "HEAVY DREAM DUE: many memory writes have accumulated since the last heavy dream. "
-    "Mention this to the user and let them run `/heavy-dream` when they choose - "
+    "Mention this to the user and let them run `mcp-memory dream heavy` when they choose - "
     "e.g. at the next lull (session wind-down, no active task). This fires "
     "periodically by design."
 )

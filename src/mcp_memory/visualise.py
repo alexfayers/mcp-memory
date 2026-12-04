@@ -31,6 +31,8 @@ _VISUALISE_HTML = (
     .replace("{{CONFIG}}", json.dumps({"statuses": VALID_STATUSES, "maxVoteMagnitude": MAX_VOTE_MAGNITUDE}))
 )
 _VISUALISE_LIB_JS = _TEMPLATES.joinpath("visualise-lib.js").read_text()
+# Linux PID_MAX_LIMIT, the largest PID any supported platform hands out.
+_MAX_PID = 4_194_304
 
 
 def get_projects(db: Storage) -> list[str]:
@@ -54,6 +56,7 @@ def get_dream_state() -> dict[str, object]:
     server's own live idle time. When the marker is absent (the server never started
     with dreaming configured), ``tiers`` is empty but live idle is still included.
     """
+    dream.free_stale_session()
     status = dream_status.read_status()
     return {
         "available": status is not None,
@@ -245,6 +248,8 @@ def register_visualise_routes(mcp: MCPServer, get_db: Callable[[], Storage]) -> 
     @mcp.custom_route("/api/dream/trigger", methods=["POST"], include_in_schema=False)  # type: ignore[untyped-decorator]
     async def api_dream_trigger(request: Request) -> JSONResponse:
         """Trigger a manual dream pass. Body: ``{"tier": "light"|"heavy"}``."""
+        if (refused := _not_json(request)) is not None:
+            return refused
         try:
             body = await request.json()
         except (ValueError, TypeError):
@@ -254,6 +259,42 @@ def register_visualise_routes(mcp: MCPServer, get_db: Callable[[], Storage]) -> 
             return JSONResponse({"started": False, "reason": "tier is required"}, status_code=400)
         result = dream.trigger_dream(tier)
         return JSONResponse(result, status_code=200 if result["started"] else 409)
+
+    def _not_json(request: Request) -> JSONResponse | None:
+        """Return a 415 response when the request body is not declared as JSON."""
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() == "application/json":
+            return None
+        return JSONResponse({"started": False, "reason": "Content-Type must be application/json"}, status_code=415)
+
+    async def _body_field(request: Request, key: str) -> object:
+        """Return field ``key`` of a JSON object body, or None when it is missing or the body is invalid."""
+        try:
+            body = await request.json()
+        except (ValueError, TypeError):
+            return None
+        return body.get(key) if isinstance(body, dict) else None
+
+    @mcp.custom_route("/api/dream/claim", methods=["POST"], include_in_schema=False)  # type: ignore[untyped-decorator]
+    async def api_dream_claim(request: Request) -> JSONResponse:
+        """Hold the dream slot for an interactive heavy dream. Body: ``{"pid": int}``. Returns a release token."""
+        if (refused := _not_json(request)) is not None:
+            return refused
+        pid = await _body_field(request, "pid")
+        if not isinstance(pid, int) or isinstance(pid, bool) or not 0 < pid <= _MAX_PID:
+            return JSONResponse({"started": False, "reason": "pid must be a process ID"}, status_code=400)
+        result = dream.claim_for_session(pid)
+        return JSONResponse(result, status_code=200 if result["started"] else 409)
+
+    @mcp.custom_route("/api/dream/release", methods=["POST"], include_in_schema=False)  # type: ignore[untyped-decorator]
+    async def api_dream_release(request: Request) -> JSONResponse:
+        """Free the dream slot an interactive heavy dream holds. Body: ``{"token": str}`` from the claim."""
+        if (refused := _not_json(request)) is not None:
+            return refused
+        token = await _body_field(request, "token")
+        if not isinstance(token, str):
+            return JSONResponse({"reason": "token is required"}, status_code=400)
+        dream.release_session(token)
+        return JSONResponse({})
 
     @mcp.custom_route("/api/usage-trend", methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
     async def api_usage_trend(request: Request) -> JSONResponse:

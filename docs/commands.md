@@ -8,7 +8,7 @@
 |---|---|
 | `setup-service` | Install the background service |
 | `restart` | Restart the service |
-| `dream` | Run a dream pass now on the running server |
+| `dream` | Run a dream pass now on the running server, or a heavy dream with you on a terminal |
 | `install <target>` | Register the server with an agent |
 | `uninstall copilot` | Remove the server from VS Code's `mcp.json` |
 | `teardown` | Remove the service and the server from agent configs, keeping the database |

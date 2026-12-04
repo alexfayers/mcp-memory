@@ -17,6 +17,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import sqlite3
 import tempfile
@@ -170,6 +171,13 @@ _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 _RULES_PRECEDENCE = (
     "Background memory rules follow. Your task prompt overrides them wherever they conflict. "
     "You have only the mcp__memory__* tools, no shell and no subagents: skip every step that needs anything else."
+)
+_INTERACTIVE_HEAVY_DREAM_PROMPT = (
+    "Run a heavy dream with me: audit and clean up the memory graph by the heavy-dream checklist in your system "
+    "prompt. First run `mcp-memory utils audit --all-projects --apply`, then work through the checklist. "
+    "You may move entities across scopes, change task status, write outcome summaries with edit_observation or "
+    "add_observations, extract patterns into new entities, and check steering files against memory. "
+    "For each open task with no commit or merged PR as evidence, ask me whether it is done before you change it."
 )
 # A ``--bare`` run reads Anthropic credentials only from ANTHROPIC_API_KEY.
 _AUTH_FAILURE = re.compile(r"not logged in|invalid api key", re.IGNORECASE)
@@ -355,9 +363,34 @@ def load_dream_rules(home: Path | None = None) -> str:
 
     ``home`` defaults to the Claude config directory.
     """
-    home = home or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
-    texts = [text for paths in _RULE_FILES if (text := next(filter(None, (_read_rule(home / p) for p in paths)), ""))]
+    home = home or _claude_home()
+    texts = [text for paths in _RULE_FILES if (text := _read_first_rule(home, paths))]
     return "\n\n".join([_RULES_PRECEDENCE, *texts]) if texts else ""
+
+
+def interactive_heavy_dream_command() -> list[str] | None:
+    """Return the command for an interactive pi, else claude, session that runs a heavy dream with the user.
+
+    The heavy-dream checklist is appended to the system prompt. Returns None when neither agent is installed.
+    """
+    if pi_bin := _pi_bin():
+        binary, home = pi_bin, get_pi_agent_dir()
+    elif claude_bin := _claude_bin():
+        binary, home = claude_bin, _claude_home()
+    else:
+        return None
+    checklist = _read_first_rule(home, _RULE_FILES[-1])
+    return [binary, *(["--append-system-prompt", checklist] if checklist else []), _INTERACTIVE_HEAVY_DREAM_PROMPT]
+
+
+def _claude_home() -> Path:
+    """Return the Claude config directory."""
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def _read_first_rule(home: Path, paths: tuple[str, ...]) -> str:
+    """Return the text of the first installed rule file of ``paths`` under ``home``, or an empty string."""
+    return next(filter(None, (_read_rule(home / path) for path in paths)), "")
 
 
 def _read_rule(path: Path) -> str:
@@ -1224,6 +1257,8 @@ def _pass_succeeded(audit: str) -> bool:
 # with no await in between is atomic - and unlike a module-level asyncio.Lock it
 # does not bind to a single event loop (tests each run on a fresh loop).
 _dream_running = False
+# PID and release token of the interactive heavy dream session holding the slot, if any.
+_session_holder: tuple[int, str] | None = None
 # Manual triggers spawn a background task; hold a reference so it is not garbage
 # collected mid-run (asyncio only holds a weak reference to running tasks).
 _manual_tasks: set[asyncio.Task[None]] = set()
@@ -1256,14 +1291,58 @@ class _SessionState:
 _session = _SessionState()
 
 
+def _pid_alive(pid: int) -> bool:
+    """Return whether a process with this PID exists."""
+    try:
+        os.kill(pid, 0)
+    except (ProcessLookupError, OverflowError, ValueError):
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def free_stale_session() -> None:
+    """Free the single-flight slot if the interactive session holding it has exited."""
+    global _dream_running, _session_holder  # ruff: ignore[global-statement]
+    if _session_holder is not None and not _pid_alive(_session_holder[0]):
+        _session_holder = None
+        _dream_running = False
+
+
 def _claim_dream() -> bool:
-    """Claim the single-flight slot, returning False if a dream is already running."""
+    """Claim the single-flight slot, returning False if a dream is already running.
+
+    A slot held by an interactive session whose process has exited is freed first.
+    """
     global _dream_running  # ruff: ignore[global-statement]
+    free_stale_session()
     if _dream_running:
         return False
     _dream_running = True
     _session_lines.clear()
     return True
+
+
+def claim_for_session(pid: int) -> dict[str, object]:
+    """Hold the single-flight slot for an interactive heavy dream run by process ``pid``.
+
+    Returns a random ``token`` that ``release_session`` needs to free the slot.
+    """
+    global _session_holder  # ruff: ignore[global-statement]
+    if not _claim_dream():
+        return {"started": False, "reason": "already running"}
+    token = secrets.token_hex(16)
+    _session_holder = (pid, token)
+    return {"started": True, "token": token}
+
+
+def release_session(token: str) -> None:
+    """Free the single-flight slot if the session holding it claimed it with ``token``."""
+    global _dream_running, _session_holder  # ruff: ignore[global-statement]
+    if _session_holder is not None and secrets.compare_digest(_session_holder[1], token):
+        _session_holder = None
+        _dream_running = False
 
 
 _pass_metrics: dream_status.PassMetrics = {}

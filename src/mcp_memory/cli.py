@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import contextlib
 from dataclasses import dataclass, replace
 import functools
 import getpass
@@ -17,6 +18,7 @@ import pwd
 import re
 import shlex
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -29,7 +31,7 @@ import urllib.request
 from cline_hooks.core.user_install import resolve_user_binary, user_path
 
 from . import api_client
-from .backup import restore_backup
+from .backup import backup_database, restore_backup
 from .config import (
     _DEFAULT_PORT,
     _LAUNCHD_LABEL,
@@ -39,6 +41,7 @@ from .config import (
     adopt_env_settings,
     api_base,
     get_backup_dir,
+    get_backup_enabled,
     get_config_path,
     get_db_path,
     get_default_db_path,
@@ -453,7 +456,7 @@ def _cmd_restart() -> None:
     print("Restarted mcp-memory service.")
 
 
-def _dream_api(path: str, body: dict[str, str] | None = None) -> dict[str, object]:
+def _dream_api(path: str, body: dict[str, object] | None = None) -> dict[str, object]:
     """Call the running server's dream API and return its JSON, exiting non-zero on refusal or no server."""
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage]
@@ -545,7 +548,14 @@ def _follow_pass(*, live: bool) -> dict[str, object]:
 
 
 def _cmd_dream(args: argparse.Namespace) -> None:
-    """Trigger a dream pass on the running server and follow its agent session until it ends, unless detached."""
+    """Run a dream pass and follow it until it ends, unless detached.
+
+    A heavy dream on a terminal runs as an interactive agent session with the user. Every other pass runs on the
+    server.
+    """
+    if args.tier == "heavy" and not args.detach and sys.stdin.isatty() and sys.stdout.isatty():
+        _run_interactive_heavy_dream()
+        return
     _dream_api("dream/trigger", {"tier": args.tier})
     print(f"Started {args.tier} dream pass.")
     if args.detach:
@@ -567,6 +577,39 @@ def _cmd_dream(args: argparse.Namespace) -> None:
         print(summary)
     if isinstance(state["last_pass"], dict) and state["last_pass"].get("ok") is False:
         sys.exit(1)
+
+
+def _run_interactive_heavy_dream() -> None:
+    """Hold the server's dream slot, back up the database when backups are on, then run an interactive heavy dream.
+
+    Ctrl-C goes to the agent session only: a caught signal resets to its default in the child process.
+    """
+    from .dream import interactive_heavy_dream_command
+
+    command = interactive_heavy_dream_command()
+    if command is None:
+        print("Error: an interactive heavy dream needs pi or claude on PATH.", file=sys.stderr)
+        sys.exit(1)
+    # shortcut: the slot is tied to this CLI's PID, not the agent's, so a CLI killed with SIGKILL frees the
+    # slot while its agent may still run. Upgrade when the server can watch the agent process itself.
+    token = _dream_api("dream/claim", {"pid": os.getpid()}).get("token")
+    try:
+        if get_backup_enabled():
+            try:
+                backup_database()
+            except (OSError, sqlite3.Error) as error:
+                print(f"Error: database backup failed: {error}", file=sys.stderr)
+                sys.exit(1)
+        previous = signal.signal(signal.SIGINT, lambda *_: None)
+        try:
+            returncode = subprocess.run(command, check=False).returncode
+        finally:
+            signal.signal(signal.SIGINT, previous)
+    finally:
+        with contextlib.suppress(SystemExit):
+            _dream_api("dream/release", {"token": token})
+    if returncode:
+        sys.exit(returncode)
 
 
 def _cmd_telemetry_flush(_args: argparse.Namespace) -> None:
@@ -1345,7 +1388,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("restart", help="Restart the running background service")
 
-    dream = sub.add_parser("dream", help="Run a dream pass now on the running server and follow its agent session")
+    dream = sub.add_parser(
+        "dream",
+        help="Run a dream pass now on the running server, or a heavy dream with you on a terminal",
+    )
     dream.add_argument("tier", choices=["light", "heavy"], help="Dream tier to run")
     dream.add_argument("--detach", action="store_true", help="Start the pass and return without following it")
     dream.add_argument("--wait", action="store_true", help=argparse.SUPPRESS)
