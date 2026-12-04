@@ -23,8 +23,7 @@ from pydantic_settings import (
     TomlConfigSettingsSource,
 )
 
-from .path_migration import migrate
-from .tool_paths import old_tool_dir, tool_dir
+from .tool_paths import tool_dir
 
 if TYPE_CHECKING:
     from pydantic.fields import FieldInfo
@@ -42,7 +41,7 @@ LOG_NAME = "mcp-memory.log"
 
 
 class StateFile(StrEnum):
-    """Every state file the modules write. `migrate_paths` copies each one."""
+    """Every state file the modules write."""
 
     ACTIVITY = "last-activity.json"
     DREAM_STATUS = "dream-status.json"
@@ -56,7 +55,6 @@ class StateFile(StrEnum):
 
 
 OLD_HEAVY_DREAM_STATE = "memory-review-state.json"
-_STATE_FILES = (*StateFile, LOG_NAME, OLD_HEAVY_DREAM_STATE)
 
 
 def get_config_path() -> Path:
@@ -271,29 +269,16 @@ def get_default_db_path() -> Path:
     return tool_dir(_TOOL, "data") / _DB_NAME
 
 
-def get_old_default_db_path() -> Path:
-    """Return the default database path in the shared llm-prompts root, used before the XDG folders."""
-    return old_tool_dir(_TOOL, "data") / _DB_NAME
-
-
 def get_db_path() -> Path:
-    """Return the configured database path, else the default path, else the old default path while only it exists.
-
-    Only `mcp-memory utils migrate-db` moves the database from the old default path.
-    """
+    """Return the configured database path, else the default path."""
     if explicit := load_settings().db_path:
         return explicit.expanduser()
-    return _new_or_old(get_default_db_path(), get_old_default_db_path())
+    return get_default_db_path()
 
 
 def get_data_dir() -> Path:
     """Return the directory containing the database file."""
     return get_db_path().parent
-
-
-def _new_or_old(new: Path, old: Path) -> Path:
-    """Return ``old`` while only it exists, else ``new``."""
-    return old if old.exists() and not new.exists() else new
 
 
 def get_state_dir() -> Path:
@@ -302,40 +287,18 @@ def get_state_dir() -> Path:
 
 
 def get_state_path(name: str) -> Path:
-    """Return the state file ``name`` in the state folder, else beside the database while only that one exists."""
-    return _new_or_old(get_state_dir() / name, get_data_dir() / name)
-
-
-def _old_dream_agent_dir() -> Path:
-    return Path(os.environ.get("XDG_CONFIG_HOME") or "~/.config").expanduser() / _TOOL / _DREAM_AGENT_NAME
+    """Return the state file ``name`` in the state folder."""
+    return get_state_dir() / name
 
 
 def get_dream_agent_dir() -> Path:
     """Return the persistent pi agent directory that dream spawns run in, created on demand.
 
-    The configured directory, else ``dream-agent`` in the config folder, else the old
-    ``mcp-memory/dream-agent`` under XDG_CONFIG_HOME while only that one exists.
+    The configured directory, else ``dream-agent`` in the config folder.
     """
     if explicit := load_settings().dream_agent_dir:
         return explicit.expanduser()
-    return _new_or_old(tool_dir(_TOOL, "config") / _DREAM_AGENT_NAME, _old_dream_agent_dir())
-
-
-def migrate_paths() -> dict[str, str]:
-    """Copy the state files and the dream agent directory from their old paths into their folders.
-
-    The old files stay in place. The pi files that the dream agent directory links to are left out,
-    so the server links them again.
-
-    Returns:
-        The reason for each folder that was not copied, keyed by kind.
-    """
-    old_data, old_agent = get_data_dir(), _old_dream_agent_dir()
-    new_agent = tool_dir(_TOOL, "config") / _DREAM_AGENT_NAME
-    copies = [(old_data / name, get_state_dir() / name) for name in _STATE_FILES]
-    if old_agent.is_dir():
-        copies += [(child, new_agent / child.name) for child in sorted(old_agent.iterdir()) if not child.is_symlink()]
-    return migrate({"state": get_state_dir(), "config": tool_dir(_TOOL, "config")}, copies)
+    return tool_dir(_TOOL, "config") / _DREAM_AGENT_NAME
 
 
 def get_workspace_markers() -> tuple[str, ...]:

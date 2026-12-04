@@ -189,29 +189,15 @@ class TestStatePaths:
     def test_new_path_in_the_state_folder(self) -> None:
         assert config.get_state_path("dream-status.json") == tool_dir("mcp-memory", "state") / "dream-status.json"
 
-    def test_falls_back_to_the_old_path_beside_the_database(self) -> None:
+    def test_ignores_an_old_file_beside_the_database(self) -> None:
         old = config.get_data_dir() / "dream-status.json"
         old.parent.mkdir(parents=True, exist_ok=True)
         old.write_text("{}", encoding="utf-8")
-        assert config.get_state_path("dream-status.json") == old
+        assert config.get_state_path("dream-status.json") == tool_dir("mcp-memory", "state") / "dream-status.json"
 
-    def test_migrate_copies_state_and_dream_agent_and_keeps_the_old_files(self, tmp_path: Path) -> None:
-        old_state = config.get_data_dir() / "last-activity.json"
-        old_state.parent.mkdir(parents=True, exist_ok=True)
-        old_state.write_text('{"a": 1}', encoding="utf-8")
-        old_agent = tmp_path / "xdg" / "config" / "mcp-memory" / "dream-agent"
-        old_agent.mkdir(parents=True)
-        (old_agent / "settings.json").write_text("{}", encoding="utf-8")
-        config.migrate_paths()
-        assert (tool_dir("mcp-memory", "state") / "last-activity.json").read_text(encoding="utf-8") == '{"a": 1}'
-        assert (tool_dir("mcp-memory", "config") / "dream-agent" / "settings.json").exists()
-        assert old_state.exists()
-        assert (old_agent / "settings.json").exists()
-
-    def test_dream_agent_dir_falls_back_to_the_old_path(self, tmp_path: Path) -> None:
-        old_agent = tmp_path / "xdg" / "config" / "mcp-memory" / "dream-agent"
-        old_agent.mkdir(parents=True)
-        assert config.get_dream_agent_dir() == old_agent
+    def test_dream_agent_dir_ignores_the_old_path(self, tmp_path: Path) -> None:
+        (tmp_path / "xdg" / "config" / "mcp-memory" / "dream-agent").mkdir(parents=True)
+        assert config.get_dream_agent_dir() == tool_dir("mcp-memory", "config") / "dream-agent"
 
 
 class TestAdoptEnvSettings:

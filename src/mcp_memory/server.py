@@ -29,7 +29,6 @@ from .config import (
     get_config_path,
     get_db_path,
     get_sweep_interval_seconds,
-    migrate_paths,
     resolve_port,
     unread_env_names,
 )
@@ -1683,10 +1682,8 @@ async def _telemetry_loop() -> None:
             logger.exception("Usage telemetry failed")
 
 
-def _prepare_paths() -> None:
-    """Copy the state files and the dream agent directory to their new folders, and warn about unread variables."""
-    for kind, reason in migrate_paths().items():
-        logger.warning("Kept the old %s files in use: %s", kind, reason)
+def _warn_unread_env_names() -> None:
+    """Warn about unread variables."""
     if names := unread_env_names():
         logger.warning("Ignored %s: set them in %s instead", ", ".join(names), get_config_path())
 
@@ -1706,7 +1703,7 @@ async def _serve() -> None:
     spawned and cancelled per client session rather than once globally, which is wrong
     for a singleton periodic job. Cancelled cleanly on shutdown.
     """
-    await asyncio.to_thread(_prepare_paths)
+    await asyncio.to_thread(_warn_unread_env_names)
     await asyncio.to_thread(_backfill_provenance_once)
     sweeper = asyncio.create_task(_sweep_loop())
     backer = asyncio.create_task(_backup_loop()) if get_backup_enabled() else None

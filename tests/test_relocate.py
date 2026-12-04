@@ -114,13 +114,10 @@ class TestDefaultDbPath:
         assert get_db_path() == Path("/tmp/custom.db")
         assert get_default_db_path() == shared_home / ".local" / "share" / "mcp-memory" / "memory.db"
 
-    def test_the_old_database_stays_in_use_until_it_is_moved(self, shared_home: Path) -> None:
+    def test_ignores_a_database_at_the_old_default_path(self, shared_home: Path) -> None:
         old = shared_home / ".local" / "share" / "llm-prompts" / "mcp-memory" / "data" / "memory.db"
         old.parent.mkdir(parents=True)
         _make_db(old)
-        assert get_db_path() == old
-
-        _make_db(get_default_db_path())
         assert get_db_path() == get_default_db_path()
 
     def test_a_new_install_uses_the_data_folder(self, shared_home: Path) -> None:
@@ -159,24 +156,23 @@ class TestMigrateDbCommand:
         assert "already at the default location" in capsys.readouterr().out
         assert target.exists()
 
-    def test_moves_the_old_default_folder_to_the_data_folder_and_keeps_the_old_files(
+    def test_moves_only_the_database_from_the_old_default_folder(
         self, shared_home: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         old = shared_home / ".local" / "share" / "llm-prompts" / "mcp-memory" / "data"
         old.mkdir(parents=True)
         _make_db(old / "memory.db", 2)
         (old / "dream-status.json").write_text("{}", encoding="utf-8")
+        monkeypatch.setattr(cli, "_detect_service_db_path", lambda: None)
         monkeypatch.setattr(cli, "_stop_service", lambda: False)
         monkeypatch.setattr(cli, "_server_is_running", lambda: False)
 
-        cli._cmd_migrate_db(argparse.Namespace(source=None))
+        cli._cmd_migrate_db(argparse.Namespace(source=str(old / "memory.db")))
 
         new = get_default_db_path()
         assert open_writable(new).projects.names() == ["proj"]
-        assert (new.parent / "dream-status.json").read_text(encoding="utf-8") == "{}"
-        assert (old / "dream-status.json").is_file()
         assert not (old / "memory.db").exists()
-        assert get_db_path() == new
+        assert not (new.parent / "dream-status.json").exists()
 
     def test_keeps_a_database_named_by_the_env_var(
         self, shared_home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -204,7 +200,7 @@ class TestMigrateDbCommand:
         monkeypatch.setattr(cli, "_server_is_running", lambda: True)
 
         with pytest.raises(SystemExit):
-            cli._cmd_migrate_db(argparse.Namespace(source=None))
+            cli._cmd_migrate_db(argparse.Namespace(source=str(old)))
 
         assert old.exists()
 

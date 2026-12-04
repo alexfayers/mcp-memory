@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 import uvicorn
 
-from mcp_memory import config, dream, server
+from mcp_memory import dream, server
 from mcp_memory.config import get_max_observation_chars
 from mcp_memory.models import Relation
 from mcp_memory.path_resolver import normalize_path
@@ -1947,14 +1947,8 @@ class TestServe:
         assert [config.port for config in served] == [8123]
 
 
-def test_prepare_paths_copies_the_state_files_and_warns_about_unread_variables(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    old = config.get_data_dir() / "dream-status.json"
-    old.parent.mkdir(parents=True, exist_ok=True)
-    old.write_text("{}", encoding="utf-8")
+def test_warns_about_unread_variables(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
     monkeypatch.setenv("MCP_DREAM_ENABLED", "true")
     with caplog.at_level("WARNING", logger="mcp-memory"):
-        server._prepare_paths()
-    assert (config.get_state_dir() / "dream-status.json").exists()
+        server._warn_unread_env_names()
     assert "MCP_DREAM_ENABLED" in caplog.text
