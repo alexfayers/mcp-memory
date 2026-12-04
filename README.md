@@ -12,10 +12,10 @@
 | src/mcp\_memory/atomic\_write.py                     |       31 |        3 |     90% |     34-36 |
 | src/mcp\_memory/audit.py                             |      192 |        1 |     99% |       437 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
-| src/mcp\_memory/cli.py                               |      838 |       91 |     89% |200, 207-210, 229-234, 252-265, 270-279, 312, 324, 377-381, 610, 636, 643-644, 660-662, 676-677, 684-685, 689-691, 766-768, 854-855, 879, 991-992, 997-999, 1026-1027, 1091-1098, 1107-1109, 1161-1162, 1443, 1445, 1447, 1453-1455, 1479, 1481, 1487, 1489, 1492-1499 |
+| src/mcp\_memory/cli.py                               |      846 |       91 |     89% |202, 209-212, 231-236, 254-267, 272-281, 314, 326, 379-383, 623, 649, 656-657, 673-675, 689-690, 697-698, 702-704, 779-781, 867-868, 892, 1004-1005, 1010-1012, 1039-1040, 1104-1111, 1120-1122, 1174-1175, 1456, 1458, 1460, 1466-1468, 1492, 1494, 1500, 1502, 1505-1512 |
 | src/mcp\_memory/config.py                            |      256 |        3 |     99% |373-374, 508 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
-| src/mcp\_memory/dream.py                             |      622 |       15 |     98% |289, 402-404, 414-416, 727, 732, 777, 869, 1009-1010, 1300-1301 |
+| src/mcp\_memory/dream.py                             |      622 |       15 |     98% |291, 404-406, 416-418, 729, 734, 779, 871, 1011-1012, 1302-1303 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
 | src/mcp\_memory/eval.py                              |      135 |        0 |    100% |           |
 | src/mcp\_memory/export\_import.py                    |       74 |        4 |     95% |52-53, 88, 90 |
@@ -97,12 +97,12 @@
 | tests/test\_atomic\_write.py                         |       14 |        1 |     93% |        21 |
 | tests/test\_audit.py                                 |      353 |        0 |    100% |           |
 | tests/test\_backup.py                                |      141 |        0 |    100% |           |
-| tests/test\_cli.py                                   |     1169 |        1 |     99% |      1650 |
+| tests/test\_cli.py                                   |     1193 |        1 |     99% |      1703 |
 | tests/test\_config.py                                |      129 |        0 |    100% |           |
 | tests/test\_database.py                              |     2145 |        1 |     99% |       630 |
 | tests/test\_db\_access.py                            |       13 |        0 |    100% |           |
 | tests/test\_docs\_parity.py                          |       21 |        0 |    100% |           |
-| tests/test\_dream.py                                 |     1006 |        5 |     99% |551-552, 671, 1216, 1275 |
+| tests/test\_dream.py                                 |     1018 |        5 |     99% |561-562, 681, 1234, 1293 |
 | tests/test\_dream\_status.py                         |      262 |        0 |    100% |           |
 | tests/test\_export\_import.py                        |      335 |        0 |    100% |           |
 | tests/test\_git\_read.py                             |       17 |        0 |    100% |           |
@@ -126,8 +126,8 @@
 | tests/test\_tool\_schemas.py                         |       71 |        0 |    100% |           |
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
-| tests/test\_visualise.py                             |      692 |        0 |    100% |           |
-| **TOTAL**                                            | **19710** |  **459** | **98%** |           |
+| tests/test\_visualise.py                             |      701 |        0 |    100% |           |
+| **TOTAL**                                            | **19763** |  **459** | **98%** |           |
 
 
 ## Setup coverage badge
