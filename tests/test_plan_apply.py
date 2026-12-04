@@ -12,7 +12,6 @@ import pytest
 
 from mcp_memory import api, plan_apply
 from mcp_memory.git_read import GitReader
-from mcp_memory.models import Relation
 from mcp_memory.plan_apply import apply_safe_steps, archive_stale, resolve_done_tasks
 
 if TYPE_CHECKING:
@@ -80,65 +79,14 @@ def _age(store: Storage, days: int) -> None:
         store.connection.write(f"UPDATE entities SET updated_at = datetime('now', '-{days} days')")
 
 
-def test_archive_stale_archives_a_stale_planned_task_only(store: Storage) -> None:
+def test_archive_stale_leaves_a_stale_planned_task_for_review(store: Storage) -> None:
     store.entities.create(
-        "proj",
-        [
-            {"name": n, "entityType": t, "observations": ["x"], "status": "planned"}
-            for n, t in [("task/old", "task"), ("feature/old", "feature")]
-        ],
+        "proj", [{"name": "task/old", "entityType": "task", "observations": ["x"], "status": "planned"}]
     )
-    _age(store, 400)
-
-    assert archive_stale(store) == ["[proj/task/old] - archived: planned and untouched past the archive window (auto)"]
-    assert store.reads.get_entity("proj", "feature/old").status == "planned"
-
-
-def test_archive_stale_keeps_a_stale_planned_task_another_task_depends_on(store: Storage) -> None:
-    store.entities.create(
-        "proj",
-        [{"name": n, "entityType": "task", "observations": ["x"], "status": "planned"} for n in ("task/a", "task/b")],
-    )
-    store.relations.create("proj", [Relation(source="task/b", target="task/a", relation_type="depends-on")])
-    _age(store, 400)
-
-    assert archive_stale(store) == ["[proj/task/b] - archived: planned and untouched past the archive window (auto)"]
-
-
-@pytest.mark.parametrize("relation_type", ["relates-to", "part-of"])
-def test_archive_stale_keeps_a_stale_planned_task_any_live_entity_relates_to(
-    store: Storage, relation_type: str
-) -> None:
-    store.entities.create(
-        "proj",
-        [
-            {"name": "task/a", "entityType": "task", "observations": ["x"], "status": "planned"},
-            {"name": "feature/f", "entityType": "feature", "observations": ["x"]},
-        ],
-    )
-    store.relations.create("proj", [Relation(source="feature/f", target="task/a", relation_type=relation_type)])
     _age(store, 400)
 
     assert archive_stale(store) == []
-
-
-def test_archive_stale_archives_a_stale_planned_task_only_an_archived_entity_relates_to(store: Storage) -> None:
-    store.entities.create(
-        "proj",
-        [{"name": n, "entityType": "task", "observations": ["x"], "status": "planned"} for n in ("task/a", "task/b")],
-    )
-    store.relations.create("proj", [Relation(source="task/b", target="task/a", relation_type="relates-to")])
-    store.entities.set_status("proj", "task/b", "archived")
-    _age(store, 400)
-
-    assert archive_stale(store) == ["[proj/task/a] - archived: planned and untouched past the archive window (auto)"]
-
-
-def test_archive_stale_keeps_a_fresh_planned_task(store: Storage) -> None:
-    task = {"name": "task/new", "entityType": "task", "observations": ["x"], "status": "planned"}
-    store.entities.create("proj", [task])
-
-    assert archive_stale(store) == []
+    assert store.reads.get_entity("proj", "task/old").status == "planned"
 
 
 def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:

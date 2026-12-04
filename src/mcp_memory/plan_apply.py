@@ -96,7 +96,7 @@ def archive_stale(db: Storage, project: str | None = None) -> list[str]:
         return []
     return [
         f"[{project}/{name}] - archived: {status} and untouched past the archive window (auto)"
-        for project, name, status in db.maintenance.archive_stale_entities(project=project, planned_tasks=True)
+        for project, name, status in db.maintenance.archive_stale_entities(project=project)
     ]
 
 

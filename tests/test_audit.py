@@ -635,6 +635,48 @@ class TestProposePlan:
         assert (step["arguments"]["relations"][0]["target"], step["needs_review"]) == ("project/proj", False)  # type: ignore[index]
 
 
+def _stale_task(store: Storage, *, days: int = 200, provenance: str = "observed") -> None:
+    task = {"name": "task/old", "entityType": "task", "observations": ["x"], "status": "planned"}
+    store.entities.create("proj", [task | {"provenance": provenance}])
+    with store.connection.transaction():
+        store.connection.write(f"UPDATE entities SET updated_at = datetime('now', '-{days} days')")
+
+
+def _review(store: Storage) -> list[dict[str, object]]:
+    return [s for s in propose_plan(store, audit_graph(store, "proj")) if s.get("action") == "review_stale_task"]
+
+
+class TestStalePlannedTasks:
+    def test_suggests_archiving_a_stale_planned_task(self, store: Storage) -> None:
+        _stale_task(store)
+
+        [step] = _review(store)
+        assert (step["entity"], step["suggest"], step["needs_review"]) == ("task/old", "archive", True)
+
+    def test_suggests_keeping_a_task_the_user_asked_for(self, store: Storage) -> None:
+        _stale_task(store, provenance="user")
+
+        assert [s["suggest"] for s in _review(store)] == ["keep"]
+
+    def test_suggests_keeping_an_upvoted_task(self, store: Storage) -> None:
+        _stale_task(store)
+        store.entities.vote("proj", "task/old", 1)
+
+        assert [s["suggest"] for s in _review(store)] == ["keep"]
+
+    def test_skips_a_task_inside_the_planned_window(self, store: Storage) -> None:
+        _stale_task(store, days=100)
+
+        assert _review(store) == []
+
+    def test_skips_a_task_a_live_entity_relates_to(self, store: Storage) -> None:
+        _stale_task(store)
+        store.entities.create("proj", [{"name": "feature/f", "entityType": "feature", "observations": ["x"]}])
+        store.relations.create("proj", [Relation("feature/f", "task/old", "relates-to")])
+
+        assert _review(store) == []
+
+
 def _seed_labelled(store: Storage, *rows: tuple[str, str | None, str]) -> None:
     """Store each (content, provenance, created_at) row on task/labels, bypassing the write-time strip."""
     store.entities.create("proj", [{"name": "task/labels", "entityType": "task", "observations": ["seed"]}])

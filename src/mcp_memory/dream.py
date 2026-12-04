@@ -179,7 +179,8 @@ _INTERACTIVE_HEAVY_DREAM_PROMPT = (
     "add_observations, extract patterns into new entities, and check steering files against memory. "
     "Before you change anything that already exists (delete, edit or trim, merge, move, status change, or the "
     "audit's `--apply`), list each change and wait for my yes. This overrides any checklist step. "
-    "For each open task with no commit or merged PR as evidence, ask me whether it is done before you change it."
+    "For each open task with no commit or merged PR as evidence, ask me whether it is done before you change it. "
+    "For each review_stale_task step, check the work and offer its suggested status."
 )
 # A ``--bare`` run reads Anthropic credentials only from ANTHROPIC_API_KEY.
 _AUTH_FAILURE = re.compile(r"not logged in|invalid api key", re.IGNORECASE)
@@ -235,7 +236,8 @@ _HEAVY_DREAM_PREAMBLE = (
     "Use rename_entity only for audit rename_entity steps with needs_review false. "
     "Use merge_observations (same entity, by content_hash) to fold duplicate observations. "
     "Do not archive or change status. Code already resolved planned and in-progress tasks that git shows done, "
-    "and archived stale planned tasks and stale resolved entities. The checklist's "
+    "and archived stale resolved entities. Leave review_stale_task steps to an interactive heavy dream. "
+    "The checklist's "
     "section 5 'archive or delete resolved tasks' does not apply: never delete a task for being "
     "old or resolved. Never delete an entity that has live depends-on or implements edges. "
     "Use trim_observations_to_outcome only on audit trim steps. Their must_keep_hashes are the "

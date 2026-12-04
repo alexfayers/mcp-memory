@@ -14,6 +14,7 @@ import sqlite3
 from typing import TYPE_CHECKING, cast
 
 from .models import is_protected_observation
+from .storage.pure.ranking import PLANNED_ARCHIVE_DAYS
 from .storage.pure.rows import (
     STATUS_OBSERVATION_RE,
     build_observation,
@@ -251,6 +252,10 @@ def audit_graph(db: Storage, project: str | None = None) -> dict[str, object]:
         "star_graph_tasks": star_graph_tasks,
         **entity_findings,
         **_scan_labels(observation_rows),
+        "stale_planned_tasks": [
+            {key: task[key] for key in ("project", "name", "vote_score", "user_said")}
+            for task in db.maintenance.stale_planned_tasks(project=project)
+        ],
     }
 
 
@@ -280,6 +285,27 @@ def _implements_step(edge: Finding, reason: str) -> dict[str, object]:
             "relations": [{"source": edge["task"], "relationType": "implements", "target": "<FEATURE_TBD>"}],
         },
         "reason": reason,
+        "needs_review": True,
+    }
+
+
+def _stale_task_step(task: Finding) -> dict[str, object]:
+    """A review step for a stale planned task: keep one the user asked for or upvoted, else suggest archiving."""
+    if task["user_said"]:
+        suggest, why = "keep", "the user asked for it"
+    elif cast("int", task["vote_score"]) > 0:
+        suggest, why = "keep", f"it has vote_score {task['vote_score']}"
+    else:
+        suggest, why = "archive", "nothing marks it as still wanted"
+    return {
+        "action": "review_stale_task",
+        "entity": task["name"],
+        "project": task["project"],
+        "suggest": suggest,
+        "reason": (
+            f"planned task '{task['name']}' is untouched past {PLANNED_ARCHIVE_DAYS} days; suggest {suggest}: {why}. "
+            "Resolve it if the work is done, archive it if no longer wanted, else keep it planned"
+        ),
         "needs_review": True,
     }
 
@@ -592,5 +618,7 @@ def propose_plan(db: Storage, report: dict[str, object]) -> list[dict[str, objec
         for edge in _findings(report, "star_graph_tasks")
         if edge["relation_type"] != "belongs-to"
     )
+
+    steps.extend(_stale_task_step(task) for task in _findings(report, "stale_planned_tasks"))
 
     return steps

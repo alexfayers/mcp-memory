@@ -34,7 +34,7 @@ State files and the server log are in `$XDG_STATE_HOME/mcp-memory` (default `~/.
 | `dedupe_turns` | Tool calls for which a read shows observations it already returned in the same context window as hashes in `seen`. `0` disables |
 | `strict_policy` | Reject project-scoped `user-preferences` and direct `task -> project` relations |
 | `sweep_interval_seconds` | How often the maintenance sweep runs. It also runs once at startup |
-| `archive_enabled` | Sweep: archive resolved entities left untouched for a long time, unless they were surfaced and then acted on. The heavy dream and `--apply` also archive planned `task/` entities left untouched as long, unless a live, unarchived entity has a relation to them |
+| `archive_enabled` | Sweep: archive resolved entities left untouched for a long time, unless they were surfaced and then acted on. It never archives a planned `task/`. The audit plan has a `review_stale_task` step for each planned `task/` left untouched for 26 weeks that no live, unarchived entity has a relation to. The step suggests `keep` for a task with a user observation or a positive vote, else `archive` |
 | `gc_enabled` | Sweep: soft-delete strongly downvoted orphan entities with no live incoming relation |
 | `purge_enabled` | Sweep: permanently delete items soft-deleted before the grace window. Nothing else removes them for good |
 | `purge_grace_days` | Grace window for the purge |
