@@ -4,7 +4,7 @@ uv_run := if sibling_llm_prompts == "" { "uv run" } else { "uv run --with-editab
 @_default: lint ci
 
 [parallel]
-ci: lint-check naming-check type-check (test "-vv" "--cov=.") js-test
+ci: lint-check naming-check type-check (test "-vv" "--cov=.") js-test js-check
 
 lint:
     {{uv_run}} ruff check --fix src/ tests/ scripts/
@@ -27,6 +27,17 @@ test *args:
 
 js-test:
     node --test tests/js/*.test.mjs
+
+@_pnpm:
+    pnpm install --frozen-lockfile
+
+# Rebuild the committed visualiser bundle from frontend/src.
+js-build: _pnpm
+    pnpm build
+
+js-check: _pnpm
+    pnpm type-check
+    pnpm --silent bundle | cmp -s - src/mcp_memory/static/visualise.js || { echo "js-check: src/mcp_memory/static/visualise.js is stale, run just js-build" >&2; exit 1; }
 
 measure-visualise *args:
     uv run scripts/measure_visualise.py {{args}}

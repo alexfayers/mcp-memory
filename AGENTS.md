@@ -13,6 +13,11 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 - CI compares the base and the PR on the benchmark and posts the result as a PR comment. The `benchmark` job in `.github/workflows/ci.yml` sets what gates and which labels accept a regression.
 - `just bench-diff [ref]` runs the same comparison locally (default `origin/main`). `just baseline` writes the current numbers to `tests/eval/baseline.json` (untracked).
 
+## Visualiser
+
+- The page's TypeScript lives in `frontend/src/`. esbuild bundles it into the committed `src/mcp_memory/static/visualise.js`, served at `/visualise/app.js`. The markup and CSS stay in `src/mcp_memory/templates/visualise.html`.
+- Developing it needs Node and pnpm, at the versions in `.node-version` and `package.json`. After editing `frontend/src/`, run `just js-build` and commit the bundle. `just` fails when the bundle is stale.
+
 ## Visualiser performance
 
 - `just measure-visualise [url]` reports the graph page's load time, frame rate and long tasks while it settles, idles, zooms and pans. The default URL is `http://localhost:8000/visualise`.

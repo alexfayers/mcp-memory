@@ -1,0 +1,15 @@
+{
+  "name": "mcp-memory-visualiser",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild frontend/src/main.ts --bundle --format=iife --target=es2022 --charset=utf8 --legal-comments=none",
+    "build": "pnpm --silent bundle --outfile=src/mcp_memory/static/visualise.js",
+    "type-check": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
