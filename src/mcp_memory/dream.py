@@ -49,6 +49,7 @@ from .config import (
     get_memory_url,
     get_pi_agent_dir,
 )
+from .github_issues import IssueStates
 from .jsonc import read_config, write_config
 from .plan_apply import apply_safe_steps, archive_stale, resolve_done_tasks
 from .storage import open_readonly, open_writable
@@ -235,9 +236,9 @@ _HEAVY_DREAM_PREAMBLE = (
     "and that you read live. Prefer merge_entities, merge_observations or a -1 vote to a delete. "
     "Use rename_entity only for audit rename_entity steps with needs_review false. "
     "Use merge_observations (same entity, by content_hash) to fold duplicate observations. "
-    "Do not archive or change status. Code already resolved planned and in-progress tasks that git shows done, "
-    "and archived stale resolved entities. Leave review_stale_task steps to an interactive heavy dream. "
-    "The checklist's "
+    "Do not archive or change status. Code already resolved planned and in-progress tasks that git or a "
+    "closed issue shows done, and archived stale resolved entities. Leave review_stale_task steps to an "
+    "interactive heavy dream. The checklist's "
     "section 5 'archive or delete resolved tasks' does not apply: never delete a task for being "
     "old or resolved. Never delete an entity that has live depends-on or implements edges. "
     "Use trim_observations_to_outcome only on audit trim steps. Their must_keep_hashes are the "
@@ -310,12 +311,12 @@ def _as_review_step(step: dict[str, object]) -> dict[str, object]:
     return {**step, "arguments": arguments}
 
 
-def _heavy_dream_audit(max_ops: int) -> str:
+def _heavy_dream_audit(max_ops: int, issues: IssueStates | None = None) -> str:
     """Return the compact JSON audit report and proposed plan, each list capped at max_ops across projects."""
     db = open_readonly(get_db_path())
     try:
         report = audit_graph(db, None)
-        steps = propose_plan(db, report)
+        steps = propose_plan(db, report, issues)
     finally:
         db.connection.close()
     fair_report = {
@@ -330,12 +331,12 @@ def _heavy_dream_audit(max_ops: int) -> str:
         max_ops = max_ops * 3 // 4
 
 
-def _dream_prepass() -> list[str]:
+def _dream_prepass(issues: IssueStates | None = None) -> list[str]:
     """Apply the safe audit steps, resolve done tasks and archive stale entities in code, one audit line per change."""
     db = open_writable(get_db_path())
     try:
-        steps = propose_plan(db, audit_graph(db, None))
-        lines = [*apply_safe_steps(db, steps), *resolve_done_tasks(db), *archive_stale(db)]
+        steps = propose_plan(db, audit_graph(db, None), issues)
+        lines = [*apply_safe_steps(db, steps), *resolve_done_tasks(db, None, issues), *archive_stale(db)]
     finally:
         db.connection.close()
     return [line for block in lines for line in block.splitlines()]
@@ -1217,12 +1218,13 @@ async def run_heavy_dream_pass() -> str:
         logger.exception("heavy dream backup failed")
         return _record_failure("dream backup failed", "backup_failed")
     try:
-        prepass = await asyncio.to_thread(_dream_prepass)
+        issues = IssueStates()
+        prepass = await asyncio.to_thread(_dream_prepass, issues)
     except (OSError, sqlite3.Error):
         logger.exception("heavy dream prepass failed")
         return _record_failure("dream prepass failed", "prepass_failed")
     try:
-        audit = await asyncio.to_thread(_heavy_dream_audit, max_ops)
+        audit = await asyncio.to_thread(_heavy_dream_audit, max_ops, issues)
         result = await _run_pass(PassSpec(heavy=True, limit=max_ops, timeout=get_dream_heavy_timeout(), audit=audit))
     except Exception as exc:
         logger.exception("heavy dream failed")

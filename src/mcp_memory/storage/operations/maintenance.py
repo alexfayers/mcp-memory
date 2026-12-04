@@ -14,7 +14,7 @@ from mcp_memory.config import (
     get_surfaced_retention_days,
 )
 from mcp_memory.models import STRUCTURAL_ENTITY_TYPES, STRUCTURAL_RELATION_TYPES
-from mcp_memory.storage.pure.ranking import ARCHIVE_STALE_DAYS, PLANNED_ARCHIVE_DAYS
+from mcp_memory.storage.pure.ranking import ARCHIVE_STALE_DAYS, PLANNED_REVIEW_DAYS
 from mcp_memory.storage.pure.rows import hash_observation
 from mcp_memory.storage.pure.sql import days_ago, past_window, placeholders
 from mcp_memory.storage.repositories.projects import ORPHAN_GC, PURGE_GRACE
@@ -150,7 +150,7 @@ class Maintenance:
         return [(row["project"], row["name"], row["status"]) for row in rows]
 
     def stale_planned_tasks(
-        self, threshold_days: int = PLANNED_ARCHIVE_DAYS, project: str | None = None
+        self, threshold_days: int = PLANNED_REVIEW_DAYS, project: str | None = None
     ) -> list[dict[str, object]]:
         """Return each stale planned task/ that no live, unarchived entity relates to, for review.
 

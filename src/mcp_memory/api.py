@@ -16,6 +16,7 @@ from .audit import audit_graph, propose_plan
 from .dream import heavy_dreaming_runnable
 from .eval import evaluate_cached_async
 from .export_import import export_database, import_projects, validate_export
+from .github_issues import IssueStates
 from .metrics import usage_report
 from .path_resolver import normalize_path
 from .plan_apply import apply_safe_steps, archive_stale, resolve_done_tasks
@@ -129,16 +130,17 @@ def _register_workspace(db: Storage, args: dict[str, Any]) -> str | None:
 def _audit(db: Storage, args: dict[str, Any]) -> object:
     project = args["project"]
     applied: list[str] | None = None
+    issues = IssueStates()
     if args.get("apply"):
         applied = [
-            *apply_safe_steps(db, propose_plan(db, audit_graph(db, project))),
-            *resolve_done_tasks(db, project),
+            *apply_safe_steps(db, propose_plan(db, audit_graph(db, project), issues)),
+            *resolve_done_tasks(db, project, issues),
             *archive_stale(db, project),
         ]
     report = audit_graph(db, project)
     if applied is not None:
-        return {"applied": applied, "steps": propose_plan(db, report)}
-    return {"steps": propose_plan(db, report)} if args["plan"] else report
+        return {"applied": applied, "steps": propose_plan(db, report, issues)}
+    return {"steps": propose_plan(db, report, issues)} if args["plan"] else report
 
 
 def _import(db: Storage, args: dict[str, Any]) -> dict[str, Any]:

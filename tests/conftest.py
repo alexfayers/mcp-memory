@@ -14,6 +14,7 @@ from mcp_memory import (
     cli,
     config,
     eval as ranking_eval,
+    github_issues,
     server,
 )
 from mcp_memory.storage import open_writable
@@ -59,6 +60,12 @@ def _isolate_service_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     for module in (cli, config):
         monkeypatch.setattr(module, "_LAUNCHD_PLIST", tmp_path / "service" / "com.mcp-memory.plist")
         monkeypatch.setattr(module, "_SYSTEMD_UNIT", tmp_path / "service" / "mcp-memory.service")
+
+
+@pytest.fixture(autouse=True)
+def _isolate_gh(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Answer every gh call with nothing, so no test reads a real GitHub issue."""
+    monkeypatch.setattr(github_issues, "_gh", lambda *_: "")
 
 
 @pytest.fixture(autouse=True)

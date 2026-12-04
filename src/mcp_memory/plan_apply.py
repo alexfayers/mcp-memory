@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, cast
 
 from .config import get_archive_enabled
 from .git_read import GitReader
+from .github_issues import IssueStates, is_own, task_issue
 from .models import Relation
 
 if TYPE_CHECKING:
@@ -30,16 +31,12 @@ _LOCAL_DEFAULTS = ("main", "master")
 # A task cites its own PR as a pull URL and a commit as "commit <sha>".
 _TASK_PULL = re.compile(r"https?://([^\s/]+)/([\w.-]+/[\w.-]+)/pull/(\d+)\b")
 _TASK_COMMIT = re.compile(r"\bcommit ([0-9a-f]{7,40})\b", re.IGNORECASE)
-# Words earlier in a sentence that make a PR URL in it other work, not the task's own.
-_REFERENCE = re.compile(
-    r"\b(?:depends? on|blocked by|after|see|upstream|waits? (?:on|for)|based on|stacked on|related to|follow-?up to)\b",
-    re.IGNORECASE,
-)
-_SENTENCE_END = re.compile(r"[.!?](?:\s|$)|\n")
 # A task's PR may merge up to this long before the task was recorded. Its commit may not.
 _PR_SLACK = timedelta(days=1)
 # A merge names its PR as a trailing "(#N)" or "Merge pull request #N".
 _MERGED_PR = re.compile(r"\(#(\d+)\)$|^Merge pull request #(\d+)\b")
+# The words of a merged PR: its title without the conventional type and PR number, or its branch's last part.
+_PR_WORDS = re.compile(r"^Merge pull request #\d+ from \S*?([^/\s]+)$|^(?:\w+(?:\([^)]*\))?!?:\s*)?(.+?)\s*\(#\d+\)$")
 _REVERTED_SHA = re.compile(r"\bThis reverts commit ([0-9a-f]{40})\b")
 _ORIGIN = re.compile(r"^(?:[\w+.-]+://)?(?:[^@/\s]+@)?([^/:\s]+)(?::\d+)?[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$")
 
@@ -116,6 +113,7 @@ class _History:
         added: dict[str, tuple[datetime, set[str]]] = {}
         reverted: set[str] = set()
         undone: set[str] = set()
+        titles: dict[str, set[str]] = {}
         for commit in log.split("\x1e"):
             fields = commit.strip("\n").split("\0")
             if len(fields) != 4:
@@ -125,10 +123,10 @@ class _History:
                 undone |= set(re.findall(r"#(\d+)", subject))
                 reverted |= set(_REVERTED_SHA.findall(body))
                 continue
-            added[sha] = (
-                datetime.fromisoformat(date),
-                {a or b for a, b in _MERGED_PR.findall(subject.strip())},
-            )
+            subject = subject.strip()
+            added[sha] = (datetime.fromisoformat(date), {a or b for a, b in _MERGED_PR.findall(subject)})
+            if (words := _PR_WORDS.match(subject)) and added[sha][1]:
+                titles.setdefault(_slug(words.group(1) or words.group(2)), set()).update(added[sha][1])
         for sha in reverted & added.keys():
             undone |= added.pop(sha)[1]
         # Each PR and SHA keeps the date of the newest commit that landed it.
@@ -140,6 +138,11 @@ class _History:
             self._dates[sha] = landed
             self.prs |= dict.fromkeys(prs - undone, landed)
         self._shas = sorted(self._dates)
+        self._titles = {slug: prs - undone for slug, prs in titles.items()}
+
+    def titled(self, slug: str, since: datetime) -> set[str]:
+        """Return the PRs merged here on or after since whose title or branch reads as slug."""
+        return {number for number in self._titles.get(slug, ()) if self.merged(number, since)}
 
     def merged(self, number: str, since: datetime) -> bool:
         """Return True if PR number merged here on or after since."""
@@ -153,18 +156,17 @@ class _History:
         return len(matches) == 1 and self._dates[matches[0]] >= since
 
 
-def _own_work(text: str) -> _Pull | str | None:
-    """Return the one PR URL or commit a task's text names, or None. A task naming more than one is left alone.
+def _own_work(text: str) -> set[_Pull | str]:
+    """Return the PR URLs and commits a task's text names as its own.
 
     A PR URL after a reference word in its sentence is skipped.
     """
     work: set[_Pull | str] = {
         _Pull(match.group(3), f"{match.group(1)}/{match.group(2)}".lower())
         for match in _TASK_PULL.finditer(text)
-        if not _REFERENCE.search(_SENTENCE_END.split(text[: match.start()])[-1])
+        if is_own(text, match.start())
     }
-    work |= {sha.lower() for sha in _TASK_COMMIT.findall(text)}
-    return work.pop() if len(work) == 1 else None
+    return work | {sha.lower() for sha in _TASK_COMMIT.findall(text)}
 
 
 class _Repos:
@@ -212,8 +214,31 @@ class _Repos:
         return found
 
 
-def _evidence(work: _Pull | str, histories: list[_History], created: datetime) -> str | None:
-    """Return why the task's own work is done on one of these repos since the task was created, or None."""
+def _slug(text: str) -> str:
+    """Return text as lowercase words joined by hyphens."""
+    return "-".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def _evidence(
+    name: str,
+    work: _Pull | str | None,
+    issue: str | None,
+    histories: list[_History],
+    created: datetime,
+    *,
+    issues: IssueStates,
+) -> str | None:
+    """Return why the task is done since it was created, or None.
+
+    By its own work on one of these repos, else its issue closed as completed, else the one PR
+    merged on them whose title or branch reads as its name.
+    """
+    if issue:
+        return f"issue {issue} closed as completed" if issues(issue) == "completed" else None
+    if work is None:
+        slug = name.removeprefix("task/")
+        titled = [(h.ref, n) for h in histories for n in h.titled(slug, created - _PR_SLACK)]
+        return f"PR #{titled[0][1]} title matches, merged on {titled[0][0]}" if len(titled) == 1 else None
     if isinstance(work, str):
         return next((f"commit {work} on {h.ref}" for h in histories if h.has_commit(work, created)), None)
     named = [history for history in histories if history.origin == work.origin]
@@ -231,32 +256,37 @@ def _created(created: str | None) -> datetime | None:
     return start if start.tzinfo else start.replace(tzinfo=UTC)
 
 
-def resolve_done_tasks(db: Storage, project: str | None = None) -> list[str]:
+def resolve_done_tasks(db: Storage, project: str | None = None, issues: IssueStates | None = None) -> list[str]:
     """Resolve planned and in-progress tasks that local git shows done, returning one audit line each.
 
     Limited to one project when given. A task's one `commit <sha>` must be on the default branch
     of the repo holding its location, else of a repo registered to its project. Its one PR URL
     must have merged on the default branch of the one such repo whose origin host, owner and repo
     it names. The commit must land no earlier than the task was created, the PR no earlier than a
-    day before. A task with no valid creation date is skipped. It needs no tracker.
+    day before. A task naming more than one PR or commit is skipped. A task naming none is resolved
+    when the one GitHub issue it names closed as completed (read with gh, through issues when given),
+    else when exactly one PR merged on those repos since a day before it was created has a title or
+    branch that reads as its name. A task with no valid creation date is skipped.
     """
     registered: dict[str, list[str]] = {}
     for owner, path in db.projects.paths(project):
         registered.setdefault(owner, []).append(path)
-    tasks = [
-        (owner, name, [location] if location else registered.get(owner, []), created, work)
-        for owner, name, location, created_at, text in db.maintenance.open_tasks(project)
-        if (created := _created(created_at)) and (work := _own_work(text))
-    ]
+    tasks: list[tuple[str, str, list[str], datetime, _Pull | str | None, str | None]] = []
+    for owner, name, location, created_at, text in db.maintenance.open_tasks(project):
+        if (created := _created(created_at)) is None or len(work := _own_work(text)) > 1:
+            continue
+        issue = None if work else task_issue(text)
+        paths = [] if issue else [location] if location else registered.get(owner, [])
+        tasks.append((owner, name, paths, created, next(iter(work), None), issue))
     oldest: dict[str, datetime] = {}
-    for *_, paths, created, _ in tasks:
+    for _, _, paths, created, _, _ in tasks:
         for path in paths:
             oldest[path] = min(oldest.get(path, created), created)
-    repos = _Repos()
+    repos, issues = _Repos(), IssueStates() if issues is None else issues
     lines: list[str] = []
-    for owner, name, paths, created, work in tasks:
+    for owner, name, paths, created, own, issue in tasks:
         found = [repo for path in paths if (repo := repos.read(path, oldest[path] - _PR_SLACK))]
-        if (evidence := _evidence(work, list(dict(found).values()), created)) is None:
+        if (evidence := _evidence(name, own, issue, list(dict(found).values()), created, issues=issues)) is None:
             continue
         try:
             db.entities.set_status(owner, name, "resolved")

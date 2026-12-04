@@ -554,7 +554,7 @@ def _break_backup(monkeypatch: pytest.MonkeyPatch, _: Path) -> None:
 
 def _break_prepass(monkeypatch: pytest.MonkeyPatch, _: Path) -> None:
     monkeypatch.setenv("MCP_MEMORY_BACKUP_ENABLED", "false")
-    monkeypatch.setattr(dream, "_dream_prepass", lambda: (_ for _ in ()).throw(sqlite3.Error()))
+    monkeypatch.setattr(dream, "_dream_prepass", lambda *_: (_ for _ in ()).throw(sqlite3.Error()))
 
 
 def _break_agent_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
