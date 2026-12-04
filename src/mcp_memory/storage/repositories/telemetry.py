@@ -94,12 +94,16 @@ class TelemetryRepository:
         """Delete retrieval telemetry older than the retention window, returning the row count.
 
         A scope's own surfaced_retention window overrides retention_days. A negative window
-        means unlimited retention.
+        means unlimited retention. A used row of a live, unarchived entity is kept, since it
+        keeps that entity out of the stale archive.
         """
         project_id = "(SELECT id FROM projects WHERE name = surfaced_entities.project)"
         with self._conn.transaction():
             cursor = self._conn.write(
-                f"DELETE FROM surfaced_entities WHERE {past_window('surfaced_at', SURFACED_RETENTION, project_id)}",
+                f"DELETE FROM surfaced_entities WHERE {past_window('surfaced_at', SURFACED_RETENTION, project_id)} "
+                "AND NOT (used_at IS NOT NULL AND EXISTS (SELECT 1 FROM entities e WHERE e.project_id = "
+                f"{project_id} AND e.name = surfaced_entities.entity_name AND e.deleted_at IS NULL "
+                "AND e.status IS NOT 'archived'))",
                 (retention_days, retention_days),
             )
         return cursor.rowcount

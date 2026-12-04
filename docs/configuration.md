@@ -40,7 +40,7 @@ State files and the server log are in `$XDG_STATE_HOME/mcp-memory` (default `~/.
 | `purge_grace_days` | Grace window for the purge |
 | `call_metrics_enabled` | Record per-call usage metrics (byte sizes and option usage) |
 | `call_metrics_retention_days` | Days to keep call metrics |
-| `surfaced_retention_days` | Days to keep retrieval telemetry. Negative means forever. The ranking eval needs its `used_at` labels |
+| `surfaced_retention_days` | Days to keep retrieval telemetry. Negative means forever. It keeps a used row of a live, unarchived entity, which keeps that entity out of the stale archive. The ranking eval needs its `used_at` labels |
 | `eval_cache_ttl_seconds` | How long a computed ranking-quality report is cached |
 | `backup_enabled` | Back up the database on start, every interval and before each heavy dream pass. Also saves each dream agent's prompt and output as `dream-<tier>-<UTC timestamp>.jsonl` beside the backups, pruned like the backups |
 | `backup_dir` | Directory holding timestamped database backups |

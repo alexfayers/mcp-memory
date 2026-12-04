@@ -582,6 +582,41 @@ class TestPruneSurfaced:
         remaining = [row["project"] for row in store.connection.query_all("SELECT project FROM surfaced_entities")]
         assert remaining == ["default"]
 
+    def test_sweeps_never_archive_an_entity_used_after_surfacing_once_its_surfacing_ages_out(
+        self, settings: Callable[..., None], store: Storage
+    ) -> None:
+        settings(surfaced_retention_days=5)
+        store.entities.create(
+            "proj", [{"name": "e1", "entityType": "task", "observations": ["x"], "status": "resolved"}]
+        )
+        store.telemetry.record_surfaced("search_nodes", "q", "rid", [("proj", "e1", 1)])
+        store.telemetry.register_use("proj", "e1", window_seconds=1800, max_per_day=3)
+        with store.connection.transaction():
+            store.connection.write("UPDATE entities SET updated_at = datetime('now', '-400 days')")
+            store.connection.write("UPDATE surfaced_entities SET surfaced_at = datetime('now', '-400 days')")
+
+        store.maintenance.run_sweeps()
+        store.maintenance.run_sweeps()
+
+        assert store.reads.get_entity("proj", "e1").status == "resolved"
+
+    def test_prune_drops_used_rows_of_archived_or_deleted_entities(self, store: Storage) -> None:
+        store.entities.create(
+            "proj", [{"name": name, "entityType": "task", "observations": ["x"]} for name in ("gone", "old", "live")]
+        )
+        store.telemetry.record_surfaced("search_nodes", "q", "rid", [("proj", n, 1) for n in ("gone", "old", "live")])
+        for name in ("gone", "old", "live"):
+            store.telemetry.register_use("proj", name, window_seconds=1800, max_per_day=3)
+        store.entities.set_status("proj", "old", "archived")
+        store.entities.delete("proj", "gone")
+        with store.connection.transaction():
+            store.connection.write("UPDATE surfaced_entities SET surfaced_at = datetime('now', '-40 days')")
+
+        store.telemetry.prune_surfaced(retention_days=30)
+
+        rows = store.connection.query_all("SELECT entity_name FROM surfaced_entities")
+        assert [row["entity_name"] for row in rows] == ["live"]
+
     def test_negative_retention_window_prunes_nothing(self, store: Storage) -> None:
         store.telemetry.record_surfaced("search_nodes", "q", "old", [("proj", "task/a", 1)])
         with store.connection.transaction():
