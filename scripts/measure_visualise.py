@@ -106,7 +106,7 @@ async def _measure(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("url", nargs="?", default="http://localhost:8000/visualise")
+    parser.add_argument("url", nargs="?", default="http://localhost:8000/visualise#~map")
     parser.add_argument("--headed", action="store_true", help="show the browser, so it renders on the GPU")
     parser.add_argument("--channel", help="browser to run, such as chrome for the installed Google Chrome")
     parser.add_argument("--viewport", default="1440x900", help="WIDTHxHEIGHT")

@@ -2,9 +2,21 @@
 (() => {
   // frontend/src/card.ts
   function collapsibleCard(cardId, onExpand) {
-    const card = document.getElementById(cardId);
-    card.querySelector(".card-head").addEventListener("click", () => {
-      if (!card.classList.toggle("collapsed")) onExpand();
+    const card = document.getElementById(cardId), head = card.querySelector(".card-head");
+    const toggle = () => {
+      const collapsed = card.classList.toggle("collapsed");
+      head.setAttribute("aria-expanded", String(!collapsed));
+      if (!collapsed) onExpand();
+    };
+    Object.assign(head, { tabIndex: 0 });
+    head.setAttribute("role", "button");
+    head.setAttribute("aria-expanded", "false");
+    head.addEventListener("click", toggle);
+    head.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
     });
   }
 
@@ -79,6 +91,33 @@
     }
     return [...groups.values()].map((g2) => ({ ...g2, names: g2.names.sort() })).sort((a, b) => a.type.localeCompare(b.type) || a.direction.localeCompare(b.direction));
   };
+  var EGO_MAX_NODES = 60;
+  var egoGraph = (relations, project, name, hops = 1, max = EGO_MAX_NODES) => {
+    const own = relations.filter((r) => r.project === project), kept = /* @__PURE__ */ new Set([name]);
+    let frontier = [name], truncated = false;
+    for (let hop = 0; hop < hops && frontier.length && !truncated; hop++) {
+      const next = [];
+      for (const node of frontier) for (const r of own) {
+        const other = r.source === node ? r.target : r.target === node ? r.source : null;
+        if (other === null || kept.has(other)) continue;
+        if (kept.size >= max) {
+          truncated = true;
+          break;
+        }
+        kept.add(other);
+        next.push(other);
+      }
+      frontier = next;
+    }
+    return { nodes: [...kept], links: own.filter((r) => kept.has(r.source) && kept.has(r.target)), truncated };
+  };
+  var hitProvenances = (hit) => [...new Set((hit.observations || []).map((o) => o.provenance || "unknown"))];
+  var facetCounts = (items, values) => {
+    const counts = /* @__PURE__ */ new Map();
+    for (const item of items) for (const v of new Set(values(item))) if (v) counts.set(v, (counts.get(v) || 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  var filterByProvenance = (hits, provenances) => provenances.size ? hits.filter((h) => hitProvenances(h).some((p) => provenances.has(p))) : hits;
   var OPEN_STATUSES = /* @__PURE__ */ new Set(["in-progress", "blocked"]);
   var openWork = (entities, project = "") => {
     const groups = /* @__PURE__ */ new Map();
@@ -305,6 +344,39 @@
     }
   }
 
+  // frontend/src/ego.ts
+  var LAYOUT_TICKS = 200;
+  var CENTRE_RADIUS = 10;
+  var NODE_RADIUS = 6;
+  var LABEL_MAX_CHARS = 28;
+  function renderEgo({ svg: svg2, caption, entity, relations, entities, hops, onSelect }) {
+    const { nodes: names, links: links2, truncated } = egoGraph(relations, entity.project, entity.name, hops);
+    const byName = new Map(entities.filter((e) => e.project === entity.project).map((e) => [e.name, e]));
+    const width2 = svg2.clientWidth || 420, height2 = svg2.clientHeight || 260;
+    const nodes2 = names.map((name, i) => ({ name, entity: byName.get(name), centre: i === 0, ...i === 0 ? { fx: 0, fy: 0 } : {} }));
+    const edges = links2.map((l) => ({ source: l.source, target: l.target, type: l.relation_type }));
+    d3.forceSimulation(nodes2).force("link", d3.forceLink(edges).id((d) => d.name).distance(90)).force("charge", d3.forceManyBody().strength(-220)).force("collide", d3.forceCollide(30)).stop().tick(LAYOUT_TICKS);
+    const xs = nodes2.map((d) => d.x), ys = nodes2.map((d) => d.y), pad = 40;
+    const minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
+    const viewW = Math.max(Math.max(...xs) + pad - minX, width2 / 2), viewH = Math.max(Math.max(...ys) + pad - minY, height2 / 2);
+    const root = d3.select(svg2).attr("viewBox", `${minX} ${minY} ${viewW} ${viewH}`);
+    root.selectAll("*").remove();
+    root.append("g").selectAll("line").data(edges).join("line").attr("class", "link").attr("x1", (d) => d.source.x).attr("y1", (d) => d.source.y).attr("x2", (d) => d.target.x).attr("y2", (d) => d.target.y).append("title").text((d) => `${d.source.name} ${d.type} ${d.target.name}`);
+    const node = root.append("g").selectAll("g").data(nodes2).join("g").attr("class", (d) => "node" + (d.centre ? " centre" : "")).attr("transform", (d) => `translate(${d.x},${d.y})`).attr("tabindex", (d) => d.centre ? null : 0).attr("role", (d) => d.centre ? null : "link").attr("aria-label", (d) => d.name).style("cursor", (d) => d.centre ? "default" : "pointer").on("click", (_e, d) => {
+      if (!d.centre) onSelect(d.name);
+    }).on("keydown", (e, d) => {
+      if (!d.centre && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        onSelect(d.name);
+      }
+    });
+    node.append("circle").attr("r", (d) => d.centre ? CENTRE_RADIUS : NODE_RADIUS).attr("fill", (d) => TYPE_COLOURS[d.entity?.entity_type] || fallbackColour).style("stroke", (d) => d.centre ? null : statusColours[d.entity?.status] || null);
+    node.append("text").attr("dy", (d) => (d.centre ? CENTRE_RADIUS : NODE_RADIUS) + 12).attr("text-anchor", "middle").text((d) => d.name.length > LABEL_MAX_CHARS ? d.name.slice(0, LABEL_MAX_CHARS - 1) + "…" : d.name);
+    node.append("title").text((d) => [d.name, d.entity?.entity_type, d.entity?.status].filter(Boolean).join(" · "));
+    const others = names.length - 1;
+    caption.textContent = others ? `${others} neighbour${others === 1 ? "" : "s"} within ${hops} hop${hops === 1 ? "" : "s"}` + (truncated ? " (nearest shown)" : "") : "No relations yet";
+  }
+
   // frontend/src/usage-trend.ts
   var SPARK_W = 120;
   var SPARK_H = 24;
@@ -357,7 +429,7 @@
   // frontend/src/main.ts
   var CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
   var MAX_VOTE_MAGNITUDE = CONFIG.maxVoteMagnitude;
-  var svg = d3.select("svg");
+  var svg = d3.select("#map");
   var width = () => svg.node().clientWidth || window.innerWidth;
   var height = () => svg.node().clientHeight || window.innerHeight;
   var g = svg.append("g");
@@ -458,9 +530,10 @@
   var relCount = /* @__PURE__ */ new Map();
   var nodeKey = (project, name) => project + "\0" + name;
   var connectedIds = (relations) => new Set(relations.flatMap((r) => [nodeKey(r.project, r.source), nodeKey(r.project, r.target)]));
-  var panel = document.getElementById("panel");
+  var mapView = false;
+  var routeTo = (project, name = "") => formatRoute({ project, name, map: mapView });
   document.getElementById("panel-close").onclick = () => {
-    location.hash = formatRoute({ project: shownProject, name: "" });
+    location.hash = routeTo(shownProject);
   };
   async function castVote(vote) {
     if (!panelDatum) return;
@@ -591,7 +664,6 @@
     try {
       const firstLoad = !currentData;
       currentData = await getJson("/api/graph");
-      buildTypeChips();
       showGraph();
       if (firstLoad) applyRoute();
       else {
@@ -611,7 +683,7 @@
     if (orphanCount) document.getElementById("status").textContent += `, ${orphanCount} orphan${orphanCount > 1 ? "s" : ""}`;
     const demotedCount = data.entities.filter((e) => (e.vote_score || 0) < 0).length;
     if (demotedCount) document.getElementById("status").textContent += `, ${demotedCount} demoted`;
-    render(data);
+    if (mapView) render(data);
   }
   var nodeRadius = (d) => 5 + Math.min((relCount.get(d.id) || 0) * 2, NODE_RADIUS_MAX - 5);
   function forceCollideApart(componentGap) {
@@ -746,7 +818,7 @@
     applyDemotedRings();
   }
   function selectNode(d) {
-    location.hash = formatRoute(d);
+    location.hash = routeTo(d.project, d.name);
   }
   function openEntity(d) {
     selectedNode = nodeKey(d.project, d.name);
@@ -757,6 +829,48 @@
     if (simulation && simulation.alpha() > simulation.alphaMin()) focusIds = near;
     else fitView(nodes.filter((n) => near.has(n.id)), FIT_MS);
   }
+  function setView(map) {
+    if (map === mapView) return;
+    mapView = map;
+    document.body.classList.toggle("view-map", map);
+    document.body.classList.toggle("view-browse", !map);
+    document.getElementById("map-view").hidden = !map;
+    for (const [id, on] of [["nav-map", map], ["nav-browse", !map]]) {
+      if (on) document.getElementById(id).setAttribute("aria-current", "page");
+      else document.getElementById(id).removeAttribute("aria-current");
+    }
+    refitView = true;
+    stopTickLoop();
+    canvasPulses = [];
+    if (simulation) {
+      simulation.stop();
+      simulation = null;
+    }
+    setCanvasMode(false);
+    if (map && currentData) showGraph();
+  }
+  var egoHops = 1;
+  function drawEgo(d) {
+    if (!currentData) return;
+    renderEgo({
+      svg: document.getElementById("ego"),
+      caption: document.getElementById("ego-caption"),
+      entity: d,
+      relations: currentData.relations,
+      entities: currentData.entities,
+      hops: egoHops,
+      onSelect: (name) => {
+        location.hash = routeTo(d.project, name);
+      }
+    });
+  }
+  document.getElementById("ego-hops").onclick = (e) => {
+    const chip = e.target.closest(".chip");
+    if (!chip) return;
+    egoHops = Number(chip.dataset.hops);
+    document.querySelectorAll("#ego-hops .chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+    if (panelDatum) drawEgo(panelDatum);
+  };
   function closePanel() {
     document.body.classList.remove("detail-open");
     panelDatum = null;
@@ -769,7 +883,7 @@
   function renderHome() {
     if (!currentData || panelDatum) return;
     const groups = openWork(currentData.entities, shownProject);
-    document.getElementById("home").innerHTML = `<h2>Open work</h2>` + (groups.length ? groups.map((g2) => `<h4>${escapeHtml(g2.project)}</h4>` + g2.entities.map((e) => `<div class="work"><a href="${escapeHtml(formatRoute(e))}">${escapeHtml(e.name)}</a><span class="sub">${escapeHtml(e.status)} · updated ${escapeHtml((e.updated_at || "").slice(0, 10))}</span></div>`).join("")).join("") : `<p class="work">Nothing in progress or blocked.</p>`);
+    document.getElementById("home").innerHTML = `<h2>Open work</h2>` + (groups.length ? groups.map((g2) => `<h4>${escapeHtml(g2.project)}</h4>` + g2.entities.map((e) => `<div class="work"><a href="${escapeHtml(routeTo(e.project, e.name))}">${escapeHtml(e.name)}</a><span class="sub">${escapeHtml(e.status)} · updated ${escapeHtml((e.updated_at || "").slice(0, 10))}</span></div>`).join("")).join("") : `<p class="work">Nothing in progress or blocked.</p>`);
   }
   var SLOW_DRAW_MS = 20;
   var SLOW_DRAW_SKIP = 2;
@@ -1013,7 +1127,7 @@
     sb.innerHTML = d.status ? `<span class="status-badge" style="border:1px solid ${statusColours[d.status] || "#30363d"}">${escapeHtml(d.status)}</span>` : "";
     document.getElementById("p-created").textContent = d.created_at ? `Created: ${(/* @__PURE__ */ new Date(d.created_at + "Z")).toLocaleString()}` + (d.updated_at && d.updated_at !== d.created_at ? ` | Updated: ${(/* @__PURE__ */ new Date(d.updated_at + "Z")).toLocaleString()}` : "") : "";
     renderVotes(d.vote_score);
-    const entityLink = (project, name) => `<a href="${escapeHtml(formatRoute({ project, name }))}">${escapeHtml(name || project)}</a>`;
+    const entityLink = (project, name) => `<a href="${escapeHtml(routeTo(project, name))}">${escapeHtml(name || project)}</a>`;
     document.getElementById("p-project").innerHTML = `in ${entityLink(d.project, "")}`;
     const relations = currentData ? neighbourhood(currentData.relations, d.project, d.name) : [];
     document.getElementById("p-relations").innerHTML = relations.map((g2) => `<h4>${escapeHtml(g2.type)} (${g2.direction === "out" ? "to" : "from"})</h4>` + g2.names.map((n) => entityLink(d.project, n)).join("")).join("");
@@ -1025,6 +1139,7 @@
     document.getElementById("home").hidden = true;
     document.getElementById("detail").hidden = false;
     document.body.classList.add("detail-open");
+    drawEgo(d);
   }
   async function loadObservations(d) {
     const version = touchObservations(d);
@@ -1124,7 +1239,7 @@
   document.getElementById("project").onchange = () => {
     const project = selectedProject();
     document.getElementById("project").value = project;
-    location.hash = formatRoute({ project, name: "" });
+    location.hash = routeTo(project);
   };
   document.getElementById("refresh").onclick = fetchGraph;
   function eventMatchesNode(d, ev, name) {
@@ -1230,28 +1345,57 @@
   var searchTimer = 0;
   var searchText = () => document.getElementById("search").value.trim();
   var chipValues = (id) => new Set([...document.querySelectorAll(`#${id} .chip[aria-pressed="true"]`)].map((c) => c.dataset.value));
-  function buildChips(id, values) {
-    const pressed = chipValues(id);
-    document.getElementById(id).replaceChildren(...values.map((value) => {
-      const chip = Object.assign(document.createElement("button"), { className: "chip", textContent: value });
+  function buildChips(id, entries, isPressed = /* @__PURE__ */ ((pressed) => (v) => pressed.has(v))(chipValues(id))) {
+    document.getElementById(id).replaceChildren(...entries.map(([value, count]) => {
+      const chip = Object.assign(document.createElement("button"), { className: "chip", innerHTML: `${escapeHtml(value)} <span class="n">${count}</span>` });
       chip.dataset.value = value;
-      chip.setAttribute("aria-pressed", String(pressed.has(value)));
+      chip.setAttribute("aria-pressed", String(isPressed(value)));
       return chip;
     }));
   }
-  var buildTypeChips = () => buildChips("type-chips", [...new Set(currentData.entities.map((e) => e.entity_type))].sort());
-  buildChips("status-chips", STATUSES);
-  for (const id of ["type-chips", "status-chips"]) document.getElementById(id).onclick = (e) => {
+  function renderFacets(source, searching) {
+    const inProject = shownProject ? source.filter((e) => e.project === shownProject) : source;
+    buildChips("project-chips", facetCounts(source, (e) => [e.project]), (value) => value === shownProject);
+    buildChips("type-chips", facetCounts(inProject, (e) => [e.entity_type]));
+    const statusCounts = new Map(facetCounts(inProject, (e) => [e.status]));
+    buildChips("status-chips", STATUSES.map((status) => [status, statusCounts.get(status) || 0]));
+    document.getElementById("provenance-facet").hidden = !searching;
+    if (searching) buildChips("provenance-chips", facetCounts(inProject, hitProvenances));
+    document.getElementById("clear-facets").hidden = !shownProject && !document.querySelector('#facets .chip[aria-pressed="true"]');
+  }
+  for (const id of ["type-chips", "status-chips", "provenance-chips"]) document.getElementById(id).onclick = (e) => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
     chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
     listLimit = LIST_PAGE;
     renderList();
+    document.getElementById(id).querySelector(`.chip[data-value="${CSS.escape(chip.dataset.value)}"]`)?.focus();
+  };
+  document.querySelector(".skip").onclick = (e) => {
+    e.preventDefault();
+    document.getElementById("search").focus();
+  };
+  document.getElementById("project-chips").onclick = (e) => {
+    const chip = e.target.closest(".chip");
+    if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
+  };
+  document.getElementById("clear-facets").onclick = () => {
+    document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach((c) => c.setAttribute("aria-pressed", "false"));
+    listLimit = LIST_PAGE;
+    if (shownProject) location.hash = routeTo("");
+    else renderList();
   };
   function renderList() {
     const searching = !!searchText();
     const source = searching ? searchHits : currentData ? currentData.entities.slice().sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "")) : [];
-    listRows = filterEntities(source, { project: shownProject, types: chipValues("type-chips"), statuses: chipValues("status-chips") });
+    renderFacets(source, searching);
+    listRows = filterByProvenance(
+      filterEntities(source, { project: shownProject, types: chipValues("type-chips"), statuses: chipValues("status-chips") }),
+      searching ? chipValues("provenance-chips") : /* @__PURE__ */ new Set()
+    );
+    const empty = document.getElementById("list-empty");
+    empty.hidden = listRows.length > 0;
+    empty.textContent = !currentData && !searching ? "Loading memory..." : searching ? `Nothing matches “${searchText()}”${source.length ? " with these filters" : ""}. Try fewer words, or turn off match all terms.` : "No entities match these filters.";
     document.getElementById("list-summary").textContent = searching ? `${listRows.length} shown, filtered from top ${searchHits.length} matches` : `${listRows.length} entities, newest first`;
     const route = parseRoute(location.hash);
     const shown = listRows.slice(0, listLimit), selected = shown.findIndex((h) => h.project === route.project && h.name === route.name);
@@ -1298,11 +1442,12 @@
   document.getElementById("search-all").onchange = runSearch;
   document.getElementById("entity-list").onclick = (e) => {
     const row = e.target.closest("li");
-    if (row) location.hash = formatRoute(row.dataset);
+    if (row) location.hash = routeTo(row.dataset.project, row.dataset.name);
   };
-  var findEntity = (project, name) => nodes.find((n) => n.id === nodeKey(project, name)) || currentData && currentData.entities.find((e) => e.project === project && e.name === name);
+  var findEntity = (project, name) => mapView && nodes.find((n) => n.id === nodeKey(project, name)) || currentData && currentData.entities.find((e) => e.project === project && e.name === name);
   function applyRoute() {
-    const { project, name } = parseRoute(location.hash);
+    const { project, name, map } = parseRoute(location.hash);
+    setView(!!map);
     if (!name) {
       setProject(knownProjects.has(project) ? project : "");
       closePanel();
@@ -1314,17 +1459,44 @@
     renderList();
   }
   window.addEventListener("hashchange", applyRoute);
+  var drawer = document.getElementById("drawer");
+  var drawerToggle = document.getElementById("drawer-toggle");
+  var drawerOpen = () => drawerToggle.getAttribute("aria-expanded") === "true";
+  function setDrawer(open) {
+    drawer.hidden = !open;
+    drawerToggle.setAttribute("aria-expanded", String(open));
+    (open ? document.getElementById("drawer-close") : drawerToggle).focus();
+  }
+  drawerToggle.onclick = () => setDrawer(!drawerOpen());
+  document.getElementById("drawer-close").onclick = () => setDrawer(false);
   var listItems = () => [...document.querySelectorAll("#entity-list li")];
   document.addEventListener("keydown", (e) => {
     const target = e.target;
     const typing = target.matches("input, textarea, select");
     if (e.key === "/" && !typing) {
       e.preventDefault();
+      if (mapView) {
+        location.hash = formatRoute({ project: shownProject, name: "", map: false });
+        applyRoute();
+      }
       document.getElementById("search").focus();
       return;
     }
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === "a") {
+        e.preventDefault();
+        setDrawer(!drawerOpen());
+        return;
+      }
+      if (e.key === "m") {
+        e.preventDefault();
+        location.hash = formatRoute({ project: panelDatum ? panelDatum.project : shownProject, name: panelDatum ? panelDatum.name : "", map: !mapView });
+        return;
+      }
+    }
     if (e.key === "Escape") {
-      if (panelDatum) location.hash = formatRoute({ project: shownProject, name: "" });
+      if (drawerOpen()) setDrawer(false);
+      else if (panelDatum) location.hash = routeTo(shownProject);
       else if (typing) target.blur();
       return;
     }
@@ -1338,14 +1510,13 @@
         items[next].focus();
       }
     } else if (e.key === "Enter" && target.matches("#entity-list li")) {
-      location.hash = formatRoute(target.dataset);
+      location.hash = routeTo(target.dataset.project, target.dataset.name);
     }
   });
   initDream({
     onPassChanged: fetchGraph,
     onSelect: (project, name) => {
-      const node = nodes.find((n) => n.id === nodeKey(project, name));
-      if (node) selectNode(node);
+      location.hash = routeTo(project, name);
     }
   });
   collapsibleCard("usage-trend", fetchUsageTrend);
