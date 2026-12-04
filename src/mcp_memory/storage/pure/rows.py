@@ -116,8 +116,22 @@ def build_observation(row: sqlite3.Row) -> Observation:
     )
 
 
-def build_relation(row: sqlite3.Row) -> Relation:
-    return Relation(source=row["source"], target=row["target"], relation_type=row["relation_type"])
+def build_relation(row: sqlite3.Row, scope_project_id: int | None = None) -> Relation:
+    """Build a relation, naming each endpoint's scope that differs from ``scope_project_id``."""
+    keys = row.keys()
+
+    def foreign(side: str) -> str | None:
+        if f"{side}_project_id" not in keys or row[f"{side}_project_id"] == scope_project_id:
+            return None
+        return str(row[f"{side}_project"])
+
+    return Relation(
+        source=row["source"],
+        target=row["target"],
+        relation_type=row["relation_type"],
+        source_project=foreign("source"),
+        target_project=foreign("target"),
+    )
 
 
 def build_entity(

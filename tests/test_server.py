@@ -1158,7 +1158,7 @@ class TestRenameEntityTypeChange:
 
 
 class TestMoveEntityCrossScopeTool:
-    def test_move_returns_dropped_relations(self, server_db: Storage) -> None:
+    def test_move_keeps_relations(self, server_db: Storage) -> None:
         server_db.entities.create(
             "src",
             [
@@ -1168,8 +1168,26 @@ class TestMoveEntityCrossScopeTool:
         )
         server_db.relations.create("src", [Relation(source="a", target="b", relation_type="belongs-to")])
         result = tools.move_entity_cross_scope("src", "dst", "a")
-        assert result["droppedRelations"] == [{"source": "a", "target": "b", "relation_type": "belongs-to"}]
-        assert server_db.entities.exists_in("a", "dst")
+        assert result == {"message": "Moved 'a' from 'src' to 'dst'."}
+        assert tools.get_entity_with_relations("dst", "a")["relations"] == ["a belongs-to src:b"]
+
+
+class TestCrossScopeRelationTools:
+    def test_search_all_projects_lists_an_edge_to_a_hit_in_another_scope(self, server_db: Storage) -> None:
+        server_db.entities.create("p1", [{"name": "a", "entityType": "project", "observations": ["x"]}])
+        server_db.entities.create("p2", [{"name": "b", "entityType": "project", "observations": ["kafka"]}])
+        server_db.relations.create("p1", [Relation("a", "b", "depends-on", target_project="p2")])
+        result = tools.search_all_projects("kafka")
+        assert result["results"]["p2"]["relations"] == ["p1:a depends-on b"]
+
+    def test_create_relation_across_scopes(self, server_db: Storage) -> None:
+        server_db.entities.create("p1", [{"name": "a", "entityType": "project", "observations": ["x"]}])
+        server_db.entities.create("p2", [{"name": "b", "entityType": "project", "observations": ["y"]}])
+        result = tools.create_relations(
+            "p1", [{"source": "a", "target": "b", "type": "depends-on", "target_project": "p2"}]
+        )
+        assert "error" not in result
+        assert tools.get_entity_with_relations("p2", "b")["relations"] == ["p1:a depends-on b"]
 
     def test_target_collision_returns_error(self, server_db: Storage) -> None:
         server_db.entities.create("src", [{"name": "e1", "entityType": "task", "observations": ["x"]}])

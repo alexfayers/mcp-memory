@@ -62,6 +62,7 @@
   }
 
   // frontend/src/lib.ts
+  var targetProject = (r) => r.target_project ?? r.project;
   var shouldRefetchGraph = (events, previousPassTs, currentPassTs) => events.some((ev) => ev.kind !== "read") || previousPassTs !== void 0 && previousPassTs !== currentPassTs;
   var filterEntities = (entities, { project = "", types = /* @__PURE__ */ new Set(), statuses = /* @__PURE__ */ new Set() }) => entities.filter((e) => (!project || e.project === project) && (!types.size || types.has(e.entity_type)) && (statuses.size ? statuses.has(e.status) : e.status !== "archived"));
   var MAP_PREFIX = "~map";
@@ -84,12 +85,13 @@
   var neighbourhood = (relations, project, name) => {
     const groups = /* @__PURE__ */ new Map();
     for (const r of relations) {
-      if (r.project !== project || r.source !== name && r.target !== name) continue;
-      const direction = r.source === name ? "out" : "in", key = r.relation_type + "\0" + direction;
+      const out = r.project === project && r.source === name;
+      if (!out && !(targetProject(r) === project && r.target === name)) continue;
+      const direction = out ? "out" : "in", key = r.relation_type + "\0" + direction;
       if (!groups.has(key)) groups.set(key, { type: r.relation_type, direction, names: [] });
-      groups.get(key).names.push(direction === "out" ? r.target : r.source);
+      groups.get(key).names.push(out ? { project: targetProject(r), name: r.target } : { project: r.project, name: r.source });
     }
-    return [...groups.values()].map((g2) => ({ ...g2, names: g2.names.sort() })).sort((a, b) => a.type.localeCompare(b.type) || a.direction.localeCompare(b.direction));
+    return [...groups.values()].map((g2) => ({ ...g2, names: g2.names.sort((a, b) => a.name.localeCompare(b.name) || a.project.localeCompare(b.project)) })).sort((a, b) => a.type.localeCompare(b.type) || a.direction.localeCompare(b.direction));
   };
   var EGO_MAX_NODES = 60;
   var egoGraph = (relations, project, name, hops = 1, max = EGO_MAX_NODES) => {
@@ -529,7 +531,7 @@
   var links = [];
   var relCount = /* @__PURE__ */ new Map();
   var nodeKey = (project, name) => project + "\0" + name;
-  var connectedIds = (relations) => new Set(relations.flatMap((r) => [nodeKey(r.project, r.source), nodeKey(r.project, r.target)]));
+  var connectedIds = (relations) => new Set(relations.flatMap((r) => [nodeKey(r.project, r.source), nodeKey(targetProject(r), r.target)]));
   var mapView = false;
   var routeTo = (project, name = "") => formatRoute({ project, name, map: mapView });
   document.getElementById("panel-close").onclick = () => {
@@ -676,7 +678,7 @@
   }
   function showGraph() {
     const project = shownProject;
-    const data = project ? { entities: currentData.entities.filter((e) => e.project === project), relations: currentData.relations.filter((r) => r.project === project) } : currentData;
+    const data = project ? { entities: currentData.entities.filter((e) => e.project === project), relations: currentData.relations.filter((r) => r.project === project && targetProject(r) === project) } : currentData;
     document.getElementById("status").textContent = `${data.entities.length} nodes, ${data.relations.length} edges`;
     const connected = connectedIds(data.relations);
     const orphanCount = data.entities.filter((e) => !connected.has(nodeKey(e.project, e.name)) && e.entity_type !== "project").length;
@@ -762,12 +764,12 @@
   function render(data) {
     const incoming = data.entities.map((e) => ({ ...e, id: nodeKey(e.project, e.name) }));
     const nodeSet = new Set(incoming.map((n) => n.id));
-    const newLinks = data.relations.map((r) => ({ source: nodeKey(r.project, r.source), target: nodeKey(r.project, r.target), type: r.relation_type })).filter((l) => nodeSet.has(l.source) && nodeSet.has(l.target));
+    const newLinks = data.relations.map((r) => ({ source: nodeKey(r.project, r.source), target: nodeKey(targetProject(r), r.target), type: r.relation_type })).filter((l) => nodeSet.has(l.source) && nodeSet.has(l.target));
     const connected = connectedIds(data.relations);
     orphans = new Set(incoming.filter((n) => !connected.has(n.id) && n.entity_type !== "project").map((n) => n.id));
     relCount = new Map(incoming.map((n) => [n.id, 0]));
     data.relations.forEach((r) => {
-      const source = nodeKey(r.project, r.source), target = nodeKey(r.project, r.target);
+      const source = nodeKey(r.project, r.source), target = nodeKey(targetProject(r), r.target);
       if (relCount.has(source)) relCount.set(source, relCount.get(source) + 1);
       if (relCount.has(target)) relCount.set(target, relCount.get(target) + 1);
     });
@@ -1130,7 +1132,7 @@
     const entityLink = (project, name) => `<a href="${escapeHtml(routeTo(project, name))}">${escapeHtml(name || project)}</a>`;
     document.getElementById("p-project").innerHTML = `in ${entityLink(d.project, "")}`;
     const relations = currentData ? neighbourhood(currentData.relations, d.project, d.name) : [];
-    document.getElementById("p-relations").innerHTML = relations.map((g2) => `<h4>${escapeHtml(g2.type)} (${g2.direction === "out" ? "to" : "from"})</h4>` + g2.names.map((n) => entityLink(d.project, n)).join("")).join("");
+    document.getElementById("p-relations").innerHTML = relations.map((g2) => `<h4>${escapeHtml(g2.type)} (${g2.direction === "out" ? "to" : "from"})</h4>` + g2.names.map((n) => entityLink(n.project, n.name)).join("")).join("");
     const paths = pathsByProject[d.project] || [], pathBox = document.getElementById("p-paths");
     pathBox.hidden = !paths.length;
     pathBox.innerHTML = `<summary>On disk (${paths.length})</summary>` + paths.map((p) => `<div class="path">${escapeHtml(p)}</div>`).join("");

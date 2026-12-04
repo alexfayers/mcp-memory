@@ -193,6 +193,18 @@ class Entity:
 
 @dataclass
 class Relation:
+    """A typed edge. ``source_project``/``target_project`` name an endpoint's scope when it differs
+    from the scope the relation was created in or read from, and are None otherwise."""
+
     source: str
     target: str
     relation_type: str
+    source_project: str | None = None
+    target_project: str | None = None
+
+    def labels(self) -> tuple[str, str]:
+        """Return the source and target names, each as "<project>:<name>" when in another scope."""
+        return (
+            self.source if self.source_project is None else f"{self.source_project}:{self.source}",
+            self.target if self.target_project is None else f"{self.target_project}:{self.target}",
+        )

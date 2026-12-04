@@ -67,7 +67,7 @@ class TestPrunedInputSchemas:
     def test_create_relations_declares_relation_keys(self) -> None:
         tools = {tool.name: tool for tool in asyncio.run(server.mcp.list_tools())}
         relation = tools["create_relations"].input_schema["properties"]["relations"]["items"]
-        assert sorted(relation["properties"]) == ["source", "target", "type"]
+        assert sorted(relation["properties"]) == ["source", "target", "target_project", "type"]
         assert sorted(relation["required"]) == ["source", "target", "type"]
 
     def test_create_entities_declares_inline_relation_keys(self) -> None:

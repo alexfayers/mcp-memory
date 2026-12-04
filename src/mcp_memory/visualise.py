@@ -113,6 +113,10 @@ def _serialise_relation(relation: Relation, project: str | None = None) -> dict[
     }
     if project is not None:
         serialised["project"] = project
+    if relation.source_project is not None:
+        serialised["source_project"] = relation.source_project
+    if relation.target_project is not None:
+        serialised["target_project"] = relation.target_project
     return serialised
 
 

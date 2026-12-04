@@ -188,7 +188,7 @@ _RELATION_INPUTS = Annotated[
     list[dict[str, str]],
     WithJsonSchema({
         "type": "array",
-        "items": _object_schema(["source", "target", "type"], ["source", "target", "type"]),
+        "items": _object_schema(["source", "target", "type", "target_project"], ["source", "target", "type"]),
     }),
 ]
 _TRIGGER_INPUTS = Annotated[
@@ -214,7 +214,10 @@ _ENTITY_INPUTS = Annotated[
             "properties": {
                 **dict.fromkeys(["name", "entityType", "status", "location"], _STRING_SCHEMA),
                 "observations": {"type": "array", "items": _STRING_SCHEMA},
-                "relations": {"type": "array", "items": _object_schema(["target", "type"], ["target", "type"])},
+                "relations": {
+                    "type": "array",
+                    "items": _object_schema(["target", "type", "target_project"], ["target", "type"]),
+                },
                 "provenance": {"type": "string", "enum": list(VALID_PROVENANCES)},
             },
             "required": ["name", "entityType", "observations"],
@@ -254,7 +257,7 @@ _TARGET_MAX_OBSERVATION_CHARS_DOC = (
     "max_observation_chars: <0 full detail for the named entity only (related ones keep the default), "
     "0 top observation only, >0 custom budget."
 )
-_RELATIONS_WIRE_DOC = ' Relations: "source relation-type target" strings.'
+_RELATIONS_WIRE_DOC = ' Relations: "source relation-type target" strings, a foreign endpoint as "<project>:<name>".'
 CREATE_ENTITIES_DESC = (
     "Create entities with observations in a project. Raises if a name already exists there - use "
     "add_observations. Types: " + ", ".join(sorted(VALID_ENTITY_TYPES)) + ". "
@@ -288,7 +291,7 @@ READ_GRAPH_DESC = (
     "compact=true omits observations." + _MAX_OBSERVATION_CHARS_DOC + _RELATIONS_WIRE_DOC
 )
 CREATE_RELATIONS_DESC = (
-    "Create relations between entities in a project. "
+    "Create relations between entities in a project, or to another project's via target_project. "
     "Prefer a specific type over relates-to: task implements feature (none fits: create one in the "
     "task's create_entities call), task depends-on task, feature part-of project, pattern used-in project."
 )
@@ -363,11 +366,9 @@ RENAME_ENTITY_DESC = (
     "A different valid type prefix also changes the type; a non-project type needs a relation first."
 )
 MOVE_ENTITY_CROSS_SCOPE_DESC = (
-    "Move one entity to another project scope. Relations cannot span scopes, so ALL its relations are dropped "
-    "and returned (droppedRelations) to recreate in the target. Fails if the target has an entity with the "
-    "same name. "
-    "Where a found entity's scope does not match its subject, fix it with this tool BEFORE "
-    "appending to it, then recreate a relation before the next `create_entities` touch."
+    "Move one entity to another project scope, keeping its relations. Fails if the target has an entity with "
+    "the same name. "
+    "Where a found entity's scope does not match its subject, fix it with this tool BEFORE appending to it."
 )
 SET_ENTITY_STATUS_DESC = (
     f"Set or clear (null) an entity's status: {', '.join(VALID_STATUSES)}. "
@@ -477,12 +478,12 @@ register_api_routes(mcp, _get_db)
 # vocabulary so the agent recreates them. Remove once all memory DBs conform
 # (tracked by task/remove-relation-type-warning).
 def _wire_relations(relations: list[Relation]) -> list[str]:
-    """Render relations as "source relation-type target" strings.
+    """Render relations as "source relation-type target" strings, an endpoint in another scope as "<project>:<name>".
 
     Repeating the source/target/relation_type keys per relation costs roughly a third of
     a read response for no added meaning. No entity name or relation type contains a space.
     """
-    return [f"{rel.source} {rel.relation_type} {rel.target}" for rel in relations]
+    return [f"{source} {rel.relation_type} {target}" for rel in relations for source, target in [rel.labels()]]
 
 
 def _wire_entity(entity: Entity) -> dict[str, object]:
@@ -589,7 +590,13 @@ def _relation_from_dict(rel: dict[str, str], default_source: str | None = None) 
     if source is None or target is None or raw_type is None:
         expected = "source, target, type" if default_source is None else "target, type"
         raise ValueError(f"Relation needs keys {expected}, got keys {', '.join(sorted(rel)) or 'none'}.")
-    return Relation(source=str(source), target=str(target), relation_type=_validate_relation_type(str(raw_type)))
+    target_project = rel.get("target_project")
+    return Relation(
+        source=str(source),
+        target=str(target),
+        relation_type=_validate_relation_type(str(raw_type)),
+        target_project=None if target_project is None else str(target_project),
+    )
 
 
 def _reject_status_observations(observations: list[str] | None, provenance: str | None) -> None:
@@ -1090,16 +1097,17 @@ def _search_all_projects(
             )
         return {"results": names_by_project}
 
-    by_project = result.get("relations_by_project", {})
     grouped: dict[str, dict[str, list[object]]] = {}
     for entity in result["entities"]:
-        project_name = entity.project_name or "unknown"
-        if project_name not in grouped:
-            grouped[project_name] = {
-                "entities": [],
-                "relations": list(by_project.get(project_name, [])),
-            }
-        grouped[project_name]["entities"].append(dataclasses.replace(entity, project_name=None))
+        group = grouped.setdefault(entity.project_name or "unknown", {"entities": [], "relations": []})
+        group["entities"].append(dataclasses.replace(entity, project_name=None))
+    for owner, relations in result.get("relations_by_project", {}).items():
+        for rel in relations:
+            if owner in grouped:
+                grouped[owner]["relations"].append(rel)
+            elif rel.target_project in grouped:
+                rescoped = dataclasses.replace(rel, source_project=owner, target_project=None)
+                grouped[rel.target_project]["relations"].append(rescoped)
 
     return _prepare_read_result({"results": grouped}, result["relations"])
 
@@ -1265,11 +1273,12 @@ def restore_relation(
     source: str,
     target: str,
     type: str,
+    target_project: str | None = None,
 ) -> dict[str, str]:
     """Restore a soft-deleted relation between two entities."""
     try:
         db = _get_db()
-        db.relations.restore(project, source, target, type)
+        db.relations.restore(project, source, target, type, target_project=target_project)
         return {"message": f"Restored relation '{source}' -> '{target}' ({type}) in project '{project}'."}
     except Exception as e:
         return {"error": str(e)}
@@ -1288,11 +1297,12 @@ def delete_relation(
     source: str,
     target: str,
     type: str,
+    target_project: str | None = None,
 ) -> dict[str, str]:
     """Soft-delete a specific relation between two entities."""
     try:
         db = _get_db()
-        db.relations.delete(project, source, target, type)
+        db.relations.delete(project, source, target, type, target_project=target_project)
         return {
             "message": (f"Deleted relation '{source}' -> '{target}' ({type}) from project '{project}'."),
         }
@@ -1531,16 +1541,11 @@ def rename_entity(
 )
 @_track
 def move_entity_cross_scope(source_project: str, target_project: str, name: str) -> dict[str, object]:
-    """Move an entity to another scope, dropping and returning its now-cross-scope relations."""
+    """Move an entity to another scope, keeping its relations."""
     try:
         db = _get_db()
-        dropped = db.entities.move_cross_scope(source_project, target_project, name)
-        return {
-            "message": f"Moved '{name}' from '{source_project}' to '{target_project}'.",
-            "droppedRelations": [
-                {"source": r.source, "target": r.target, "relation_type": r.relation_type} for r in dropped
-            ],
-        }
+        db.entities.move_cross_scope(source_project, target_project, name)
+        return {"message": f"Moved '{name}' from '{source_project}' to '{target_project}'."}
     except Exception as e:
         return {"error": str(e)}
 

@@ -16,7 +16,7 @@ from mcp_memory.models import (
 )
 from mcp_memory.path_resolver import normalize_path
 from mcp_memory.storage.pure.ranking import points_at_source
-from mcp_memory.storage.pure.rows import build_relation, hash_observation, strip_redundant_labels
+from mcp_memory.storage.pure.rows import hash_observation, strip_redundant_labels
 from mcp_memory.storage.pure.sql import REVIVE_RELATION_ON_CONFLICT, placeholders
 from mcp_memory.storage.services.fts import refresh_for_entity
 from mcp_memory.storage.services.ids import (
@@ -31,7 +31,7 @@ from mcp_memory.storage.services.provenance import raise_provenance
 from mcp_memory.storage.services.triggers import copy_triggers
 
 if TYPE_CHECKING:
-    from mcp_memory.models import EntityStatus, Relation
+    from mcp_memory.models import EntityStatus
     from mcp_memory.storage.connection import Connection
 
 
@@ -146,8 +146,8 @@ class EntityRepository:
                 )
             refresh_for_entity(self._conn, entity_id, delete=False)
 
-    def move_cross_scope(self, source_project: str, target_project: str, name: str) -> list[Relation]:
-        """Move an entity to another scope, dropping and returning its cross-scope relations."""
+    def move_cross_scope(self, source_project: str, target_project: str, name: str) -> None:
+        """Move an entity to another scope. Its relations keep their other endpoints, across scopes if need be."""
         source_id = get_or_create_project_id(self._conn, source_project)
         target_id = get_or_create_project_id(self._conn, target_project)
         entity_id = get_entity_id(self._conn, name, source_id)
@@ -159,25 +159,9 @@ class EntityRepository:
 
         with self._conn.transaction():
             self.purge_tombstone(name, target_project, target_id)
-            rows = self._conn.query_all(
-                "SELECT e_src.name AS source, e_tgt.name AS target, rt.name AS relation_type "
-                "FROM relations r "
-                "JOIN entities e_src ON r.source_id = e_src.id "
-                "JOIN entities e_tgt ON r.target_id = e_tgt.id "
-                "JOIN relation_types rt ON r.relation_type_id = rt.id "
-                "WHERE r.deleted_at IS NULL AND (r.source_id = ? OR r.target_id = ?)",
-                (entity_id, entity_id),
-            )
-            dropped = [build_relation(row) for row in rows]
-            self._conn.write(
-                "DELETE FROM relations WHERE source_id = ? OR target_id = ?",
-                (entity_id, entity_id),
-            )
             refresh_for_entity(self._conn, entity_id, delete=True)
             self._conn.write("UPDATE entities SET project_id = ? WHERE id = ?", (target_id, entity_id))
             refresh_for_entity(self._conn, entity_id, delete=False)
-
-        return dropped
 
     def exists_in(self, name: str, project: str) -> bool:
         """Check if an entity name exists in a specific project scope."""

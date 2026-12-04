@@ -50,7 +50,7 @@ Fix (your judgement): MUST rename with proper prefix using `rename_entity` (pres
 ## 2. Consolidate duplicates
 
 MUST look for:
-- Same entity in multiple project scopes (e.g. `user-preferences/` in a project scope that belongs in `global`) - to relocate an entity to its correct scope, SHOULD use `move_entity_cross_scope(source_project, target_project, name)` rather than hand-recreating it; because relations cannot span scopes it returns the dropped relations (`droppedRelations`) to recreate in the target scope
+- Same entity in multiple project scopes (e.g. `user-preferences/` in a project scope that belongs in `global`) - to relocate an entity to its correct scope, SHOULD use `move_entity_cross_scope(source_project, target_project, name)` rather than hand-recreating it, since it keeps the entity's relations
 - Unprefixed duplicates of prefixed entities within one project - SHOULD use `merge_entities(project, source=unprefixed, target=prefixed)` to fold the unprefixed copy into the canonical one reversibly
 - `user-preferences` entities scattered across project scopes - MUST extract useful observations into the main global preferences, then delete the project-scoped copy
 - **Near-duplicate observations** within the same entity (same fact phrased two ways) - MUST keep the more precise one

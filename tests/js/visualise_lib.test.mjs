@@ -74,9 +74,20 @@ test("neighbourhood groups an entity's direct relations by type and direction", 
     { source: "feature/f", target: "project/q", relation_type: "part-of", project: "q" },
   ];
   assert.deepEqual(lib.neighbourhood(relations, "p", "feature/f"), [
-    { type: "implements", direction: "in", names: ["task/a", "task/b"] },
-    { type: "part-of", direction: "out", names: ["project/p"] },
+    { type: "implements", direction: "in", names: [{ project: "p", name: "task/a" }, { project: "p", name: "task/b" }] },
+    { type: "part-of", direction: "out", names: [{ project: "p", name: "project/p" }] },
   ]);
+});
+
+test("neighbourhood follows a relation into another scope from both ends", () => {
+  const relations = [{ source: "task/a", target: "feature/f", relation_type: "implements", project: "p", target_project: "q" }];
+  assert.deepEqual(lib.neighbourhood(relations, "p", "task/a"), [
+    { type: "implements", direction: "out", names: [{ project: "q", name: "feature/f" }] },
+  ]);
+  assert.deepEqual(lib.neighbourhood(relations, "q", "feature/f"), [
+    { type: "implements", direction: "in", names: [{ project: "p", name: "task/a" }] },
+  ]);
+  assert.deepEqual(lib.neighbourhood(relations, "p", "feature/f"), []);
 });
 
 test("neighbourhood is empty for an entity with no relations", () => {

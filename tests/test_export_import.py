@@ -15,6 +15,7 @@ from mcp_memory.api_client import ApiError
 from mcp_memory.export_import import (
     EXPORT_FORMAT,
     EXPORT_FORMAT_VERSION,
+    OLDEST_EXPORT_FORMAT_VERSION,
     ImportSummary,
     export_database as build_export,
     import_projects,
@@ -147,6 +148,14 @@ class TestProvenanceRoundTrip:
         provenances = sorted((o.provenance for o in observations if o.content == "said"), key=str)
         assert provenances == ["observed", "user"]
 
+    def test_import_accepts_the_oldest_format_version_and_rejects_others(self, tmp_path: Path) -> None:
+        data = build_export(_make_db(tmp_path / "src.db"))
+        data["format_version"] = OLDEST_EXPORT_FORMAT_VERSION
+        validate_export(data)
+        data["format_version"] = EXPORT_FORMAT_VERSION + 1
+        with pytest.raises(ValueError, match="Unsupported export format_version"):
+            validate_export(data)
+
     def test_import_rejects_an_unknown_provenance(self, tmp_path: Path) -> None:
         data = build_export(_make_db(tmp_path / "src.db"))
         data["projects"]["proj"]["entities"][0]["observations"][0]["provenance"] = "guess"
@@ -259,6 +268,28 @@ class TestRoundTrip:
         ]
         assert [g for _, g in dest.projects.groups("proj")] == ["tooling"]
         assert dest.projects.paths_for("proj") == []
+        dest.connection.close()
+
+    def test_cross_scope_relation_survives_round_trip(self, tmp_path: Path) -> None:
+        db = _make_db(tmp_path / "src.db")
+        db.relations.create(
+            "proj",
+            [Relation("feature/f", "user-preferences/x", "relates-to", target_project="global")],
+        )
+        out = tmp_path / "export.json"
+        export_database(db, out)
+        db.connection.close()
+
+        dry_db = open_writable(tmp_path / "dry.db")
+        dry = import_projects(dry_db, load_export(out), ["proj", "global"], dry_run=True)
+        dry_db.connection.close()
+        dest = open_writable(tmp_path / "dest.db")
+        real = import_projects(dest, load_export(out), ["proj", "global"], dry_run=False)
+        assert dry.relations_new == real.relations_new
+        assert (
+            Relation("feature/f", "user-preferences/x", "relates-to", source_project="proj")
+            in (dest.reads.get_entity_with_relations("global", "user-preferences/x")["relations"])
+        )
         dest.connection.close()
 
     def test_imports_only_named_subset(self, tmp_path: Path) -> None:
