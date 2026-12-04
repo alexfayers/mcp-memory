@@ -67,6 +67,8 @@ _TERMINAL_ESCAPE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ 
 _CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 _PORT_PROBE_TIMEOUT_SECONDS = 2
 _FLUSH_TIMEOUT_SECONDS = 10
+_SYSTEMD_RESTART_TIMEOUT_SECONDS = 200
+_TIMEOUT_EXIT_CODE = 124
 
 __all__ = ["Path", "argparse", "subprocess"]
 
@@ -413,19 +415,41 @@ def _cmd_restart() -> None:
     """Restart the running mcp-memory service, or report that none is installed."""
     system = platform.system()
     if system == "Darwin" and _LAUNCHD_PLIST.exists():
-        result = subprocess.run(
+        returncode = subprocess.run(
             ["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{_LAUNCHD_LABEL}"],
             check=False,
-        )
+        ).returncode
+        hint = ""
     elif system == "Linux" and _SYSTEMD_UNIT.exists():
-        result = subprocess.run(["sudo", "systemctl", "restart", _SYSTEMD_UNIT.name], check=False)
+        command = ["systemctl", "restart", _SYSTEMD_UNIT.name]
+        check_status = f"Check: systemctl status {_SYSTEMD_UNIT.name}"
+        argv = command if os.geteuid() == 0 else ["sudo", "-n", *command]
+        try:
+            proc = subprocess.Popen(
+                argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            )
+        except OSError as exc:
+            print(f"Error: could not run {argv[0]}: {exc}", file=sys.stderr)
+            sys.exit(1)
+        try:
+            output, _ = proc.communicate(timeout=_SYSTEMD_RESTART_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            print(
+                f"Error: mcp-memory service restart timed out after {_SYSTEMD_RESTART_TIMEOUT_SECONDS}s "
+                f"and may still be running. {check_status}",
+                file=sys.stderr,
+            )
+            sys.exit(_TIMEOUT_EXIT_CODE)
+        sys.stderr.write(output)
+        returncode = proc.returncode
+        hint = f" If sudo needs a password, run: {shlex.join(['sudo', *command])}. {check_status}"
     else:
         print("No mcp-memory service installed on this platform.")
         return
 
-    if result.returncode != 0:
-        print("Error: failed to restart mcp-memory service.", file=sys.stderr)
-        sys.exit(result.returncode)
+    if returncode != 0:
+        print(f"Error: failed to restart mcp-memory service.{hint}", file=sys.stderr)
+        sys.exit(returncode)
     print("Restarted mcp-memory service.")
 
 

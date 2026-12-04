@@ -1531,24 +1531,94 @@ class TestCmdRestart:
         assert calls[0][:2] == ["launchctl", "kickstart"]
         assert "-k" in calls[0]
 
-    def test_restarts_via_systemd_when_unit_installed(
-        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    @staticmethod
+    def _fake_popen(
+        monkeypatch: pytest.MonkeyPatch, *, returncode: int = 0, error: Exception | None = None
+    ) -> list[object]:
+        procs: list[object] = []
+
+        class FakePopen:
+            def __init__(self, argv: list[str], **kw: object) -> None:
+                self.argv, self.kw, self.returncode, self.signalled = argv, kw, returncode, False
+                procs.append(self)
+
+            def communicate(self, timeout: float) -> tuple[str, None]:
+                self.timeout = timeout
+                if error is not None:
+                    raise error
+                return "systemctl output\n", None
+
+            def kill(self) -> None:
+                self.signalled = True
+
+            wait = terminate = kill
+
+        monkeypatch.setattr(cli.subprocess, "Popen", FakePopen)
+        return procs
+
+    @staticmethod
+    def _linux_unit(tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, euid: int = 1000) -> None:
         unit = tmp_path / "mcp-memory.service"
         unit.write_text("", encoding="utf-8")
-        monkeypatch.setattr(cli, "_LAUNCHD_PLIST", tmp_path / "absent.plist")
         monkeypatch.setattr(cli, "_SYSTEMD_UNIT", unit)
         monkeypatch.setattr(cli.platform, "system", lambda: "Linux")
-        calls: list[list[str]] = []
+        monkeypatch.setattr(cli.os, "geteuid", lambda: euid)
 
-        def fake_run(cmd: list[str], **_kw: object) -> object:
-            calls.append(cmd)
-            return type("R", (), {"returncode": 0})()
+    @pytest.mark.parametrize(("euid", "prefix"), [(1000, ["sudo", "-n"]), (0, [])], ids=["user", "root"])
+    def test_restarts_via_systemd_when_unit_installed(
+        self, euid: int, prefix: list[str], tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        self._linux_unit(tmp_path, monkeypatch, euid)
+        procs = self._fake_popen(monkeypatch)
 
-        monkeypatch.setattr(cli.subprocess, "run", fake_run)
         cli._cmd_restart()
 
-        assert calls[0] == ["sudo", "systemctl", "restart", unit.name]
+        assert procs[0].argv == [*prefix, "systemctl", "restart", "mcp-memory.service"]  # type: ignore[attr-defined]
+        assert procs[0].kw["stdin"] == cli.subprocess.DEVNULL  # type: ignore[attr-defined]
+        assert procs[0].timeout == cli._SYSTEMD_RESTART_TIMEOUT_SECONDS  # type: ignore[attr-defined]
+
+    def test_names_manual_command_when_systemd_restart_fails(
+        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._linux_unit(tmp_path, monkeypatch)
+        self._fake_popen(monkeypatch, returncode=1)
+
+        with pytest.raises(SystemExit) as exc_info:
+            cli._cmd_restart()
+
+        err = capsys.readouterr().err
+        assert exc_info.value.code == 1
+        assert "systemctl output" in err
+        assert "If sudo needs a password, run: sudo systemctl restart mcp-memory.service" in err
+        assert "Check: systemctl status mcp-memory.service" in err
+
+    def test_exits_on_timeout_without_signalling_sudo(
+        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._linux_unit(tmp_path, monkeypatch)
+        procs = self._fake_popen(monkeypatch, error=cli.subprocess.TimeoutExpired("sudo", 1))
+
+        with pytest.raises(SystemExit) as exc_info:
+            cli._cmd_restart()
+
+        assert exc_info.value.code == cli._TIMEOUT_EXIT_CODE
+        assert not procs[0].signalled  # type: ignore[attr-defined]
+        assert "timed out after" in capsys.readouterr().err
+
+    def test_reports_spawn_failure_without_sudo_hint(
+        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._linux_unit(tmp_path, monkeypatch)
+
+        def missing(*_a: object, **_kw: object) -> None:
+            raise FileNotFoundError("no sudo")
+
+        monkeypatch.setattr(cli.subprocess, "Popen", missing)
+        with pytest.raises(SystemExit) as exc_info:
+            cli._cmd_restart()
+
+        assert exc_info.value.code == 1
+        assert capsys.readouterr().err == "Error: could not run sudo: no sudo\n"
 
     def test_reports_when_no_service_installed(
         self,
@@ -1564,18 +1634,19 @@ class TestCmdRestart:
 
         assert "No mcp-memory service installed" in capsys.readouterr().out
 
-    def test_exits_nonzero_when_restart_command_fails(
-        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch
+    def test_passes_launchd_exit_code_through_without_sudo_hint(
+        self, tmp_path: cli.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         plist = tmp_path / "com.mcp-memory.plist"
         plist.write_text("", encoding="utf-8")
         monkeypatch.setattr(cli, "_LAUNCHD_PLIST", plist)
         monkeypatch.setattr(cli.platform, "system", lambda: "Darwin")
-        monkeypatch.setattr(cli.subprocess, "run", lambda *_a, **_kw: type("R", (), {"returncode": 1})())
+        monkeypatch.setattr(cli.subprocess, "run", lambda *_a, **_kw: type("R", (), {"returncode": 3})())
 
         with pytest.raises(SystemExit) as exc_info:
             cli._cmd_restart()
-        assert exc_info.value.code == 1
+        assert exc_info.value.code == 3
+        assert capsys.readouterr().err == "Error: failed to restart mcp-memory service.\n"
 
 
 class TestInstallAntigravity:
