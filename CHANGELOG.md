@@ -5,27 +5,45 @@
 
 ### Features
 
-* **config:** export the config file and settings schema to llm-prompts ([#360](https://github.com/fayers-ai/memory/issues/360)) ([24c55df](https://github.com/fayers-ai/memory/commit/24c55df33fb8c05f40356ee5a4c0dbe07f889641))
-* **dream:** follow a command line dream's agent session until it ends ([#358](https://github.com/fayers-ai/memory/issues/358)) ([fb54f5f](https://github.com/fayers-ai/memory/commit/fb54f5fee52c7c95cbacd64c6d0d1c9c8aea8c29))
-* **dream:** resolve done tasks and archive stale planned tasks in heavy dreams ([#359](https://github.com/fayers-ai/memory/issues/359)) ([cfe237f](https://github.com/fayers-ai/memory/commit/cfe237f858b03b8158189bf7f642d3b650b9483e))
-* **rules:** record a task's goal and why when it is created ([#330](https://github.com/fayers-ai/memory/issues/330)) ([029c4d3](https://github.com/fayers-ai/memory/commit/029c4d3ae73d33bbd4491df1b6029439d59b3b91))
+#### config
+
+* export the config file and settings schema to llm-prompts ([#360](https://github.com/fayers-ai/memory/issues/360)) ([24c55df](https://github.com/fayers-ai/memory/commit/24c55df33fb8c05f40356ee5a4c0dbe07f889641))
+
+#### dream
+
+* follow a command line dream's agent session until it ends ([#358](https://github.com/fayers-ai/memory/issues/358)) ([fb54f5f](https://github.com/fayers-ai/memory/commit/fb54f5fee52c7c95cbacd64c6d0d1c9c8aea8c29))
+* resolve done tasks and archive stale planned tasks in heavy dreams ([#359](https://github.com/fayers-ai/memory/issues/359)) ([cfe237f](https://github.com/fayers-ai/memory/commit/cfe237f858b03b8158189bf7f642d3b650b9483e))
+
+#### rules
+
+* record a task's goal and why when it is created ([#330](https://github.com/fayers-ai/memory/issues/330)) ([029c4d3](https://github.com/fayers-ai/memory/commit/029c4d3ae73d33bbd4491df1b6029439d59b3b91))
 
 
 ### Bug Fixes
 
-* **ci:** pass the org app secrets to the dependencies workflow ([#339](https://github.com/fayers-ai/memory/issues/339)) ([76dde49](https://github.com/fayers-ai/memory/commit/76dde49b5e59338d3465cc2aeae42facca77ae08))
-* **hooks:** count a pi reader fork as narrow work ([#350](https://github.com/fayers-ai/memory/issues/350)) ([80fc4b0](https://github.com/fayers-ai/memory/commit/80fc4b00e72735fab2d4d9f1d585e43a7edfc35e))
 * reset the stop gate only on a real user prompt ([#327](https://github.com/fayers-ai/memory/issues/327)) ([921f75e](https://github.com/fayers-ai/memory/commit/921f75e780fe6fe31ff0c24adaa93fca20bff0af))
+
+#### ci
+
+* pass the org app secrets to the dependencies workflow ([#339](https://github.com/fayers-ai/memory/issues/339)) ([76dde49](https://github.com/fayers-ai/memory/commit/76dde49b5e59338d3465cc2aeae42facca77ae08))
+
+#### hooks
+
+* count a pi reader fork as narrow work ([#350](https://github.com/fayers-ai/memory/issues/350)) ([80fc4b0](https://github.com/fayers-ai/memory/commit/80fc4b00e72735fab2d4d9f1d585e43a7edfc35e))
 
 
 ### Performance Improvements
 
-* **server:** gzip HTTP responses ([#347](https://github.com/fayers-ai/memory/issues/347)) ([218c639](https://github.com/fayers-ai/memory/commit/218c6399163904fb5f5c64025795a7d68e654695))
+#### server
+
+* gzip HTTP responses ([#347](https://github.com/fayers-ai/memory/issues/347)) ([218c639](https://github.com/fayers-ai/memory/commit/218c6399163904fb5f5c64025795a7d68e654695))
 
 
 ### Miscellaneous Chores
 
-* **deps:** lock file maintenance ([#293](https://github.com/fayers-ai/memory/issues/293)) ([1b7d323](https://github.com/fayers-ai/memory/commit/1b7d32314f73afb6ad19431354a21c92ed8fd6b9))
+#### deps
+
+* lock file maintenance ([#293](https://github.com/fayers-ai/memory/issues/293)) ([1b7d323](https://github.com/fayers-ai/memory/commit/1b7d32314f73afb6ad19431354a21c92ed8fd6b9))
 
 ## [0.9.1](https://github.com/fayers-ai/memory/compare/v0.9.0...v0.9.1) (2026-12-02)
 
