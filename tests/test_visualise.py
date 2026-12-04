@@ -540,6 +540,22 @@ class TestApiDreamSession:
         assert resp.status_code == 400
 
     @pytest.mark.anyio
+    @pytest.mark.parametrize("raw_token", ['"t\\u00f6ken"', '"\\ud800"'])
+    async def test_a_non_ascii_token_keeps_the_slot(
+        self, client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, raw_token: str
+    ) -> None:
+        monkeypatch.setattr(dream, "_session_holder", None)
+        monkeypatch.setattr(dream, "_dream_running", False)
+        await client.post("/api/dream/claim", json={"pid": os.getpid()})
+
+        resp = await client.post(
+            "/api/dream/release", content=f'{{"token": {raw_token}}}', headers={"Content-Type": "application/json"}
+        )
+
+        assert resp.status_code == 200
+        assert dream._dream_running is True
+
+    @pytest.mark.anyio
     async def test_release_without_a_token_returns_400(self, client: httpx.AsyncClient) -> None:
         resp = await client.post("/api/dream/release", json={"pid": os.getpid()})
         assert resp.status_code == 400
