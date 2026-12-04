@@ -52,11 +52,19 @@
   // frontend/src/lib.ts
   var shouldRefetchGraph = (events, previousPassTs, currentPassTs) => events.some((ev) => ev.kind !== "read") || previousPassTs !== void 0 && previousPassTs !== currentPassTs;
   var filterEntities = (entities, { project = "", types = /* @__PURE__ */ new Set(), statuses = /* @__PURE__ */ new Set() }) => entities.filter((e) => (!project || e.project === project) && (!types.size || types.has(e.entity_type)) && (statuses.size ? statuses.has(e.status) : e.status !== "archived"));
-  var formatRoute = ({ project, name }) => "#" + encodeURIComponent(project) + (name ? "/" + encodeURIComponent(name).replace(/%2F/g, "/") : "");
+  var MAP_PREFIX = "~map";
+  var formatRoute = ({ project, name, map }) => {
+    const path = (project ? encodeURIComponent(project) : "") + (name ? "/" + encodeURIComponent(name).replace(/%2F/g, "/") : "");
+    return "#" + (map ? MAP_PREFIX + (path ? "/" + path : "") : path);
+  };
   var parseRoute = (hash) => {
-    const body = hash.replace(/^#/, ""), slash = body.indexOf("/");
+    let body = hash.replace(/^#/, "");
+    const map = body === MAP_PREFIX || body.startsWith(MAP_PREFIX + "/");
+    if (map) body = body.slice(MAP_PREFIX.length + 1);
+    const slash = body.indexOf("/");
     try {
-      return slash < 0 ? { project: decodeURIComponent(body), name: "" } : { project: decodeURIComponent(body.slice(0, slash)), name: decodeURIComponent(body.slice(slash + 1)) };
+      const route = slash < 0 ? { project: decodeURIComponent(body), name: "" } : { project: decodeURIComponent(body.slice(0, slash)), name: decodeURIComponent(body.slice(slash + 1)) };
+      return map ? { ...route, map } : route;
     } catch (e) {
       return { project: "", name: "" };
     }

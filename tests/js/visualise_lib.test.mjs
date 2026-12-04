@@ -111,3 +111,53 @@ test("moveSelection enters the list from either end and stops at its edges", () 
 test("moveSelection selects nothing in an empty list", () => {
   assert.equal(lib.moveSelection(-1, 1, 0), -1);
 });
+
+test("formatRoute and parseRoute round-trip the map view with an optional project and entity", () => {
+  for (const route of [{ project: "", name: "", map: true }, { project: "p", name: "", map: true }, { project: "p", name: "a/b", map: true }]) {
+    assert.deepEqual(lib.parseRoute(lib.formatRoute(route)), route);
+  }
+  assert.equal(lib.formatRoute({ project: "", name: "", map: true }), "#~map");
+});
+
+const rel = (source, target, relation_type = "uses", project = "p") => ({ project, source, target, relation_type });
+
+test("egoGraph keeps the entity and its neighbours up to the hop limit", () => {
+  const relations = [rel("a", "b"), rel("c", "b"), rel("b", "d"), rel("d", "e"), rel("a", "x", "uses", "other")];
+  const one = lib.egoGraph(relations, "p", "b", 1);
+  assert.deepEqual(one.nodes, ["b", "a", "c", "d"]);
+  assert.equal(one.links.length, 3);
+  const two = lib.egoGraph(relations, "p", "b", 2);
+  assert.deepEqual(two.nodes, ["b", "a", "c", "d", "e"]);
+  assert.equal(two.links.length, 4);
+});
+
+test("egoGraph stops adding nodes at the size cap and keeps only links between kept nodes", () => {
+  const relations = ["n1", "n2", "n3", "n4"].map(n => rel("hub", n));
+  const ego = lib.egoGraph(relations, "p", "hub", 2, 3);
+  assert.deepEqual(ego.nodes, ["hub", "n1", "n2"]);
+  assert.equal(ego.truncated, true);
+  assert.deepEqual(ego.links.map(l => l.target), ["n1", "n2"]);
+});
+
+test("egoGraph of an entity with no relations is the entity alone", () => {
+  assert.deepEqual(lib.egoGraph([], "p", "solo", 2), { nodes: ["solo"], links: [], truncated: false });
+});
+
+const hit = (name, entity_type, status, provenances = [], project = "p") =>
+  ({ name, entity_type, status, project, observations: provenances.map(provenance => ({ content: "c", provenance })) });
+
+test("facetCounts counts each value, most common first then by name", () => {
+  const hits = [hit("a", "task"), hit("b", "task"), hit("c", "feature"), hit("d", "bug")];
+  assert.deepEqual(lib.facetCounts(hits, h => [h.entity_type]), [["task", 2], ["bug", 1], ["feature", 1]]);
+});
+
+test("facetCounts counts a hit once per provenance it holds", () => {
+  const hits = [hit("a", "task", "", ["user", "user", "observed"]), hit("b", "task", "", ["observed"])];
+  assert.deepEqual(lib.facetCounts(hits, lib.hitProvenances), [["observed", 2], ["user", 1]]);
+});
+
+test("filterByProvenance keeps hits with any chosen provenance, or all hits when none is chosen", () => {
+  const hits = [hit("a", "task", "planned", ["user"]), hit("b", "task", "resolved", ["observed"]), hit("c", "bug", "planned")];
+  assert.deepEqual(names(lib.filterByProvenance(hits, new Set())), ["a", "b", "c"]);
+  assert.deepEqual(names(lib.filterByProvenance(hits, new Set(["user"]))), ["a"]);
+});

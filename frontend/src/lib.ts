@@ -2,7 +2,7 @@
 export interface ActivityEvent { kind: string; tool: string; entities: string[]; project?: string; ts?: number }
 export interface Entity { project: string; name: string; entity_type?: string; status?: string; updated_at?: string }
 export interface Relation { project: string; source: string; target: string; relation_type: string }
-export interface Route { project: string; name: string }
+export interface Route { project: string; name: string; map?: boolean }
 
 export const shouldRefetchGraph = (events: ActivityEvent[], previousPassTs?: number | null, currentPassTs?: number | null): boolean =>
   events.some(ev => ev.kind !== "read") || (previousPassTs !== undefined && previousPassTs !== currentPassTs);
@@ -13,15 +13,23 @@ export const filterEntities = <T extends Entity>(entities: T[], { project = "", 
     && (!types.size || types.has(e.entity_type!))
     && (statuses.size ? statuses.has(e.status!) : e.status !== "archived"));
 
-export const formatRoute = ({ project, name }: Partial<Route>): string =>
-  "#" + encodeURIComponent(project!) + (name ? "/" + encodeURIComponent(name).replace(/%2F/g, "/") : "");
+const MAP_PREFIX = "~map";
+
+export const formatRoute = ({ project, name, map }: Partial<Route>): string => {
+  const path = (project ? encodeURIComponent(project) : "") + (name ? "/" + encodeURIComponent(name).replace(/%2F/g, "/") : "");
+  return "#" + (map ? MAP_PREFIX + (path ? "/" + path : "") : path);
+};
 
 export const parseRoute = (hash: string): Route => {
-  const body = hash.replace(/^#/, ""), slash = body.indexOf("/");
+  let body = hash.replace(/^#/, "");
+  const map = body === MAP_PREFIX || body.startsWith(MAP_PREFIX + "/");
+  if (map) body = body.slice(MAP_PREFIX.length + 1);
+  const slash = body.indexOf("/");
   try {
-    return slash < 0
+    const route = slash < 0
       ? { project: decodeURIComponent(body), name: "" }
       : { project: decodeURIComponent(body.slice(0, slash)), name: decodeURIComponent(body.slice(slash + 1)) };
+    return map ? { ...route, map } : route;
   } catch (e) { return { project: "", name: "" }; }
 };
 
@@ -38,6 +46,37 @@ export const neighbourhood = (relations: Relation[], project: string, name: stri
     .map(g => ({ ...g, names: g.names.sort() }))
     .sort((a, b) => a.type.localeCompare(b.type) || a.direction.localeCompare(b.direction));
 };
+
+export interface EgoGraph { nodes: string[]; links: Relation[]; truncated: boolean }
+export const EGO_MAX_NODES = 60;
+// Breadth-first from the entity, so nearer neighbours win the size cap.
+export const egoGraph = (relations: Relation[], project: string, name: string, hops = 1, max = EGO_MAX_NODES): EgoGraph => {
+  const own = relations.filter(r => r.project === project), kept = new Set([name]);
+  let frontier = [name], truncated = false;
+  for (let hop = 0; hop < hops && frontier.length && !truncated; hop++) {
+    const next: string[] = [];
+    for (const node of frontier) for (const r of own) {
+      const other = r.source === node ? r.target : r.target === node ? r.source : null;
+      if (other === null || kept.has(other)) continue;
+      if (kept.size >= max) { truncated = true; break; }
+      kept.add(other); next.push(other);
+    }
+    frontier = next;
+  }
+  return { nodes: [...kept], links: own.filter(r => kept.has(r.source) && kept.has(r.target)), truncated };
+};
+
+export interface Hit extends Entity { observations?: { provenance?: string }[] }
+export const hitProvenances = (hit: Hit): string[] => [...new Set((hit.observations || []).map(o => o.provenance || "unknown"))];
+
+export const facetCounts = <T>(items: T[], values: (item: T) => (string | undefined)[]): [string, number][] => {
+  const counts = new Map<string, number>();
+  for (const item of items) for (const v of new Set(values(item))) if (v) counts.set(v, (counts.get(v) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+
+export const filterByProvenance = <T extends Hit>(hits: T[], provenances: Set<string>): T[] =>
+  provenances.size ? hits.filter(h => hitProvenances(h).some(p => provenances.has(p))) : hits;
 
 const OPEN_STATUSES = new Set(["in-progress", "blocked"]);
 export const openWork = <T extends Entity>(entities: T[], project = ""): { project: string; entities: T[] }[] => {
