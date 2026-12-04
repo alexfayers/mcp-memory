@@ -615,6 +615,28 @@ class TestTriggerDream:
         assert result == {"started": True}
         assert passes == ["ran"]
 
+    def test_starts_a_heavy_pass_with_the_heavy_tier_off(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(dream, "_pi_bin", lambda: None)
+        monkeypatch.setattr(dream, "_claude_bin", lambda: "/usr/bin/claude")
+        monkeypatch.setattr(dream, "get_dream_heavy_enabled", lambda: False)
+        passes: list[str] = []
+
+        async def fake_heavy_pass() -> str:
+            passes.append("heavy")
+            return "done"
+
+        monkeypatch.setattr(dream, "run_heavy_dream_pass", fake_heavy_pass)
+        monkeypatch.setattr(dream.dream_status, "record_pass", lambda *_a, **_k: None)
+        monkeypatch.setattr(dream.dream_status, "record_pass_start", lambda _tier: None)
+
+        async def drive() -> dict[str, object]:
+            result = dream.trigger_dream("heavy")
+            await asyncio.gather(*dream._manual_tasks)
+            return result
+
+        assert asyncio.run(drive()) == {"started": True}
+        assert passes == ["heavy"]
+
 
 class TestCoordinatorLoop:
     def test_cancels_cleanly_and_ticks(self, monkeypatch: pytest.MonkeyPatch) -> None:
