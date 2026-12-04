@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
-from mcp_memory.config import OLD_HEAVY_DREAM_STATE, StateFile, get_data_dir, get_state_dir
+from mcp_memory.config import OLD_HEAVY_DREAM_STATE, StateFile, get_state_dir
 from mcp_memory.hooks import review_tracker
 
 
@@ -55,9 +53,8 @@ class TestCorruptState:
 
 
 class TestOldStateFile:
-    @pytest.mark.parametrize("folder", [get_state_dir, get_data_dir])
-    def test_renames_the_old_file_in_its_folder(self, folder) -> None:
-        directory = folder()
+    def test_renames_the_old_file_in_the_state_folder(self) -> None:
+        directory = get_state_dir()
         directory.mkdir(parents=True, exist_ok=True)
         (directory / OLD_HEAVY_DREAM_STATE).write_text('{"writes": 7}')
         assert review_tracker.record_write() == 8

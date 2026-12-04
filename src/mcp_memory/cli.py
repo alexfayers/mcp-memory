@@ -47,7 +47,6 @@ from .config import (
     get_default_db_path,
     get_memory_url,
     get_no_service,
-    get_old_default_db_path,
     get_pi_agent_dir,
     get_state_dir,
     get_surfaced_retention_days,
@@ -57,8 +56,7 @@ from .config import (
     settings_export,
 )
 from .jsonc import read_config, write_config
-from .path_migration import migrate
-from .relocate import SIDECAR_SUFFIXES, parse_db_path_from_plist, parse_db_path_from_systemd, relocate_db
+from .relocate import parse_db_path_from_plist, parse_db_path_from_systemd, relocate_db
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -623,25 +621,6 @@ def _cmd_telemetry_flush(_args: argparse.Namespace) -> None:
         return
 
 
-def _copy_old_default_folder(source: Path, target: Path) -> None:
-    """Copy the files next to a database at the old default path into the target's folder, once.
-
-    The database and its sidecars are left for `relocate_db`, and the old files stay in place.
-
-    Raises:
-        OSError: The folder could not be copied.
-    """
-    old = get_old_default_db_path().resolve()
-    if source != old or not old.parent.is_dir():
-        return
-    database = {old.name, *(f"{old.name}{suffix}" for suffix in SIDECAR_SUFFIXES)}
-    children = sorted(child for child in old.parent.iterdir() if child.name not in database)
-    copies = [(child, target.parent / child.name) for child in children]
-    failures = migrate({"data": target.parent}, copies)
-    if failures:
-        raise OSError("; ".join(failures.values()))
-
-
 def _cmd_migrate_db(args: argparse.Namespace) -> None:
     """Move the database to the default location and repoint the service at it."""
     target = get_default_db_path()
@@ -669,7 +648,6 @@ def _cmd_migrate_db(args: argparse.Namespace) -> None:
         print("Error: an mcp-memory server is running; stop it, then run migrate-db again", file=sys.stderr)
         sys.exit(1)
     try:
-        _copy_old_default_folder(source, target)
         moved = relocate_db(source, target)
     except (ValueError, OSError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

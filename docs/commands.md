@@ -99,10 +99,9 @@ mcp-memory utils migrate-db [--source <path>]
 Moves the database to the default path and repoints the service at it, so the hook plugin and the service use the same file. The plugin does not read `MCP_MEMORY_DB_PATH`.
 
 - It stops the service, and reads the current path from it or from `--source`.
-- Until the move, the server and the hooks use the database at the old default path.
 - It refuses to overwrite a non-empty database, and stops if a server runs without a service.
 - With no service and `MCP_MEMORY_DB_PATH` or `db_path` set, it leaves that database in place.
-- A move from the old default `~/.local/share/llm-prompts/mcp-memory/data` copies that folder's other files and keeps the old ones.
+- The server and the hooks no longer fall back to the old `~/.local/share/llm-prompts/mcp-memory/data`. A database still there that no service names moves only with `--source`, before the new default database gets writes. Only the database and its sidecars move. The rest of that folder and the old dream agent folder stay put.
 - `llm-prompts update` runs it after an mcp-memory update.
 
 ## Visualiser
