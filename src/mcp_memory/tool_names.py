@@ -10,6 +10,7 @@ MUTATING_TOOLS: tuple[str, ...] = (
     "delete_observations",
     "edit_observation",
     "set_entity_status",
+    "set_entity_links",
     "set_metadata",
     "move_project_entities",
     "merge_entities",

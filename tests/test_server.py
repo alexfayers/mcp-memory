@@ -665,6 +665,42 @@ class TestSetEntityStatusTool:
         assert "error" in tools.set_entity_status("proj", "nope", "resolved")
 
 
+class TestEntityLinksTool:
+    ISSUE = "https://github.com/acme/widgets/issues/7"
+    PR = "https://github.com/acme/widgets/pull/8"
+
+    @pytest.fixture(autouse=True)
+    def _seed(self, server_db: Storage) -> None:
+        server_db.entities.create("proj", [{"name": "task/a", "entityType": "task", "observations": ["needle"]}])
+
+    def test_full_read_lists_links_and_search_shows_a_count(self) -> None:
+        assert "link_count" not in tools.search_nodes("proj", "needle")["entities"][0]
+        assert tools.set_entity_links("proj", "task/a", add=[self.ISSUE, self.PR]) == {
+            "name": "task/a",
+            "links": [self.ISSUE, self.PR],
+        }
+        assert tools.get_entity_with_relations("proj", "task/a")["entity"]["links"] == [self.ISSUE, self.PR]
+        entity = tools.search_nodes("proj", "needle")["entities"][0]
+        assert entity["link_count"] == 2
+        assert "links" not in entity
+
+    def test_remove_and_duplicate_add(self) -> None:
+        tools.set_entity_links("proj", "task/a", add=[self.ISSUE, self.PR])
+        result = tools.set_entity_links("proj", "task/a", add=[self.PR], remove=[self.ISSUE])
+        assert result["links"] == [self.PR]
+
+    def test_non_url_is_rejected(self) -> None:
+        assert "error" in tools.set_entity_links("proj", "task/a", add=["see issue 7"])
+        assert "links" not in tools.get_entity_with_relations("proj", "task/a")["entity"]
+
+    def test_merge_keeps_the_source_links(self, server_db: Storage) -> None:
+        server_db.entities.create("proj", [{"name": "task/b", "entityType": "task", "observations": ["x"]}])
+        tools.set_entity_links("proj", "task/a", add=[self.ISSUE, self.PR])
+        tools.set_entity_links("proj", "task/b", add=[self.PR])
+        tools.merge_entities("proj", "task/a", "task/b")
+        assert tools.get_entity_with_relations("proj", "task/b")["entity"]["links"] == [self.PR, self.ISSUE]
+
+
 class TestVoteEntityTool:
     def test_valid_vote_returns_new_score(self, server_db: Storage) -> None:
         server_db.entities.create("proj", [{"name": "e1", "entityType": "task", "observations": ["x"]}])

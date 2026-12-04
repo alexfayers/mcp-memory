@@ -33,6 +33,7 @@ _USE_TOOLS = frozenset({
     "create_relations",
     "edit_observation",
     "set_entity_status",
+    "set_entity_links",
 })
 
 
@@ -108,7 +109,7 @@ def _used_targets(tool_name: str, kwargs: dict[str, Any]) -> list[tuple[str, str
                 names.append(str(entity["name"]))
     elif tool_name in {"add_observations", "edit_observation"} and kwargs.get("entityName"):
         names.append(str(kwargs["entityName"]))
-    elif tool_name == "set_entity_status" and kwargs.get("name"):
+    elif tool_name in {"set_entity_status", "set_entity_links"} and kwargs.get("name"):
         names.append(str(kwargs["name"]))
     elif tool_name == "create_relations":
         for relation in kwargs.get("relations", []) or []:

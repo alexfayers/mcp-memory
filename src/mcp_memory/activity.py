@@ -46,6 +46,7 @@ _KIND_BY_TOOL: dict[str, Kind] = {
     "restore_relation": "update",
     "edit_observation": "update",
     "set_entity_status": "update",
+    "set_entity_links": "update",
     "vote": "update",
     "merge_observations": "update",
     "set_metadata": "update",
@@ -185,7 +186,7 @@ def _names_from_write_kwargs(tool_name: str, kwargs: dict[str, Any]) -> list[str
         "merge_observations",
     } and kwargs.get("entityName"):
         names.append(str(kwargs["entityName"]))
-    elif tool_name in {"delete_entity", "set_entity_status", "vote"} and kwargs.get("name"):
+    elif tool_name in {"delete_entity", "set_entity_status", "set_entity_links", "vote"} and kwargs.get("name"):
         names.append(str(kwargs["name"]))
     elif tool_name == "create_relations":
         for relation in kwargs.get("relations", []) or []:

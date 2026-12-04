@@ -872,4 +872,17 @@ MIGRATIONS: list[Migration] = [
             )"""
         ],
     ),
+    Migration(
+        version=34,
+        # URLs an entity is about, such as a GitHub issue or PR. Not in the FTS projection.
+        statements=[
+            """CREATE TABLE entity_links (
+                entity_id INTEGER NOT NULL,
+                url TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (entity_id, url),
+                FOREIGN KEY (entity_id) REFERENCES entities(id) ON DELETE CASCADE
+            )"""
+        ],
+    ),
 ]

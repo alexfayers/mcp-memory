@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from mcp_memory import usefulness
 
 if TYPE_CHECKING:
@@ -139,16 +141,15 @@ class TestObserveUse:
         assert store.reads.get_entity("proj", "task/a").vote_score == 1
         assert store.reads.get_entity("proj", "feature/x").vote_score == 1
 
-    def test_set_entity_status_after_search_casts_upvote(self, store: Storage) -> None:
+    @pytest.mark.parametrize(
+        ("tool", "args"),
+        [("set_entity_status", {"status": "resolved"}), ("set_entity_links", {"add": ["https://example.com/1"]})],
+    )
+    def test_entity_edit_after_search_casts_upvote(self, store: Storage, tool: str, args: dict[str, object]) -> None:
         _seed(store, "proj", "task/a", "needle")
         store.telemetry.record_surfaced("search_nodes", "q", "rid", [("proj", "task/a", 1)])
 
-        usefulness.observe(
-            store,
-            "set_entity_status",
-            {"project": "proj", "name": "task/a", "status": "resolved"},
-            {"message": "ok"},
-        )
+        usefulness.observe(store, tool, {"project": "proj", "name": "task/a", **args}, {"message": "ok"})
 
         assert store.reads.get_entity("proj", "task/a").vote_score == 1
 

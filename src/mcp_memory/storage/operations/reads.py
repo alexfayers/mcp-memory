@@ -18,6 +18,7 @@ from mcp_memory.storage.pure.rows import build_entity
 from mcp_memory.storage.pure.sql import parse_date, placeholders
 from mcp_memory.storage.services.fts import sanitize_fts_query
 from mcp_memory.storage.services.ids import entity_not_found, get_entity_id, get_project_id
+from mcp_memory.storage.services.links import entity_links, link_count
 
 if TYPE_CHECKING:
     from mcp_memory.models import Entity, EntityStatus, Observation, Relation
@@ -135,7 +136,9 @@ class Reads:
             omitted = 0
         else:
             observations, omitted = self._observations.budgeted(entity_id, max_observation_chars)
-        return build_entity(row, observations, omitted, project_name=project_name)
+        entity = build_entity(row, observations, omitted, project_name=project_name)
+        entity.link_count = link_count(self._conn, entity_id)
+        return entity
 
     def get_entity(
         self,
@@ -189,8 +192,10 @@ class Reads:
         project_id = get_project_id(self._conn, project)
         assert project_id is not None
         entity_id = get_entity_id(self._conn, name, project_id)
+        assert entity_id is not None
+        entity.links = entity_links(self._conn, entity_id)
 
-        relations = self._relations.for_entities(project_id, [entity_id])  # type: ignore[list-item]
+        relations = self._relations.for_entities(project_id, [entity_id])
 
         if relation_type is not None:
             relations = [r for r in relations if r.relation_type == relation_type]

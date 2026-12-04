@@ -6,7 +6,7 @@ from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from mcp_memory.migrations.runner import schema_version
-from mcp_memory.models import normalize_relation_type, validate_triggers
+from mcp_memory.models import normalize_relation_type, validate_links, validate_triggers
 from mcp_memory.storage.pure.rows import build_entity
 from mcp_memory.storage.pure.sql import REVIVE_RELATION_ON_CONFLICT
 from mcp_memory.storage.services.ids import (
@@ -16,6 +16,7 @@ from mcp_memory.storage.services.ids import (
     get_or_create_project_id,
     get_or_create_relation_type_id,
 )
+from mcp_memory.storage.services.links import entity_links
 from mcp_memory.storage.services.provenance import raise_provenance
 from mcp_memory.storage.services.triggers import add_triggers
 
@@ -88,6 +89,7 @@ class Transfer:
                     "project_name": project,
                     "vote_score": built.vote_score,
                     "location": row["location"],
+                    "links": entity_links(self._conn, entity_id),
                 })
             relations = self._relations.for_entities(project_id, entity_ids)
             projects[project] = {
@@ -137,6 +139,10 @@ class Transfer:
                     counts["entities_new"] += 1
                 else:
                     counts["entities_merged"] += 1
+                self._conn.write_many(
+                    "INSERT OR IGNORE INTO entity_links (entity_id, url) VALUES (?, ?)",
+                    [(entity_id, url) for url in validate_links(entity.get("links", []))],
+                )
                 new_obs, dup_obs = self._import_observations(entity_id, entity.get("observations", []))
                 counts["observations_new"] += new_obs
                 counts["observations_duplicate"] += dup_obs
