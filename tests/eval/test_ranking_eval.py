@@ -20,6 +20,7 @@ from mcp_memory import (
     cli,
     eval as ranking_eval,
 )
+from mcp_memory.storage.pure import ranking
 from tests import backdate_store, rank_of
 from tests.eval.eval_harness import (
     _FIXTURE_LATER,
@@ -52,6 +53,75 @@ class TestTypeAwareDecay:
 
         entities = store.reads.search("proj", "backoff")["entities"]
         assert rank_of("pattern/retry", entities) < rank_of("task/retry", entities)
+
+    def test_pattern_pointing_at_a_file_decays_faster_than_one_that_does_not(self, store: Storage) -> None:
+        store.entities.create(
+            "proj",
+            [
+                {"name": "pattern/pointer", "entityType": "pattern", "observations": ["backoff lives in src/retry.py"]},
+                {"name": "pattern/plain", "entityType": "pattern", "observations": ["backoff doubles each retry"]},
+            ],
+        )
+        backdate_store(store, "pattern/pointer", 100)
+        backdate_store(store, "pattern/plain", 200)
+
+        entities = store.reads.search("proj", "backoff")["entities"]
+        assert rank_of("pattern/plain", entities) < rank_of("pattern/pointer", entities)
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("see src/retry.py", True),
+            ("look in /etc", True),
+            ("read ~/README", True),
+            ("open C:\\repo\\Makefile", True),
+            ("SSH://host/repo", True),
+            ("run it with -q", True),
+            ("pass --dry-run first", True),
+            ("set MEMORY_DB_PATH", True),
+            ("prefer short replies and/or see task/foo and feature/bar", False),
+        ],
+    )
+    def test_points_at_source(self, text: str, *, expected: bool) -> None:
+        assert ranking.points_at_source(text) is expected
+
+    def test_entity_with_a_location_decays_like_a_pointer(self, store: Storage) -> None:
+        store.entities.create(
+            "proj",
+            [
+                {"name": "pattern/located", "entityType": "pattern", "observations": ["backoff"], "location": "/r"},
+                {"name": "pattern/plain", "entityType": "pattern", "observations": ["backoff"]},
+            ],
+        )
+        backdate_store(store, "pattern/located", 100)
+        backdate_store(store, "pattern/plain", 200)
+
+        entities = store.reads.search("proj", "backoff")["entities"]
+        assert rank_of("pattern/plain", entities) < rank_of("pattern/located", entities)
+
+    def test_backfill_flags_observations_written_before_the_column(self, store: Storage) -> None:
+        store.entities.create(
+            "proj", [{"name": "pattern/old", "entityType": "pattern", "observations": ["see a/b.py"]}]
+        )
+        with store.transaction():
+            store.connection.write("UPDATE observations SET points_external = NULL")
+
+        store.maintenance.backfill_observations()
+
+        assert store.connection.query_all("SELECT points_external FROM observations")[0][0] == 1
+
+    def test_preferences_keep_their_slow_decay_when_pointing_at_a_source(self) -> None:
+        def score(*, points_external: bool) -> float:
+            return ranking.score_row(
+                rank=-1.0,
+                updated_at="2025-01-01 00:00:00",
+                entity_type="user-preferences",
+                vote_score=0,
+                now=_FIXTURE_NOW,
+                points_external=points_external,
+            )
+
+        assert score(points_external=True) == score(points_external=False)
 
 
 class TestInjectableClock:

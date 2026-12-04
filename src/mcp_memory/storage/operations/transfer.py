@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from mcp_memory.migrations.runner import schema_version
 from mcp_memory.models import normalize_relation_type, validate_links, validate_triggers
+from mcp_memory.storage.pure.ranking import points_at_source
 from mcp_memory.storage.pure.rows import build_entity
 from mcp_memory.storage.pure.sql import REVIVE_RELATION_ON_CONFLICT
 from mcp_memory.storage.services.ids import (
@@ -226,18 +227,20 @@ class Transfer:
                 continue
             new_count += 1
             created_at, provenance = obs.get("created_at"), obs.get("provenance")
+            points = points_at_source(obs["content"])
             if created_at is None:
                 cursor = self._conn.write(
-                    "INSERT INTO observations (entity_id, content, content_hash, vote_score, provenance) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (entity_id, obs["content"], content_hash, obs.get("vote_score", 0), provenance),
+                    "INSERT INTO observations "
+                    "(entity_id, content, content_hash, vote_score, provenance, points_external) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (entity_id, obs["content"], content_hash, obs.get("vote_score", 0), provenance, points),
                 )
             else:
                 cursor = self._conn.write(
                     "INSERT INTO observations "
-                    "(entity_id, content, content_hash, vote_score, created_at, provenance) "
-                    "VALUES (?, ?, ?, ?, ?, ?)",
-                    (entity_id, obs["content"], content_hash, obs.get("vote_score", 0), created_at, provenance),
+                    "(entity_id, content, content_hash, vote_score, created_at, provenance, points_external) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (entity_id, obs["content"], content_hash, obs.get("vote_score", 0), created_at, provenance, points),
                 )
             if cursor.lastrowid is not None:
                 add_triggers(self._conn, [cursor.lastrowid], validate_triggers(obs.get("triggers", [])))

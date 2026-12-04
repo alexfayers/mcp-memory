@@ -11,6 +11,7 @@ from mcp_memory.models import (
     validate_triggers,
     validate_vote,
 )
+from mcp_memory.storage.pure.ranking import points_at_source
 from mcp_memory.storage.pure.rows import (
     budget_observations,
     build_observation,
@@ -93,8 +94,12 @@ class ObservationRepository:
 
         with self._conn.transaction():
             self._conn.write_many(
-                "INSERT INTO observations (entity_id, content, content_hash, provenance) VALUES (?, ?, ?, ?)",
-                [(entity_id, obs, hash_observation(obs), provenance) for obs in new_observations],
+                "INSERT INTO observations (entity_id, content, content_hash, provenance, points_external) "
+                "VALUES (?, ?, ?, ?, ?)",
+                [
+                    (entity_id, obs, hash_observation(obs), provenance, points_at_source(obs))
+                    for obs in new_observations
+                ],
             )
             raise_provenance(self._conn, [(provenance, row["id"]) for row in rows if row["content"] in observations])
             if trigger_rows:
@@ -379,9 +384,9 @@ class ObservationRepository:
         with self._conn.transaction():
             refresh_for_entity(self._conn, entity_id, delete=True)
             self._conn.write(
-                "UPDATE observations SET content = ?, content_hash = ?, provenance = COALESCE(?, provenance) "
-                "WHERE id = ?",
-                (new_content, new_hash, provenance, row["id"]),
+                "UPDATE observations SET content = ?, content_hash = ?, provenance = COALESCE(?, provenance), "
+                "points_external = ? WHERE id = ?",
+                (new_content, new_hash, provenance, points_at_source(new_content), row["id"]),
             )
             self._conn.write("UPDATE entities SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", (entity_id,))
             refresh_for_entity(self._conn, entity_id, delete=False)
