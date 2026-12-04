@@ -1752,7 +1752,7 @@ class TestHeavyDreamNudge:
         assert result is not None
         assert len(result.notes) == 1
         note = result.notes[0]
-        assert "heavy-dream" in note
+        assert "mcp-memory dream heavy" in note
         assert "user" in note.lower()
         mock_reset.assert_called_once_with()
 
