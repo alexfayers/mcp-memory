@@ -119,7 +119,7 @@
 | tests/test\_review\_tracker.py                       |       44 |        0 |    100% |           |
 | tests/test\_server.py                                |     1169 |        1 |     99% |      1941 |
 | tests/test\_server\_http.py                          |      121 |        0 |    100% |           |
-| tests/test\_shared\_tool\_paths.py                   |       64 |        0 |    100% |           |
+| tests/test\_shared\_tool\_paths.py                   |       66 |        0 |    100% |           |
 | tests/test\_telemetry.py                             |      467 |        1 |     99% |       807 |
 | tests/test\_telemetry\_contract.py                   |       11 |        0 |    100% |           |
 | tests/test\_tool\_annotations.py                     |       17 |        0 |    100% |           |
@@ -127,7 +127,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       84 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      701 |        0 |    100% |           |
-| **TOTAL**                                            | **19763** |  **459** | **98%** |           |
+| **TOTAL**                                            | **19765** |  **459** | **98%** |           |
 
 
 ## Setup coverage badge
