@@ -85,7 +85,7 @@ _SEARCH_SQL = (
     "SELECT e.id, e.project_id, p.name AS project_name, "
     "e.name, et.name AS entity_type, e.status, "
     "e.created_at, e.updated_at, e.vote_score, "
-    "bm25(entities_fts, 10.0, 1.0, 1.0, 1.0) AS rank, "
+    "bm25(entities_fts, 15.0, 1.0, 1.5, 1.0) AS rank, "
     "e.location IS NOT NULL OR EXISTS (SELECT 1 FROM observations o "
     "WHERE o.entity_id = e.id AND o.deleted_at IS NULL AND o.points_external = 1) AS points_external "
     "FROM entities_fts fts "
