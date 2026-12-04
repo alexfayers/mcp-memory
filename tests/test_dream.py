@@ -1286,7 +1286,7 @@ class TestHeavyDreamPrepass:
         assert '"name":"dup"' not in prompts[0]
 
     def test_prepass_failure_aborts_without_spawning(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        def fail() -> list[str]:
+        def fail(*_: object) -> list[str]:
             raise OSError("locked")
 
         async def must_not_spawn(*_: object, **__: object) -> str:

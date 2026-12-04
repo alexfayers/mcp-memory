@@ -14,7 +14,7 @@ from mcp_memory.config import (
     get_surfaced_retention_days,
 )
 from mcp_memory.models import STRUCTURAL_ENTITY_TYPES, STRUCTURAL_RELATION_TYPES
-from mcp_memory.storage.pure.ranking import ARCHIVE_STALE_DAYS
+from mcp_memory.storage.pure.ranking import ARCHIVE_STALE_DAYS, PLANNED_REVIEW_DAYS
 from mcp_memory.storage.pure.rows import hash_observation
 from mcp_memory.storage.pure.sql import days_ago, past_window, placeholders
 from mcp_memory.storage.repositories.projects import ORPHAN_GC, PURGE_GRACE
@@ -27,6 +27,14 @@ if TYPE_CHECKING:
 # Vote score at or below which an orphan becomes eligible for autonomous GC. dream.py imports
 # this so the dream's saturation-floor prose and the GC reap threshold share one value.
 GC_DOWNVOTE_FLOOR = -10
+
+# A live entity untouched past a days_ago bound, outside the never-evict set of entities ever
+# acted on after being surfaced (a surfaced_entities row with used_at set).
+_STALE_SQL = (
+    "entities.deleted_at IS NULL AND entities.updated_at < datetime('now', ?) "
+    "AND NOT EXISTS (SELECT 1 FROM surfaced_entities s WHERE s.used_at IS NOT NULL "
+    "AND s.project = p.name AND s.entity_name = entities.name)"
+)
 
 
 class Maintenance:
@@ -119,16 +127,13 @@ class Maintenance:
         return cursor.rowcount
 
     def archive_stale_entities(
-        self, threshold_days: int = ARCHIVE_STALE_DAYS, project: str | None = None, *, planned_tasks: bool = False
+        self, threshold_days: int = ARCHIVE_STALE_DAYS, project: str | None = None
     ) -> list[tuple[str, str, str]]:
         """Auto-archive stale resolved entities, returning the archived (project, name, old status) triples.
 
-        Limited to one project when given, otherwise every project. With planned_tasks, a stale
-        planned task/ entity is archived too, unless any live, unarchived entity relates to it.
-
-        Archives an entity that is all of: live, status='resolved' (or, with planned_tasks, a
-        planned task/ as above), last updated more than threshold_days ago, and outside the
-        never-evict set - entities ever acted on after being surfaced (a row in
+        Limited to one project when given, otherwise every project. Archives an entity that is
+        all of: live, status='resolved', last updated more than threshold_days ago, and outside
+        the never-evict set - entities ever acted on after being surfaced (a row in
         surfaced_entities with used_at set). Any write, status change or acted-on retrieval
         bumps updated_at, so renewal is already handled elsewhere.
         """
@@ -136,26 +141,46 @@ class Maintenance:
             rows = self._conn.query_all(
                 "SELECT entities.id, p.name AS project, entities.name, entities.status FROM entities "
                 "JOIN projects p ON entities.project_id = p.id "
-                "WHERE entities.deleted_at IS NULL "
-                + (
-                    "AND (entities.status = 'resolved' "
-                    "OR (entities.status = 'planned' AND entities.name LIKE 'task/%' AND NOT EXISTS ("
-                    "SELECT 1 FROM relations r JOIN entities src ON r.source_id = src.id "
-                    "WHERE r.target_id = entities.id AND r.deleted_at IS NULL AND src.deleted_at IS NULL "
-                    "AND src.status IS NOT 'archived'))) "
-                    if planned_tasks
-                    else "AND entities.status = 'resolved' "
-                )
-                + "AND entities.updated_at < datetime('now', ?) "
-                "AND NOT EXISTS (SELECT 1 FROM surfaced_entities s WHERE s.used_at IS NOT NULL "
-                "AND s.project = p.name AND s.entity_name = entities.name)"
-                + ("" if project is None else " AND p.name = ?"),
+                "WHERE entities.status = 'resolved' AND " + _STALE_SQL + ("" if project is None else " AND p.name = ?"),
                 (days_ago(threshold_days), *(() if project is None else (project,))),
             )
             self._conn.write_many(
                 "UPDATE entities SET status = 'archived' WHERE id = ?", [(row["id"],) for row in rows]
             )
         return [(row["project"], row["name"], row["status"]) for row in rows]
+
+    def stale_planned_tasks(
+        self, threshold_days: int = PLANNED_REVIEW_DAYS, project: str | None = None
+    ) -> list[dict[str, object]]:
+        """Return each stale planned task/ that no live, unarchived entity relates to, for review.
+
+        Stale and never-evict as in archive_stale_entities. Each row carries project, name,
+        vote_score, user_said (any live observation has user provenance) and text (its
+        observations joined by newlines). Limited to one project when given.
+        """
+        rows = self._conn.query_all(
+            "SELECT p.name AS project, entities.name, entities.vote_score, "
+            "EXISTS (SELECT 1 FROM observations o WHERE o.entity_id = entities.id AND o.deleted_at IS NULL "
+            "AND o.provenance = 'user') AS user_said, "
+            "(SELECT group_concat(o.content, char(10)) FROM observations o "
+            "WHERE o.entity_id = entities.id AND o.deleted_at IS NULL) AS text FROM entities "
+            "JOIN projects p ON entities.project_id = p.id "
+            "WHERE entities.status = 'planned' AND entities.name LIKE 'task/%' AND NOT EXISTS ("
+            "SELECT 1 FROM relations r JOIN entities src ON r.source_id = src.id "
+            "WHERE r.target_id = entities.id AND r.deleted_at IS NULL AND src.deleted_at IS NULL "
+            "AND src.status IS NOT 'archived') AND " + _STALE_SQL + ("" if project is None else " AND p.name = ?"),
+            (days_ago(threshold_days), *(() if project is None else (project,))),
+        )
+        return [
+            {
+                "project": row["project"],
+                "name": row["name"],
+                "vote_score": row["vote_score"],
+                "user_said": bool(row["user_said"]),
+                "text": row["text"] or "",
+            }
+            for row in rows
+        ]
 
     def open_tasks(self, project: str | None = None) -> list[tuple[str, str, str | None, str | None, str]]:
         """Return (project, name, location, created_at, observation text) for each live planned or in-progress task/.

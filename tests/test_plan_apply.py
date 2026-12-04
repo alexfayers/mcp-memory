@@ -6,13 +6,13 @@ from datetime import UTC, datetime, timedelta
 import os
 import shutil
 import subprocess
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 
-from mcp_memory import api, plan_apply
+from mcp_memory import api, github_issues, plan_apply
 from mcp_memory.git_read import GitReader
-from mcp_memory.models import Relation
 from mcp_memory.plan_apply import apply_safe_steps, archive_stale, resolve_done_tasks
 
 if TYPE_CHECKING:
@@ -80,65 +80,14 @@ def _age(store: Storage, days: int) -> None:
         store.connection.write(f"UPDATE entities SET updated_at = datetime('now', '-{days} days')")
 
 
-def test_archive_stale_archives_a_stale_planned_task_only(store: Storage) -> None:
+def test_archive_stale_leaves_a_stale_planned_task_for_review(store: Storage) -> None:
     store.entities.create(
-        "proj",
-        [
-            {"name": n, "entityType": t, "observations": ["x"], "status": "planned"}
-            for n, t in [("task/old", "task"), ("feature/old", "feature")]
-        ],
+        "proj", [{"name": "task/old", "entityType": "task", "observations": ["x"], "status": "planned"}]
     )
-    _age(store, 400)
-
-    assert archive_stale(store) == ["[proj/task/old] - archived: planned and untouched past the archive window (auto)"]
-    assert store.reads.get_entity("proj", "feature/old").status == "planned"
-
-
-def test_archive_stale_keeps_a_stale_planned_task_another_task_depends_on(store: Storage) -> None:
-    store.entities.create(
-        "proj",
-        [{"name": n, "entityType": "task", "observations": ["x"], "status": "planned"} for n in ("task/a", "task/b")],
-    )
-    store.relations.create("proj", [Relation(source="task/b", target="task/a", relation_type="depends-on")])
-    _age(store, 400)
-
-    assert archive_stale(store) == ["[proj/task/b] - archived: planned and untouched past the archive window (auto)"]
-
-
-@pytest.mark.parametrize("relation_type", ["relates-to", "part-of"])
-def test_archive_stale_keeps_a_stale_planned_task_any_live_entity_relates_to(
-    store: Storage, relation_type: str
-) -> None:
-    store.entities.create(
-        "proj",
-        [
-            {"name": "task/a", "entityType": "task", "observations": ["x"], "status": "planned"},
-            {"name": "feature/f", "entityType": "feature", "observations": ["x"]},
-        ],
-    )
-    store.relations.create("proj", [Relation(source="feature/f", target="task/a", relation_type=relation_type)])
     _age(store, 400)
 
     assert archive_stale(store) == []
-
-
-def test_archive_stale_archives_a_stale_planned_task_only_an_archived_entity_relates_to(store: Storage) -> None:
-    store.entities.create(
-        "proj",
-        [{"name": n, "entityType": "task", "observations": ["x"], "status": "planned"} for n in ("task/a", "task/b")],
-    )
-    store.relations.create("proj", [Relation(source="task/b", target="task/a", relation_type="relates-to")])
-    store.entities.set_status("proj", "task/b", "archived")
-    _age(store, 400)
-
-    assert archive_stale(store) == ["[proj/task/a] - archived: planned and untouched past the archive window (auto)"]
-
-
-def test_archive_stale_keeps_a_fresh_planned_task(store: Storage) -> None:
-    task = {"name": "task/new", "entityType": "task", "observations": ["x"], "status": "planned"}
-    store.entities.create("proj", [task])
-
-    assert archive_stale(store) == []
+    assert store.reads.get_entity("proj", "task/old").status == "planned"
 
 
 def _git(repo: Path, *args: str, env: dict[str, str] | None = None) -> str:
@@ -181,6 +130,148 @@ def _origin(repo: Path) -> Path:
 
 
 _PR = "https://github.com/acme/prompts/pull/12"
+_REAL_GH = github_issues._gh
+
+
+def _issues(monkeypatch: pytest.MonkeyPatch, **states: str) -> list[tuple[str, ...]]:
+    """Answer gh issue reads from states, keyed by issue number, and record each call."""
+    calls: list[tuple[str, ...]] = []
+
+    def gh(*args: str) -> str:
+        calls.append(args)
+        return states.get("n" + args[1].rsplit("/", 1)[-1], "")
+
+    monkeypatch.setattr(github_issues, "_gh", gh)
+    return calls
+
+
+class TestResolveByIssueOrTitle:
+    def test_resolves_a_task_whose_issue_closed_as_completed(
+        self, store: Storage, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _issues(monkeypatch, n7="closed completed")
+        _task(store, "Tracked in https://github.com/acme/prompts/issues/7.")
+
+        assert resolve_done_tasks(store) == [
+            "[proj/task/t] - resolved: issue acme/prompts#7 closed as completed (auto)"
+        ]
+
+    @pytest.mark.parametrize("state", ["open ", "closed not_planned", ""])
+    def test_keeps_a_task_whose_issue_is_not_completed(
+        self, store: Storage, monkeypatch: pytest.MonkeyPatch, state: str
+    ) -> None:
+        _issues(monkeypatch, n7=state)
+        _task(store, "Tracked in acme/prompts#7.")
+
+        assert resolve_done_tasks(store) == []
+
+    def test_keeps_a_task_whose_issue_follows_a_reference_word(
+        self, store: Storage, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = _issues(monkeypatch, n7="closed completed")
+        _task(store, "Blocked by acme/prompts#7.")
+
+        assert (resolve_done_tasks(store), calls) == ([], [])
+
+    def test_keeps_a_task_naming_two_prs_even_when_its_issue_completed(
+        self, store: Storage, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _issues(monkeypatch, n7="closed completed")
+        _task(store, f"Opened {_PR} and https://github.com/acme/prompts/pull/13. Tracked in acme/prompts#7.")
+
+        assert resolve_done_tasks(store) == []
+
+    def test_reads_no_git_for_a_task_resolved_by_its_issue(
+        self, store: Storage, repo: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        store.projects.add_path("proj", str(repo))
+        _issues(monkeypatch, n7="closed completed")
+        _task(store, "Tracked in acme/prompts#7.")
+        git_calls: list[tuple[str, ...]] = []
+        monkeypatch.setattr(GitReader, "__call__", lambda _self, _directory, *args, **_kw: git_calls.append(args) or "")
+
+        assert len(resolve_done_tasks(store)) == 1
+        assert git_calls == []
+
+    def test_reads_each_issue_once_across_a_shared_pass(self, store: Storage, monkeypatch: pytest.MonkeyPatch) -> None:
+        calls = _issues(monkeypatch, n7="open ")
+        _task(store, "Tracked in acme/prompts#7.")
+        _task(store, "Also acme/prompts#7.", name="task/u")
+        issues = github_issues.IssueStates()
+
+        resolve_done_tasks(store, issues=issues)
+        resolve_done_tasks(store, issues=issues)
+
+        assert len(calls) == 1
+
+    def test_resolves_a_task_a_merged_pr_title_names(self, store: Storage, repo: Path) -> None:
+        store.projects.add_path("proj", str(repo))
+        _commit(repo, "feat(cli): remove cline frontend (#12)")
+        _task(store, "Drop it.", name="task/remove-cline-frontend")
+
+        assert resolve_done_tasks(store) == [
+            "[proj/task/remove-cline-frontend] - resolved: PR #12 title matches, merged on main (auto)"
+        ]
+
+    def test_resolves_a_task_a_merged_pr_branch_names(self, store: Storage, repo: Path) -> None:
+        store.projects.add_path("proj", str(repo))
+        _commit(repo, "Merge pull request #12 from acme/alex/remove-cline-frontend")
+        _task(store, "Drop it.", name="task/remove-cline-frontend")
+
+        assert resolve_done_tasks(store) == [
+            "[proj/task/remove-cline-frontend] - resolved: PR #12 title matches, merged on main (auto)"
+        ]
+
+    def test_keeps_a_task_two_merged_pr_titles_name(self, store: Storage, repo: Path) -> None:
+        store.projects.add_path("proj", str(repo))
+        _commit(repo, "feat: remove cline frontend (#12)")
+        _commit(repo, "fix: remove cline frontend (#13)")
+        _task(store, "Drop it.", name="task/remove-cline-frontend")
+
+        assert resolve_done_tasks(store) == []
+
+
+class TestIssueStates:
+    @pytest.mark.parametrize(
+        ("text", "issue"),
+        [
+            ("Tracked in https://github.com/Acme/Prompts/issues/7.", "acme/prompts#7"),
+            ("Tracked in acme/prompts#7 and acme/prompts#8.", None),
+            ("See acme/prompts#7.", None),
+            ("Fix acme/prompts#7. See acme/prompts#8.", "acme/prompts#7"),
+        ],
+    )
+    def test_task_issue_names_its_one_own_issue(self, text: str, issue: str | None) -> None:
+        assert github_issues.task_issue(text) == issue
+
+    def test_reads_nothing_when_gh_is_missing(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(github_issues, "_gh", _REAL_GH)
+        monkeypatch.setattr(github_issues.shutil, "which", lambda _: None)
+
+        assert github_issues.IssueStates()("acme/prompts#7") is None
+
+    def test_reads_nothing_past_the_budget(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        calls = _issues(monkeypatch, n7="open ")
+        monkeypatch.setattr(github_issues, "_GH_BUDGET_SECONDS", -1)
+
+        assert (github_issues.IssueStates()("acme/prompts#7"), calls) == (None, [])
+
+    def test_starts_the_budget_at_the_first_read(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _issues(monkeypatch, n7="open ")
+        clock = SimpleNamespace(monotonic=lambda: 0.0)
+        monkeypatch.setattr(github_issues, "time", clock)
+        states = github_issues.IssueStates()
+        clock.monotonic = lambda: 100.0
+
+        assert states("acme/prompts#7") == "open"
+
+    @pytest.mark.parametrize(
+        ("out", "state"), [("open ", "open"), ("closed completed", "completed"), ("closed ", "closed"), ("", None)]
+    )
+    def test_maps_gh_output_to_a_state(self, monkeypatch: pytest.MonkeyPatch, out: str, state: str | None) -> None:
+        _issues(monkeypatch, n7=out)
+
+        assert github_issues.IssueStates()("acme/prompts#7") == state
 
 
 class TestResolveDoneTasks:

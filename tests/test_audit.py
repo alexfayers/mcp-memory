@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from mcp_memory import api, cli, server
+from mcp_memory import api, cli, github_issues, server
 from mcp_memory.audit import audit_graph, propose_plan
 from mcp_memory.models import Relation
 from mcp_memory.storage.pure.rows import hash_observation
@@ -633,6 +633,80 @@ class TestProposePlan:
         )
         (step,) = (s for s in self._plan(store, "proj") if s.get("tool") == "create_relations")
         assert (step["arguments"]["relations"][0]["target"], step["needs_review"]) == ("project/proj", False)  # type: ignore[index]
+
+
+def _stale_task(store: Storage, *, days: int = 200, provenance: str = "observed", text: str = "x") -> None:
+    task = {"name": "task/old", "entityType": "task", "observations": [text], "status": "planned"}
+    store.entities.create("proj", [task | {"provenance": provenance}])
+    with store.connection.transaction():
+        store.connection.write(f"UPDATE entities SET updated_at = datetime('now', '-{days} days')")
+
+
+def _review(store: Storage) -> list[dict[str, object]]:
+    return [s for s in propose_plan(store, audit_graph(store, "proj")) if s.get("action") == "review_stale_task"]
+
+
+class TestStalePlannedTasks:
+    def test_suggests_archiving_a_stale_planned_task(self, store: Storage) -> None:
+        _stale_task(store)
+
+        [step] = _review(store)
+        assert (step["entity"], step["suggest"], step["needs_review"]) == ("task/old", "archive", True)
+
+    def test_suggests_keeping_a_task_the_user_asked_for(self, store: Storage) -> None:
+        _stale_task(store, provenance="user")
+
+        assert [s["suggest"] for s in _review(store)] == ["keep"]
+
+    def test_suggests_keeping_an_upvoted_task(self, store: Storage) -> None:
+        _stale_task(store)
+        store.entities.vote("proj", "task/old", 1)
+
+        assert [s["suggest"] for s in _review(store)] == ["keep"]
+
+    @pytest.mark.parametrize(
+        ("state", "suggest"),
+        [
+            ("closed not_planned", "archive"),
+            ("closed completed", "resolve"),
+            ("open ", "keep"),
+            ("closed ", "keep"),
+            ("", "keep"),
+        ],
+    )
+    def test_suggests_by_the_state_of_the_issue_it_names(
+        self, store: Storage, monkeypatch: pytest.MonkeyPatch, state: str, suggest: str
+    ) -> None:
+        monkeypatch.setattr(github_issues, "_gh", lambda *_: state)
+        _stale_task(store, text="Tracked in acme/prompts#7.")
+
+        [step] = _review(store)
+        assert (step["suggest"], "acme/prompts#7" in cast("str", step["reason"])) == (suggest, True)
+
+    def test_keeps_a_user_task_without_reading_its_issue(self, store: Storage, monkeypatch: pytest.MonkeyPatch) -> None:
+        calls: list[tuple[str, ...]] = []
+        monkeypatch.setattr(github_issues, "_gh", lambda *args: calls.append(args) or "closed not_planned")
+        _stale_task(store, provenance="user", text="Tracked in acme/prompts#7.")
+
+        assert ([s["suggest"] for s in _review(store)], calls) == (["keep"], [])
+
+    def test_ignores_an_issue_after_a_reference_word(self, store: Storage, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(github_issues, "_gh", lambda *_: "open ")
+        _stale_task(store, text="See acme/prompts#7.")
+
+        assert [s["suggest"] for s in _review(store)] == ["archive"]
+
+    def test_skips_a_task_inside_the_planned_window(self, store: Storage) -> None:
+        _stale_task(store, days=100)
+
+        assert _review(store) == []
+
+    def test_skips_a_task_a_live_entity_relates_to(self, store: Storage) -> None:
+        _stale_task(store)
+        store.entities.create("proj", [{"name": "feature/f", "entityType": "feature", "observations": ["x"]}])
+        store.relations.create("proj", [Relation("feature/f", "task/old", "relates-to")])
+
+        assert _review(store) == []
 
 
 def _seed_labelled(store: Storage, *rows: tuple[str, str | None, str]) -> None:
