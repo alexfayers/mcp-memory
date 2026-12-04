@@ -8,6 +8,8 @@ import contextlib
 from dataclasses import dataclass, replace
 import functools
 import getpass
+from http import HTTPStatus
+import http.client
 from importlib.metadata import version
 import itertools
 import json
@@ -456,8 +458,13 @@ def _cmd_restart() -> None:
     print("Restarted mcp-memory service.")
 
 
-def _dream_api(path: str, body: dict[str, object] | None = None) -> dict[str, object]:
-    """Call the running server's dream API and return its JSON, exiting non-zero on refusal or no server."""
+def _dream_api(
+    path: str, body: dict[str, object] | None = None, *, refused: str = "dream not started"
+) -> dict[str, object]:
+    """Call the running server's dream API and return its JSON, exiting non-zero on refusal or no server.
+
+    A refusal prints ``refused`` and the server's reason. A server without the endpoint is reported as too old.
+    """
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage]
         f"{api_base()}/api/{path}",
@@ -469,8 +476,14 @@ def _dream_api(path: str, body: dict[str, object] | None = None) -> dict[str, ob
         with urllib.request.urlopen(request, timeout=_DREAM_API_TIMEOUT_SECONDS) as response:  # ruff: ignore[suspicious-url-open-usage]
             payload: dict[str, object] = json.load(response)
     except urllib.error.HTTPError as error:
-        reason = json.load(error).get("reason", error.reason)
-        print(f"Error: dream not started: {reason}", file=sys.stderr)
+        if error.code == HTTPStatus.NOT_FOUND:
+            print("Error: the running mcp-memory server is too old for this. Run mcp-memory restart.", file=sys.stderr)
+            sys.exit(1)
+        try:
+            reason = json.load(error).get("reason", error.reason)
+        except (ValueError, AttributeError, OSError, http.client.HTTPException):
+            reason = error.reason
+        print(f"Error: {refused}: {reason}", file=sys.stderr)
         sys.exit(1)
     except (urllib.error.URLError, OSError):
         print("Error: mcp-memory server is not running.", file=sys.stderr)
@@ -607,7 +620,7 @@ def _run_interactive_heavy_dream() -> None:
             signal.signal(signal.SIGINT, previous)
     finally:
         with contextlib.suppress(SystemExit):
-            _dream_api("dream/release", {"token": token})
+            _dream_api("dream/release", {"token": token}, refused="dream slot not released")
     if returncode:
         sys.exit(returncode)
 

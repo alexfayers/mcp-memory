@@ -136,6 +136,16 @@ class TestInteractiveHeavyDreamCommand:
         assert "-p" not in command
         assert "ask me whether it is done" in command[-1]
 
+    def test_asks_before_any_change_that_removes_data(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+        self._install(monkeypatch, tmp_path, "/bin/pi", None)
+
+        command = dream.interactive_heavy_dream_command()
+
+        assert command is not None
+        assert "list each change and wait for my yes. This overrides any checklist step." in command[-1]
+        assert "--all-projects --apply" not in command[-1]
+        assert "`mcp-memory utils audit --all-projects --propose-plan`" in command[-1]
+
     def test_falls_back_to_claude(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         self._install(monkeypatch, tmp_path, None, "/bin/claude")
 
@@ -919,6 +929,14 @@ class TestSpawnProgress:
         assert dream.claim_for_session(os.getpid())["started"]
 
         dream.release_session("not-the-token")
+
+        assert not dream._claim_dream()
+
+    @pytest.mark.parametrize("token", ["t\u00f6ken", "\ud800"])
+    def test_releasing_with_a_non_ascii_token_keeps_the_slot(self, token: str) -> None:
+        assert dream.claim_for_session(os.getpid())["started"]
+
+        dream.release_session(token)
 
         assert not dream._claim_dream()
 

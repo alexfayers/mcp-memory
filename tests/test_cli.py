@@ -1322,6 +1322,59 @@ class TestCmdDream:
         assert requests[-1].full_url.endswith("/api/dream/release")
         assert "Error: database backup failed: disk full" in capsys.readouterr().err
 
+    def test_heavy_on_a_terminal_with_an_old_server_says_to_restart_it(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        not_found = cli.urllib.error.HTTPError("http://x", 404, "Not Found", None, io.BytesIO(b"Not Found"))  # type: ignore[arg-type]
+        self._fake_urlopen(monkeypatch, not_found)
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        assert exit_info.value.code == 1
+        assert runs == []
+        assert "Error: the running mcp-memory server is too old for this. Run mcp-memory restart." in (
+            capsys.readouterr().err
+        )
+
+    def test_a_refusal_with_a_plain_text_body_prints_the_status_reason(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        error = cli.urllib.error.HTTPError(
+            "http://x",
+            500,
+            "Internal Server Error",
+            None,
+            io.BytesIO(b"Internal Server Error"),  # type: ignore[arg-type]
+        )
+        self._fake_urlopen(monkeypatch, error)
+
+        with pytest.raises(SystemExit) as exit_info:
+            cli._cmd_dream(argparse.Namespace(tier="light", detach=True))
+
+        assert exit_info.value.code == 1
+        assert "Error: dream not started: Internal Server Error" in capsys.readouterr().err
+
+    def test_heavy_on_a_terminal_with_a_refused_release_says_the_slot_was_not_freed(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        self._fake_terminal(monkeypatch, ["pi", "prompt"])
+        refused = cli.urllib.error.HTTPError(
+            "http://x",
+            400,
+            "Bad Request",
+            None,
+            io.BytesIO(json.dumps({"reason": "token is required"}).encode()),  # type: ignore[arg-type]
+        )
+        self._fake_urlopen(monkeypatch, {"started": True, "token": "t0k"}, refused)
+
+        cli._cmd_dream(argparse.Namespace(tier="heavy", detach=False))
+
+        err = capsys.readouterr().err
+        assert "Error: dream slot not released: token is required" in err
+        assert "dream not started" not in err
+
     def test_heavy_detached_on_a_terminal_still_uses_the_server_pass(self, monkeypatch: pytest.MonkeyPatch) -> None:
         runs = self._fake_terminal(monkeypatch, ["pi", "prompt"])
         requests = self._fake_urlopen(monkeypatch, {"started": True})

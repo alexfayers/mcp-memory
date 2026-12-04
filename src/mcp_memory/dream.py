@@ -174,9 +174,11 @@ _RULES_PRECEDENCE = (
 )
 _INTERACTIVE_HEAVY_DREAM_PROMPT = (
     "Run a heavy dream with me: audit and clean up the memory graph by the heavy-dream checklist in your system "
-    "prompt. First run `mcp-memory utils audit --all-projects --apply`, then work through the checklist. "
+    "prompt. First run `mcp-memory utils audit --all-projects --propose-plan`, then work through the checklist. "
     "You may move entities across scopes, change task status, write outcome summaries with edit_observation or "
     "add_observations, extract patterns into new entities, and check steering files against memory. "
+    "Before you change anything that already exists (delete, edit or trim, merge, move, status change, or the "
+    "audit's `--apply`), list each change and wait for my yes. This overrides any checklist step. "
     "For each open task with no commit or merged PR as evidence, ask me whether it is done before you change it."
 )
 # A ``--bare`` run reads Anthropic credentials only from ANTHROPIC_API_KEY.
@@ -1340,7 +1342,7 @@ def claim_for_session(pid: int) -> dict[str, object]:
 def release_session(token: str) -> None:
     """Free the single-flight slot if the session holding it claimed it with ``token``."""
     global _dream_running, _session_holder  # ruff: ignore[global-statement]
-    if _session_holder is not None and secrets.compare_digest(_session_holder[1], token):
+    if _session_holder is not None and token.isascii() and secrets.compare_digest(_session_holder[1], token):
         _session_holder = None
         _dream_running = False
 
