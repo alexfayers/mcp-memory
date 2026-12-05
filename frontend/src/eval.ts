@@ -28,5 +28,5 @@ function renderEval(d) {
 
 export async function fetchEval() {
   try { renderEval(await getJson("/api/eval")); }
-  catch (e) { /* transient poll failure; retry next tick */ }
+  catch { /* transient poll failure; retry next tick */ }
 }

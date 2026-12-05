@@ -5,7 +5,7 @@ uv_run := low + " " + if sibling_llm_prompts == "" { "uv run" } else { "uv run -
 @_default: lint ci
 
 [parallel]
-ci: lint-check dead-code-check duplicate-check naming-check type-check (test "-vv" "--cov=.") js-test js-check
+ci: lint-check dead-code-check duplicate-check naming-check type-check (test "-vv" "--cov=.") js-test js-check js-lint ascii-code file-length
 
 lint:
     {{uv_run}} ruff check --fix src/ tests/ scripts/
@@ -13,6 +13,33 @@ lint:
 
 lint-check:
     {{uv_run}} ruff check src/ tests/ scripts/
+
+# The excluded tests check non-ascii output on purpose.
+ascii-code:
+    git grep -nP '[^\x00-\x7f]' -- '*.py' '*.ts' '*.js' '*.mjs' ':!src/mcp_memory/static' ':!tests/eval/*compare_baseline.py' ':!tests/test_payload.py'; test $? -eq 1
+
+# Fails a changed file over max lines that is new or grew since the base (FILE_LENGTH_BASE, default origin/main).
+file-length max="400":
+    #!/usr/bin/env bash
+    base="${FILE_LENGTH_BASE:-origin/main}"
+    if ! git rev-parse -q --verify "$base^{commit}" > /dev/null; then
+        git fetch -q --depth 1 origin main || { echo "file-length: cannot read base $base" >&2; exit 1; }
+        base=FETCH_HEAD
+    fi
+    base="$(git merge-base HEAD "$base" 2> /dev/null || echo "$base")"
+    status=0
+    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
+        old="$path"
+        if [[ $kind == R* ]]; then IFS= read -r -d '' path; fi
+        lines="$(wc -l < "$path")"
+        [ "$lines" -gt {{max}} ] || continue
+        before="$(git show "$base:$old" 2> /dev/null | wc -l)"
+        if [ "$lines" -gt "$before" ]; then
+            echo "file-length: $path has $lines lines, over {{max}} and up from $before at the base" >&2
+            status=1
+        fi
+    done < <(git diff -z -M --name-status --diff-filter=d "$base" -- '*.py' '*.ts' '*.mjs' ':!src/mcp_memory/static')
+    exit "$status"
 
 dead-code-check:
     {{uv_run}} vulture
@@ -42,6 +69,9 @@ js-test:
 # Rebuild the committed visualiser bundle from frontend/src.
 js-build: _pnpm
     {{low}} pnpm build
+
+js-lint: _pnpm
+    {{low}} pnpm exec biome lint --error-on-warnings
 
 js-check: _pnpm
     {{low}} pnpm type-check

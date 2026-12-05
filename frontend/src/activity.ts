@@ -31,12 +31,12 @@ async function fetchActivity() {
     if (shouldRefetchGraph(data.events)) hooks.onWrite();
     for (const ev of data.events) {
       tally[ev.kind] = (tally[ev.kind] || 0) + 1;
-      ev.entities.forEach(name => hooks.onEntity(name, ev));
+      ev.entities.forEach(name => { hooks.onEntity(name, ev); });
       addToFeed(ev);
     }
     hooks.onEvents(data.events);
     renderTally();
-  } catch (e) { /* transient poll failure; retry next tick */ }
+  } catch { /* transient poll failure; retry next tick */ }
 }
 
 async function primeActivity() {
@@ -48,7 +48,7 @@ async function primeActivity() {
       addToFeed(ev);
     }
     renderTally();
-  } catch (e) { /* leave lastSeq at 0; first poll will catch up */ }
+  } catch { /* leave lastSeq at 0; first poll will catch up */ }
   setInterval(fetchActivity, 800);
 }
 

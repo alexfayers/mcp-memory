@@ -3897,7 +3897,7 @@
     try {
       const route = slash < 0 ? { project: decodeURIComponent(body), name: "" } : { project: decodeURIComponent(body.slice(0, slash)), name: decodeURIComponent(body.slice(slash + 1)) };
       return map2 ? { ...route, map: map2 } : route;
-    } catch (e) {
+    } catch {
       return { project: "", name: "" };
     }
   };
@@ -3997,12 +3997,14 @@
       if (shouldRefetchGraph(data.events)) hooks.onWrite();
       for (const ev of data.events) {
         tally[ev.kind] = (tally[ev.kind] || 0) + 1;
-        ev.entities.forEach((name) => hooks.onEntity(name, ev));
+        ev.entities.forEach((name) => {
+          hooks.onEntity(name, ev);
+        });
         addToFeed(ev);
       }
       hooks.onEvents(data.events);
       renderTally();
-    } catch (e) {
+    } catch {
     }
   }
   async function primeActivity() {
@@ -4014,7 +4016,7 @@
         addToFeed(ev);
       }
       renderTally();
-    } catch (e) {
+    } catch {
     }
     setInterval(fetchActivity, 800);
   }
@@ -4027,7 +4029,7 @@
 
   // frontend/src/dream.ts
   function tierLine(name, cfg, idleSeconds) {
-    if (!cfg || !cfg.enabled) return "";
+    if (!cfg?.enabled) return "";
     const label = name.charAt(0).toUpperCase() + name.slice(1);
     const remaining = cfg.idle_threshold_seconds - idleSeconds;
     const idleState = remaining <= 0 ? "idle window open" : `~${formatDuration(remaining)} to idle`;
@@ -4049,7 +4051,7 @@
   var dreamAction = (op) => DREAM_ACTIONS[op.action] || { label: "demoted", mark: "-1" };
   function renderDream(d) {
     const tiers = d.tiers || {};
-    const anyEnabled = d.available && Object.values(tiers).some((c2) => c2 && c2.enabled);
+    const anyEnabled = d.available && Object.values(tiers).some((c2) => c2?.enabled);
     const head = document.getElementById("dream-head");
     head.classList.toggle("on", !!anyEnabled);
     head.classList.toggle("running", !!d.running);
@@ -4057,8 +4059,8 @@
     document.getElementById("dream-idle").textContent = d.running ? `${d.running} running` : `idle ${formatDuration(d.idle_seconds)}`;
     const body = document.getElementById("dream-body");
     const lines = [];
-    const lightEnabled = !!(tiers.light && tiers.light.enabled);
-    const heavyEnabled = !!(tiers.heavy && tiers.heavy.enabled);
+    const lightEnabled = !!tiers.light?.enabled;
+    const heavyEnabled = !!tiers.heavy?.enabled;
     const lightButton = document.getElementById("dream-run-light");
     const heavyButton = document.getElementById("dream-run-heavy");
     lightButton.disabled = !lightEnabled;
@@ -4111,7 +4113,7 @@
       if (shouldRefetchGraph([], lastPassTs, passTs)) hooks2.onPassChanged();
       lastPassTs = passTs;
       renderDream(d);
-    } catch (e) {
+    } catch {
     }
   }
   document.getElementById("dream-body").onclick = (e) => {
@@ -4122,18 +4124,24 @@
   async function triggerDream(tier) {
     const msg = document.getElementById("dream-action-msg");
     msg.textContent = "";
-    dreamButtons.forEach((b) => b.disabled = true);
+    dreamButtons.forEach((b) => {
+      b.disabled = true;
+    });
     try {
       const { body: data } = await postJson("/api/dream/trigger", { tier });
       if (!data.started) msg.textContent = data.reason || "could not start";
       await fetchDream();
-    } catch (e) {
+    } catch {
       msg.textContent = "could not start";
     } finally {
-      dreamButtons.forEach((b) => b.disabled = false);
+      dreamButtons.forEach((b) => {
+        b.disabled = false;
+      });
     }
   }
-  dreamButtons.forEach((b) => b.onclick = () => triggerDream(b.dataset.tier));
+  dreamButtons.forEach((b) => {
+    b.onclick = () => triggerDream(b.dataset.tier);
+  });
   var hooks2;
   function initDream(dreamHooks) {
     hooks2 = dreamHooks;
@@ -4169,7 +4177,7 @@
   async function fetchEval() {
     try {
       renderEval(await getJson("/api/eval"));
-    } catch (e) {
+    } catch {
     }
   }
 
@@ -5902,7 +5910,7 @@
   async function fetchUsageTrend() {
     try {
       renderUsageTrend(await getJson("/api/usage-trend"));
-    } catch (e) {
+    } catch {
     }
   }
 
@@ -6027,7 +6035,7 @@
       const live = nodes.find((n) => n.id === nodeKey(project, name));
       if (live) live.vote_score = data.vote_score;
       renderVotes(data.vote_score);
-    } catch (e) {
+    } catch {
     } finally {
       up.disabled = down.disabled = false;
     }
@@ -6049,7 +6057,9 @@
   async function castObservationVote(hash, vote, btns) {
     if (!panelDatum) return;
     const d = panelDatum, { project, name } = d;
-    btns.forEach((b) => b.disabled = true);
+    btns.forEach((b) => {
+      b.disabled = true;
+    });
     try {
       const { ok, body: data } = await postJson("/api/vote-observation", { project, name, observationHash: hash, vote });
       if (!ok) return;
@@ -6058,16 +6068,20 @@
         if (o.content_hash === hash) o.vote_score = data.vote_score;
       });
       if (panelDatum === d) renderObservations(d);
-    } catch (e) {
+    } catch {
     } finally {
-      btns.forEach((b) => b.disabled = false);
+      btns.forEach((b) => {
+        b.disabled = false;
+      });
     }
   }
   async function castObservationMerge(targetHash, btns) {
     if (!panelDatum || !mergeSource) return;
     const d = panelDatum, { project, name } = d;
     const sourceHash = mergeSource;
-    btns.forEach((b) => b.disabled = true);
+    btns.forEach((b) => {
+      b.disabled = true;
+    });
     try {
       const { ok } = await postJson("/api/merge-observation", { project, name, sourceHash, targetHash });
       if (!ok) return;
@@ -6077,16 +6091,18 @@
         mergeSource = null;
         renderObservations(d);
       }
-    } catch (e) {
+    } catch {
     } finally {
-      btns.forEach((b) => b.disabled = false);
+      btns.forEach((b) => {
+        b.disabled = false;
+      });
     }
   }
   var pathsByProject = {};
   async function loadProjectPaths() {
     try {
       pathsByProject = await getJson("/api/project-paths");
-    } catch (e) {
+    } catch {
       pathsByProject = {};
     }
     updateControlsPath();
@@ -6169,7 +6185,10 @@
   function forceCollideApart(componentGap) {
     let nodes2, radius, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
     const prepare = (q) => {
-      if (q.data) return q.r = radii[q.data.index];
+      if (q.data) {
+        q.r = radii[q.data.index];
+        return q.r;
+      }
       q.r = 0;
       for (let i = 0; i < 4; ++i) if (q[i] && q[i].r > q.r) q.r = q[i].r;
     };
@@ -6216,7 +6235,10 @@
     force.initialize = (n) => {
       nodes2 = n;
     };
-    force.radius = (f) => (radius = f, force);
+    force.radius = (f) => {
+      radius = f;
+      return force;
+    };
     force.components = (ns, ls) => {
       const index2 = new Map(ns.map((d, i) => [d.id, i])), parent = ns.map((_, i) => i);
       const root2 = (i) => {
@@ -6233,7 +6255,9 @@
         d.component = ids.get(r);
       });
       size = new Float64Array(ids.size);
-      ns.forEach((d) => size[d.component]++);
+      ns.forEach((d) => {
+        size[d.component]++;
+      });
       push = new Float64Array(2 * ids.size);
       return force;
     };
@@ -6350,7 +6374,9 @@
     const chip = e.target.closest(".chip");
     if (!chip) return;
     egoHops = Number(chip.dataset.hops);
-    document.querySelectorAll("#ego-hops .chip").forEach((c2) => c2.setAttribute("aria-pressed", String(c2 === chip)));
+    document.querySelectorAll("#ego-hops .chip").forEach((c2) => {
+      c2.setAttribute("aria-pressed", String(c2 === chip));
+    });
     if (panelDatum) drawEgo(panelDatum);
   };
   function closePanel() {
@@ -6403,12 +6429,14 @@
     };
     const pick = (candidates, max) => {
       const out = [];
-      [true, false].forEach((wasHeld) => candidates.forEach((d) => {
-        if (heldLabels.has(d.id) !== wasHeld || out.length >= max || !fits(d)) return;
-        const key = bucket(d.x, d.y);
-        placed.set(key, (placed.get(key) || []).concat(d));
-        out.push(d);
-      }));
+      [true, false].forEach((wasHeld) => {
+        candidates.forEach((d) => {
+          if (heldLabels.has(d.id) !== wasHeld || out.length >= max || !fits(d)) return;
+          const key = bucket(d.x, d.y);
+          placed.set(key, (placed.get(key) || []).concat(d));
+          out.push(d);
+        });
+      });
       return out;
     };
     const inView = labelOrder.filter((d) => !outcode(d.x, d.y)), isProject = (d) => d.entity_type === "project";
@@ -6654,7 +6682,7 @@
       if (d.obsVersion !== version) return;
       d.observations = observations;
       if (panelDatum === d) renderObservations(d);
-    } catch (e) {
+    } catch {
     }
   }
   function renderObservations(d) {
@@ -6777,7 +6805,9 @@
     const colour = KIND_COLOURS[ev.kind] || fallbackColour;
     if (!nodeSel) return;
     if (canvasMode) {
-      nodes.filter((d) => eventMatchesNode(d, ev, name)).forEach((d) => canvasPulses.push({ d, colour, start: performance.now() }));
+      nodes.filter((d) => eventMatchesNode(d, ev, name)).forEach((d) => {
+        canvasPulses.push({ d, colour, start: performance.now() });
+      });
       if (!pulseFrameId) pulseFrameId = requestAnimationFrame(pulseFrame);
       return;
     }
@@ -6886,7 +6916,9 @@
     if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
   };
   document.getElementById("clear-facets").onclick = () => {
-    document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach((c2) => c2.setAttribute("aria-pressed", "false"));
+    document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach((c2) => {
+      c2.setAttribute("aria-pressed", "false");
+    });
     listLimit = LIST_PAGE;
     if (shownProject) location.hash = routeTo("");
     else renderList();
@@ -6906,7 +6938,7 @@
     const route = parseRoute(location.hash);
     const shown = listRows.slice(0, listLimit), selected = shown.findIndex((h) => h.project === route.project && h.name === route.name);
     document.getElementById("entity-list").innerHTML = shown.map((h, i) => {
-      const snip = searching && h.observations && h.observations[0] ? `<span class="snip">${escapeHtml(h.observations[0].content)}</span>` : "";
+      const snip = searching && h.observations?.[0] ? `<span class="snip">${escapeHtml(h.observations[0].content)}</span>` : "";
       const sub = [h.entity_type, h.project, h.status].filter(Boolean).join(" · ");
       return `<li role="option" tabindex="${i === Math.max(selected, 0) ? 0 : -1}" aria-selected="${i === selected}" data-project="${escapeHtml(h.project)}" data-name="${escapeHtml(h.name)}">` + (h.rank ? `<span class="rank">${h.rank}</span>` : "") + `<span class="nm">${escapeHtml(h.name)}</span><span class="sub">${escapeHtml(sub)}</span>${snip}</li>`;
     }).join("");
@@ -6938,7 +6970,7 @@
     try {
       const { entities } = await getJson("/api/search?" + params);
       if (seq === searchSeq) renderResults(entities);
-    } catch (e) {
+    } catch {
     }
   }
   document.getElementById("search").oninput = () => {
@@ -6950,7 +6982,7 @@
     const row = e.target.closest("li");
     if (row) location.hash = routeTo(row.dataset.project, row.dataset.name);
   };
-  var findEntity = (project, name) => mapView && nodes.find((n) => n.id === nodeKey(project, name)) || currentData && currentData.entities.find((e) => e.project === project && e.name === name);
+  var findEntity = (project, name) => mapView && nodes.find((n) => n.id === nodeKey(project, name)) || currentData?.entities.find((e) => e.project === project && e.name === name);
   function applyRoute() {
     const { project, name, map: map2 } = parseRoute(location.hash);
     setView(!!map2);
@@ -7012,7 +7044,9 @@
       e.preventDefault();
       const items = listItems(), next = moveSelection(items.indexOf(target), e.key === "ArrowDown" ? 1 : -1, items.length);
       if (next >= 0) {
-        items.forEach((item, i) => item.tabIndex = i === next ? 0 : -1);
+        items.forEach((item, i) => {
+          item.tabIndex = i === next ? 0 : -1;
+        });
         items[next].focus();
       }
     } else if (e.key === "Enter" && target.matches("#entity-list li")) {

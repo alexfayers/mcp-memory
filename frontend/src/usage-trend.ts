@@ -47,5 +47,5 @@ function renderUsageTrend(d) {
 export async function fetchUsageTrend() {
   try {
     renderUsageTrend(await getJson("/api/usage-trend"));
-  } catch (e) { /* transient poll failure; retry next tick */ }
+  } catch { /* transient poll failure; retry next tick */ }
 }
