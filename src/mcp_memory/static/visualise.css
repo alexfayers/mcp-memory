@@ -2641,7 +2641,8 @@ input:not([type=checkbox], [type=radio]) {
   width: 100%;
   height: auto;
   font-size: 17px;
-  padding: 12px 16px;
+  padding-block: 12px;
+  padding-inline-end: 16px;
   border-radius: 8px;
 }
 #entity-list li {
