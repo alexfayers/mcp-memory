@@ -270,8 +270,16 @@ def _compare_dumps(base_path: Path, head_path: Path, allow_drop: bool) -> None:
     base, head = (json.loads(path.read_text(encoding="utf-8")) for path in (base_path, head_path))
     pooled_base, pooled_head = Run({}, []), Run({}, [])
     pooled_index = 0.0
-    for name in sorted(base.keys() & head.keys()):
-        shared = base[name]["scores"].keys() & head[name]["scores"].keys()
+    datasets = base.keys() & head.keys()
+    if not datasets:
+        raise SystemExit("no dataset is in both dumps")
+    for name in sorted(base.keys() ^ head.keys()):
+        print(f"skipped {name}: only in one dump")
+    for name in sorted(datasets):
+        base_queries, head_queries = base[name]["scores"].keys(), head[name]["scores"].keys()
+        shared = base_queries & head_queries
+        if skipped := sorted(base_queries ^ head_queries):
+            print(f"skipped {name} queries only in one dump: {', '.join(skipped)}")
         runs = [Run({q: tuple(d[name]["scores"][q]) for q in shared}, d[name]["millis"]) for d in (base, head)]
         print(_line(name, _paired(*runs, head[name]["index_seconds"])))
         _pool(pooled_base, name, runs[0])

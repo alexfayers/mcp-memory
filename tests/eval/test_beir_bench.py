@@ -105,6 +105,32 @@ def test_compare_dumps_fails_when_pooled_ndcg_drops(tmp_path: Path, capsys: pyte
     assert "toy" in capsys.readouterr().out
 
 
+def test_compare_dumps_names_the_datasets_and_queries_it_skips(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write_dump(tmp_path / "base.json", [1.0] * 20)
+    base = json.loads((tmp_path / "base.json").read_text())
+    base["extra"] = base["toy"]
+    base["toy"]["scores"]["q-gone"] = [1.0, 1.0, 1.0]
+    (tmp_path / "base.json").write_text(json.dumps(base), encoding="utf-8")
+    head = _write_dump(tmp_path / "head.json", [1.0] * 20)
+
+    main(["--compare", str(tmp_path / "base.json"), head])
+
+    out = capsys.readouterr().out
+    assert "extra" in out
+    assert "q-gone" in out
+
+
+def test_compare_dumps_fails_when_no_dataset_is_shared(tmp_path: Path) -> None:
+    base = _write_dump(tmp_path / "base.json", [1.0] * 20)
+    head = tmp_path / "head.json"
+    head.write_text(json.dumps({"other": json.loads((tmp_path / "base.json").read_text())["toy"]}), encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="no dataset"):
+        main(["--compare", base, str(head)])
+
+
 def test_compare_dumps_passes_an_accepted_drop_or_a_gain(tmp_path: Path) -> None:
     base = _write_dump(tmp_path / "base.json", [0.5] * 20)
     head = _write_dump(tmp_path / "head.json", [1.0] * 20)
