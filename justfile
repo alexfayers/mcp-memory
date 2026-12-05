@@ -1,5 +1,6 @@
+low := `command -v nice > /dev/null && echo "nice -n 10"`
 sibling_llm_prompts := `d="$(dirname "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")")/llm-prompts"; [ -d "$d" ] && printf %s "$d"; true`
-uv_run := if sibling_llm_prompts == "" { "uv run" } else { "uv run --with-editable " + quote(sibling_llm_prompts) }
+uv_run := low + " " + if sibling_llm_prompts == "" { "uv run" } else { "uv run --with-editable " + quote(sibling_llm_prompts) }
 
 @_default: lint ci
 
@@ -26,18 +27,18 @@ test *args:
     {{uv_run}} pytest {{args}}
 
 js-test:
-    node --test tests/js/*.test.mjs
+    {{low}} node --test tests/js/*.test.mjs
 
 @_pnpm:
     pnpm install --frozen-lockfile
 
 # Rebuild the committed visualiser bundle from frontend/src.
 js-build: _pnpm
-    pnpm build
+    {{low}} pnpm build
 
 js-check: _pnpm
-    pnpm type-check
-    pnpm --silent bundle | cmp -s - src/mcp_memory/static/visualise.js || { echo "js-check: src/mcp_memory/static/visualise.js is stale, run just js-build" >&2; exit 1; }
+    {{low}} pnpm type-check
+    {{low}} pnpm --silent bundle | cmp -s - src/mcp_memory/static/visualise.js || { echo "js-check: src/mcp_memory/static/visualise.js is stale, run just js-build" >&2; exit 1; }
 
 measure-visualise *args:
     uv run scripts/measure_visualise.py {{args}}
