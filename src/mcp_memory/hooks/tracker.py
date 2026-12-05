@@ -43,6 +43,7 @@ class _ContextState:
     flags: list[str] = field(default_factory=list)
     scope_blocked: list[str] = field(default_factory=list)
     seen: dict[str, list[str]] = field(default_factory=dict)
+    prompt: str = ""
 
 
 def _context_store() -> PluginStateStore[_ContextState]:
@@ -227,5 +228,24 @@ def take_unseen(task_id: str, name: str, items: list[str], limit: int) -> list[s
         if taken:
             state.seen[name] = [*seen, *taken]
         return taken
+
+    return _context_store().update(task_id, take)
+
+
+def stash_prompt(task_id: str, prompt: str) -> None:
+    """Keep the user's latest prompt until the turn ends."""
+
+    def keep(state: _ContextState) -> None:
+        state.prompt = prompt
+
+    _context_store().update(task_id, keep)
+
+
+def take_prompt(task_id: str) -> str:
+    """Return the stashed prompt and forget it."""
+
+    def take(state: _ContextState) -> str:
+        prompt, state.prompt = state.prompt, ""
+        return prompt
 
     return _context_store().update(task_id, take)

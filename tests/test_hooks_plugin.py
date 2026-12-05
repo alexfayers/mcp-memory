@@ -2568,3 +2568,57 @@ class TestSurfaceRelevant:
     def test_an_unreachable_server_surfaces_nothing(self) -> None:
         with patch("mcp_memory.hooks.recall.api_client.call", side_effect=api_client.ApiError):
             assert surface("t1", "visualise rebuild", ["proj"]) is None
+
+
+class TestCaptureTurn:
+    @pytest.fixture(autouse=True)
+    def _claude_code(self) -> Iterator[None]:
+        with patch("cline_hooks.core.protocol._active_protocol", ClaudeCodeProtocol()):
+            yield
+
+    @staticmethod
+    def _transcript(tmp_path: Path, reply: str) -> str:
+        path = tmp_path / "transcript.jsonl"
+        turn = {"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}}
+        path.write_text(json.dumps(turn) + "\n")
+        return str(path)
+
+    def _finish_turn(
+        self, plugin: MemoryPlugin, tmp_path: Path, *, prompt: str = "why?", reply: str = "because", **stop: object
+    ) -> None:
+        set_scope("t1", "proj")
+        plugin.on_hook("UserPromptSubmit", task_id="t1", message=prompt)
+        plugin.on_hook("Stop", task_id="t1", transcript_path=self._transcript(tmp_path, reply), **stop)
+
+    def test_stop_sends_the_prompt_and_reply(
+        self, live_plugin: MemoryPlugin, tmp_path: Path, api: FakeApi, settings: Callable[..., None]
+    ) -> None:
+        settings(capture_enabled=True)
+        api.results["capture-turn"] = {"stored": True}
+        self._finish_turn(live_plugin, tmp_path)
+        assert ("capture-turn", {"project": "proj", "prompt": "why?", "reply": "because"}) in api.calls
+
+    @pytest.mark.parametrize(
+        ("enabled", "prompt", "reply", "stop"),
+        [
+            pytest.param(False, "why?", "because", {}, id="flag-off"),
+            pytest.param(True, "  ", "because", {}, id="empty-prompt"),
+            pytest.param(True, "why?", " ", {}, id="empty-reply"),
+            pytest.param(True, "why?", "because", {"agent_id": "sub1"}, id="subagent"),
+            pytest.param(True, "why?", "because", {"agent_type": "Explore"}, id="exempt"),
+        ],
+    )
+    def test_stop_sends_nothing_for_a_turn_that_is_not_captured(
+        self,
+        live_plugin: MemoryPlugin,
+        tmp_path: Path,
+        api: FakeApi,
+        settings: Callable[..., None],
+        enabled: bool,
+        prompt: str,
+        reply: str,
+        stop: dict[str, str],
+    ) -> None:
+        settings(capture_enabled=enabled)
+        self._finish_turn(live_plugin, tmp_path, prompt=prompt, reply=reply, **stop)
+        assert "capture-turn" not in [op for op, _ in api.calls]
