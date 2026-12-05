@@ -31,7 +31,7 @@ async function fetchActivity() {
     if (shouldRefetchGraph(data.events)) hooks.onWrite();
     for (const ev of data.events) {
       tally[ev.kind] = (tally[ev.kind] || 0) + 1;
-      ev.entities.forEach(name => { hooks.onEntity(name, ev); });
+      for (const name of ev.entities) hooks.onEntity(name, ev);
       addToFeed(ev);
     }
     hooks.onEvents(data.events);

@@ -112,15 +112,15 @@ const dreamButtons = [...document.querySelectorAll<HTMLButtonElement>("#dream-ac
 async function triggerDream(tier) {
   const msg = document.getElementById("dream-action-msg");
   msg.textContent = "";
-  dreamButtons.forEach(b => { b.disabled = true; });
+  for (const b of dreamButtons) b.disabled = true;
   try {
     const { body: data } = await postJson("/api/dream/trigger", { tier });
     if (!data.started) msg.textContent = data.reason || "could not start";
     await fetchDream();  // reflect the running state immediately
   } catch { msg.textContent = "could not start"; }
-  finally { dreamButtons.forEach(b => { b.disabled = false; }); }
+  finally { for (const b of dreamButtons) b.disabled = false; }
 }
-dreamButtons.forEach(b => { b.onclick = () => triggerDream(b.dataset.tier); });
+for (const b of dreamButtons) b.onclick = () => triggerDream(b.dataset.tier);
 
 export interface DreamHooks { onPassChanged(): void; onSelect(project: string, name: string): void }
 let hooks: DreamHooks;

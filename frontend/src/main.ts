@@ -113,7 +113,7 @@ const touchObservations = d => d.obsVersion = (d.obsVersion || 0) + 1;
 async function castObservationVote(hash, vote, btns) {
   if (!panelDatum) return;
   const d = panelDatum, { project, name } = d;
-  btns.forEach(b => { b.disabled = true; });
+  for (const b of btns) b.disabled = true;
   try {
     const { ok, body: data } = await postJson("/api/vote-observation", { project, name, observationHash: hash, vote });
     if (!ok) return;
@@ -121,14 +121,14 @@ async function castObservationVote(hash, vote, btns) {
     (d.observations || []).forEach(o => { if (o.content_hash === hash) o.vote_score = data.vote_score; });
     if (panelDatum === d) renderObservations(d);
   } catch { /* transient; leave display unchanged */ }
-  finally { btns.forEach(b => { b.disabled = false; }); }
+  finally { for (const b of btns) b.disabled = false; }
 }
 
 async function castObservationMerge(targetHash, btns) {
   if (!panelDatum || !mergeSource) return;
   const d = panelDatum, { project, name } = d;
   const sourceHash = mergeSource;
-  btns.forEach(b => { b.disabled = true; });
+  for (const b of btns) b.disabled = true;
   try {
     const { ok } = await postJson("/api/merge-observation", { project, name, sourceHash, targetHash });
     if (!ok) return;
@@ -136,7 +136,7 @@ async function castObservationMerge(targetHash, btns) {
     d.observations = (d.observations || []).filter(o => o.content_hash !== sourceHash);
     if (panelDatum === d) { mergeSource = null; renderObservations(d); }
   } catch { /* transient; leave display unchanged */ }
-  finally { btns.forEach(b => { b.disabled = false; }); }
+  finally { for (const b of btns) b.disabled = false; }
 }
 
 let pathsByProject = {};
@@ -222,8 +222,7 @@ const nodeRadius = d => 5 + Math.min((relCount.get(d.id) || 0) * 2, NODE_RADIUS_
 function forceCollideApart(componentGap) {
   let nodes: any[], radius: (d: any) => number, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
   const prepare = q => {
-    if (q.data) { q.r = radii[q.data.index]; return q.r; }
-    q.r = 0;
+    q.r = q.data ? radii[q.data.index] : 0;
     for (let i = 0; i < 4; ++i) if (q[i] && q[i].r > q.r) q.r = q[i].r;
   };
   function force() {
@@ -258,14 +257,15 @@ function forceCollideApart(componentGap) {
     for (const node of nodes) { node.vx += push[2 * node.component] / size[node.component]; node.vy += push[2 * node.component + 1] / size[node.component]; }
   }
   force.initialize = n => { nodes = n; };
-  force.radius = f => { radius = f; return force; };
+  // biome-ignore lint/complexity/noCommaOperator lint/suspicious/noAssignInExpressions: d3 setters assign and return the force
+  force.radius = f => (radius = f, force);
   force.components = (ns, ls) => {
     const index = new Map(ns.map((d, i) => [d.id, i])), parent = ns.map((_, i) => i);
     const root = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
     ls.forEach(l => { parent[root(index.get(l.source.id ?? l.source))] = root(index.get(l.target.id ?? l.target)); });
     const ids = new Map();
     ns.forEach((d, i) => { const r = root(i); if (!ids.has(r)) ids.set(r, ids.size); d.component = ids.get(r); });
-    size = new Float64Array(ids.size); ns.forEach(d => { size[d.component]++; });
+    size = new Float64Array(ids.size); for (const d of ns) size[d.component]++;
     push = new Float64Array(2 * ids.size);
     return force;
   };
@@ -401,7 +401,7 @@ document.getElementById("ego-hops").onclick = e => {
   const chip = (e.target as Element).closest<HTMLElement>(".chip");
   if (!chip) return;
   egoHops = Number(chip.dataset.hops);
-  document.querySelectorAll("#ego-hops .chip").forEach(c => { c.setAttribute("aria-pressed", String(c === chip)); });
+  for (const c of document.querySelectorAll("#ego-hops .chip")) c.setAttribute("aria-pressed", String(c === chip));
   if (panelDatum) drawEgo(panelDatum);
 };
 
@@ -454,11 +454,11 @@ function labelledNodes(outcode) {
   };
   const pick = (candidates, max) => {
     const out = [];
-    [true, false].forEach(wasHeld => { candidates.forEach(d => {
+    for (const wasHeld of [true, false]) candidates.forEach(d => {
       if (heldLabels.has(d.id) !== wasHeld || out.length >= max || !fits(d)) return;
       const key = bucket(d.x, d.y);
       placed.set(key, (placed.get(key) || []).concat(d)); out.push(d);
-    }); });
+    });
     return out;
   };
   const inView = labelOrder.filter(d => !outcode(d.x, d.y)), isProject = d => d.entity_type === "project";
@@ -775,7 +775,7 @@ function pulseNode(name, ev) {
   const colour = KIND_COLOURS[ev.kind] || fallbackColour;
   if (!nodeSel) return;
   if (canvasMode) {
-    nodes.filter(d => eventMatchesNode(d, ev, name)).forEach(d => { canvasPulses.push({ d, colour, start: performance.now() }); });
+    for (const d of nodes.filter(d => eventMatchesNode(d, ev, name))) canvasPulses.push({ d, colour, start: performance.now() });
     if (!pulseFrameId) pulseFrameId = requestAnimationFrame(pulseFrame);
     return;
   }
@@ -890,7 +890,7 @@ document.getElementById("project-chips").onclick = e => {
   if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
 };
 document.getElementById("clear-facets").onclick = () => {
-  document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach(c => { c.setAttribute("aria-pressed", "false"); });
+  for (const c of document.querySelectorAll('#facets .chip[aria-pressed="true"]')) c.setAttribute("aria-pressed", "false");
   listLimit = LIST_PAGE;
   if (shownProject) location.hash = routeTo(""); else renderList();
 };
@@ -1002,7 +1002,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     const items = listItems(), next = moveSelection(items.indexOf(target), e.key === "ArrowDown" ? 1 : -1, items.length);
-    if (next >= 0) { items.forEach((item, i) => { item.tabIndex = i === next ? 0 : -1; }); items[next].focus(); }
+    if (next >= 0) { for (const [i, item] of items.entries()) item.tabIndex = i === next ? 0 : -1; items[next].focus(); }
   } else if (e.key === "Enter" && target.matches("#entity-list li")) {
     location.hash = routeTo(target.dataset.project, target.dataset.name);
   }

@@ -3997,9 +3997,7 @@
       if (shouldRefetchGraph(data.events)) hooks.onWrite();
       for (const ev of data.events) {
         tally[ev.kind] = (tally[ev.kind] || 0) + 1;
-        ev.entities.forEach((name) => {
-          hooks.onEntity(name, ev);
-        });
+        for (const name of ev.entities) hooks.onEntity(name, ev);
         addToFeed(ev);
       }
       hooks.onEvents(data.events);
@@ -4124,9 +4122,7 @@
   async function triggerDream(tier) {
     const msg = document.getElementById("dream-action-msg");
     msg.textContent = "";
-    dreamButtons.forEach((b) => {
-      b.disabled = true;
-    });
+    for (const b of dreamButtons) b.disabled = true;
     try {
       const { body: data } = await postJson("/api/dream/trigger", { tier });
       if (!data.started) msg.textContent = data.reason || "could not start";
@@ -4134,14 +4130,10 @@
     } catch {
       msg.textContent = "could not start";
     } finally {
-      dreamButtons.forEach((b) => {
-        b.disabled = false;
-      });
+      for (const b of dreamButtons) b.disabled = false;
     }
   }
-  dreamButtons.forEach((b) => {
-    b.onclick = () => triggerDream(b.dataset.tier);
-  });
+  for (const b of dreamButtons) b.onclick = () => triggerDream(b.dataset.tier);
   var hooks2;
   function initDream(dreamHooks) {
     hooks2 = dreamHooks;
@@ -6057,9 +6049,7 @@
   async function castObservationVote(hash, vote, btns) {
     if (!panelDatum) return;
     const d = panelDatum, { project, name } = d;
-    btns.forEach((b) => {
-      b.disabled = true;
-    });
+    for (const b of btns) b.disabled = true;
     try {
       const { ok, body: data } = await postJson("/api/vote-observation", { project, name, observationHash: hash, vote });
       if (!ok) return;
@@ -6070,18 +6060,14 @@
       if (panelDatum === d) renderObservations(d);
     } catch {
     } finally {
-      btns.forEach((b) => {
-        b.disabled = false;
-      });
+      for (const b of btns) b.disabled = false;
     }
   }
   async function castObservationMerge(targetHash, btns) {
     if (!panelDatum || !mergeSource) return;
     const d = panelDatum, { project, name } = d;
     const sourceHash = mergeSource;
-    btns.forEach((b) => {
-      b.disabled = true;
-    });
+    for (const b of btns) b.disabled = true;
     try {
       const { ok } = await postJson("/api/merge-observation", { project, name, sourceHash, targetHash });
       if (!ok) return;
@@ -6093,9 +6079,7 @@
       }
     } catch {
     } finally {
-      btns.forEach((b) => {
-        b.disabled = false;
-      });
+      for (const b of btns) b.disabled = false;
     }
   }
   var pathsByProject = {};
@@ -6185,11 +6169,7 @@
   function forceCollideApart(componentGap) {
     let nodes2, radius, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
     const prepare = (q) => {
-      if (q.data) {
-        q.r = radii[q.data.index];
-        return q.r;
-      }
-      q.r = 0;
+      q.r = q.data ? radii[q.data.index] : 0;
       for (let i = 0; i < 4; ++i) if (q[i] && q[i].r > q.r) q.r = q[i].r;
     };
     function force() {
@@ -6235,10 +6215,7 @@
     force.initialize = (n) => {
       nodes2 = n;
     };
-    force.radius = (f) => {
-      radius = f;
-      return force;
-    };
+    force.radius = (f) => (radius = f, force);
     force.components = (ns, ls) => {
       const index2 = new Map(ns.map((d, i) => [d.id, i])), parent = ns.map((_, i) => i);
       const root2 = (i) => {
@@ -6255,9 +6232,7 @@
         d.component = ids.get(r);
       });
       size = new Float64Array(ids.size);
-      ns.forEach((d) => {
-        size[d.component]++;
-      });
+      for (const d of ns) size[d.component]++;
       push = new Float64Array(2 * ids.size);
       return force;
     };
@@ -6374,9 +6349,7 @@
     const chip = e.target.closest(".chip");
     if (!chip) return;
     egoHops = Number(chip.dataset.hops);
-    document.querySelectorAll("#ego-hops .chip").forEach((c2) => {
-      c2.setAttribute("aria-pressed", String(c2 === chip));
-    });
+    for (const c2 of document.querySelectorAll("#ego-hops .chip")) c2.setAttribute("aria-pressed", String(c2 === chip));
     if (panelDatum) drawEgo(panelDatum);
   };
   function closePanel() {
@@ -6429,13 +6402,11 @@
     };
     const pick = (candidates, max) => {
       const out = [];
-      [true, false].forEach((wasHeld) => {
-        candidates.forEach((d) => {
-          if (heldLabels.has(d.id) !== wasHeld || out.length >= max || !fits(d)) return;
-          const key = bucket(d.x, d.y);
-          placed.set(key, (placed.get(key) || []).concat(d));
-          out.push(d);
-        });
+      for (const wasHeld of [true, false]) candidates.forEach((d) => {
+        if (heldLabels.has(d.id) !== wasHeld || out.length >= max || !fits(d)) return;
+        const key = bucket(d.x, d.y);
+        placed.set(key, (placed.get(key) || []).concat(d));
+        out.push(d);
       });
       return out;
     };
@@ -6805,9 +6776,7 @@
     const colour = KIND_COLOURS[ev.kind] || fallbackColour;
     if (!nodeSel) return;
     if (canvasMode) {
-      nodes.filter((d) => eventMatchesNode(d, ev, name)).forEach((d) => {
-        canvasPulses.push({ d, colour, start: performance.now() });
-      });
+      for (const d of nodes.filter((d2) => eventMatchesNode(d2, ev, name))) canvasPulses.push({ d, colour, start: performance.now() });
       if (!pulseFrameId) pulseFrameId = requestAnimationFrame(pulseFrame);
       return;
     }
@@ -6916,9 +6885,7 @@
     if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
   };
   document.getElementById("clear-facets").onclick = () => {
-    document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach((c2) => {
-      c2.setAttribute("aria-pressed", "false");
-    });
+    for (const c2 of document.querySelectorAll('#facets .chip[aria-pressed="true"]')) c2.setAttribute("aria-pressed", "false");
     listLimit = LIST_PAGE;
     if (shownProject) location.hash = routeTo("");
     else renderList();
@@ -7044,9 +7011,7 @@
       e.preventDefault();
       const items = listItems(), next = moveSelection(items.indexOf(target), e.key === "ArrowDown" ? 1 : -1, items.length);
       if (next >= 0) {
-        items.forEach((item, i) => {
-          item.tabIndex = i === next ? 0 : -1;
-        });
+        for (const [i, item] of items.entries()) item.tabIndex = i === next ? 0 : -1;
         items[next].focus();
       }
     } else if (e.key === "Enter" && target.matches("#entity-list li")) {
