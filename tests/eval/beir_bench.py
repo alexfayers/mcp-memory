@@ -37,6 +37,7 @@ from mcp_memory.storage import Storage, open_writable
 from mcp_memory.storage.operations import reads
 
 _URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{}.zip"
+_DOWNLOAD_TIMEOUT_SECONDS = 120
 _DATASETS = ("scifact", "nfcorpus", "arguana", "scidocs")
 _K = 10
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -243,7 +244,7 @@ def _download(name: str, cache: Path) -> Path:
     """Downloads a dataset once. It extracts into a staging folder first, so a concurrent run never reads a part."""
     corpus = cache / name / "corpus.jsonl"
     if not corpus.exists():
-        with urllib.request.urlopen(_URL.format(name)) as response:  # ruff: ignore[suspicious-url-open-usage] - fixed https URL
+        with urllib.request.urlopen(_URL.format(name), timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response:  # ruff: ignore[suspicious-url-open-usage] - fixed https URL
             archive = zipfile.ZipFile(io.BytesIO(response.read()))
         cache.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache) as staging:
@@ -274,6 +275,7 @@ def _pool(pooled: Run, name: str, run: Run) -> None:
 def _dump(datasets: list[str], cache: Path, out: Path) -> None:
     dump = {}
     for name in datasets:
+        print(f"{name}: scoring into {out.name}", file=sys.stderr, flush=True)
         (run,), seconds = _runs(_download(name, cache), (Ranker(),), semantic.fastembed_embedder)
         dump[name] = {"scores": run.scores, "millis": run.millis, "index_seconds": seconds}
     out.write_text(json.dumps(dump), encoding="utf-8")
