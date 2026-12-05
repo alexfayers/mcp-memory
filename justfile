@@ -46,6 +46,10 @@ measure-visualise *args:
 baseline:
     {{uv_run}} python -m tests.eval.regen_baseline
 
+# Compare bm25 column weights on public BEIR datasets (downloads them once).
+bench-beir *args:
+    {{uv_run}} python -m tests.eval.beir_bench {{args}}
+
 baseline-compare base head *args:
     {{uv_run}} python -m tests.eval.compare_baseline --base {{base}} --head {{head}} {{args}}
 
