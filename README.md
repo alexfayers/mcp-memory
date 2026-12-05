@@ -134,8 +134,8 @@
 | tests/test\_tool\_schemas.py                         |       71 |        0 |    100% |           |
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
-| tests/test\_visualise.py                             |      754 |        2 |     99% |  198, 204 |
-| **TOTAL**                                            | **20860** |  **501** | **98%** |           |
+| tests/test\_visualise.py                             |      760 |        2 |     99% |  198, 204 |
+| **TOTAL**                                            | **20866** |  **501** | **98%** |           |
 
 
 ## Setup coverage badge
