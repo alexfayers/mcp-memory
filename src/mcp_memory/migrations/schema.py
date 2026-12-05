@@ -922,5 +922,5 @@ MIGRATIONS: list[Migration] = [
             )"""
         ],
     ),
-
+    Migration(version=38, statements=["ALTER TABLE entity_embeddings ADD COLUMN content_hash TEXT NOT NULL DEFAULT ''"]),
 ]

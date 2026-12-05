@@ -16,7 +16,7 @@
 | `utils eval` | Search ranking quality |
 | `utils metrics` | Tool usage report |
 | `utils telemetry-flush` | Send the running server's pending usage telemetry now |
-| `embed` | Embed entities for semantic search (needs the `semantic` extra) |
+| `embed` | Embed new and changed entities for semantic search (needs the `semantic` extra) |
 | `export` / `import` | Back up or merge projects |
 | `utils restore` | Replace the database with a backup |
 | `utils migrate-db` | Move the database to the default path |

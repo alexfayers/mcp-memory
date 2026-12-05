@@ -33,6 +33,18 @@ def test_embed_stores_each_entity_once_and_skips_already_embedded(store: Storage
     assert semantic.embed_entities(store, _embedder, "m") == 0
 
 
+def test_embed_refreshes_only_entities_whose_text_changed(store: Storage) -> None:
+    _seed(store)
+    semantic.embed_entities(store, _embedder, "m")
+    before = dict(semantic.dense_search(store, _embedder, "m", "p", "kafka", limit=2))
+    store.observations.add("p", "Garden", ["kafka kafka kafka kafka"])
+
+    assert semantic.embed_entities(store, _embedder, "m") == 1
+    after = dict(semantic.dense_search(store, _embedder, "m", "p", "kafka", limit=2))
+    assert after["Garden"] > before["Garden"]
+    assert after["Broker"] == before["Broker"]
+
+
 def test_dense_search_ranks_by_cosine_similarity(store: Storage) -> None:
     _seed(store)
     semantic.embed_entities(store, _embedder, "m")
