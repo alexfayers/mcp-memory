@@ -7,7 +7,7 @@
 | conftest.py                                          |       12 |        1 |     92% |        15 |
 | src/mcp\_memory/\_\_init\_\_.py                      |        0 |        0 |    100% |           |
 | src/mcp\_memory/activity.py                          |      113 |        3 |     97% |153-154, 204 |
-| src/mcp\_memory/api.py                               |      111 |        8 |     93% |67, 76, 103-104, 164, 194, 198-199 |
+| src/mcp\_memory/api.py                               |      112 |        7 |     94% |76, 103-104, 169, 199, 203-204 |
 | src/mcp\_memory/api\_client.py                       |       21 |        3 |     86% | 28, 32-33 |
 | src/mcp\_memory/atomic\_write.py                     |       31 |        3 |     90% |     34-36 |
 | src/mcp\_memory/audit.py                             |      210 |        1 |     99% |       477 |
@@ -43,7 +43,7 @@
 | src/mcp\_memory/storage/bootstrap.py                 |       37 |        0 |    100% |           |
 | src/mcp\_memory/storage/connection.py                |       69 |        0 |    100% |           |
 | src/mcp\_memory/storage/operations/\_\_init\_\_.py   |        0 |        0 |    100% |           |
-| src/mcp\_memory/storage/operations/maintenance.py    |       60 |        3 |     95% |221-222, 229 |
+| src/mcp\_memory/storage/operations/maintenance.py    |       65 |        3 |     95% |251-252, 259 |
 | src/mcp\_memory/storage/operations/reads.py          |      167 |        3 |     98% |311, 328-329 |
 | src/mcp\_memory/storage/operations/transfer.py       |      130 |        2 |     98% |  232, 262 |
 | src/mcp\_memory/storage/pure/\_\_init\_\_.py         |        0 |        0 |    100% |           |
@@ -99,18 +99,18 @@
 | tests/test\_activity.py                              |      153 |        0 |    100% |           |
 | tests/test\_api\_client.py                           |       69 |        0 |    100% |           |
 | tests/test\_atomic\_write.py                         |       14 |        1 |     93% |        21 |
-| tests/test\_audit.py                                 |      395 |        0 |    100% |           |
+| tests/test\_audit.py                                 |      401 |        0 |    100% |           |
 | tests/test\_backup.py                                |      141 |        0 |    100% |           |
 | tests/test\_cli.py                                   |     1193 |        1 |     99% |      1703 |
 | tests/test\_config.py                                |      129 |        0 |    100% |           |
-| tests/test\_database.py                              |     2168 |        1 |     99% |       665 |
+| tests/test\_database.py                              |     2179 |        1 |     99% |       665 |
 | tests/test\_db\_access.py                            |       13 |        0 |    100% |           |
 | tests/test\_docs\_parity.py                          |       21 |        0 |    100% |           |
 | tests/test\_dream.py                                 |     1018 |        5 |     99% |561-562, 681, 1234, 1293 |
 | tests/test\_dream\_status.py                         |      262 |        0 |    100% |           |
 | tests/test\_export\_import.py                        |      348 |        0 |    100% |           |
 | tests/test\_git\_read.py                             |       17 |        0 |    100% |           |
-| tests/test\_hooks\_plugin.py                         |     1271 |       66 |     95% |1788-1793, 1798-1801, 1806-1814, 1825-1828, 1857-1860, 1902-1905, 1909-1912, 1916-1920, 1924-1926, 1931-1933, 1938-1943, 1947-1948, 1952-1954, 1959-1967 |
+| tests/test\_hooks\_plugin.py                         |     1281 |       66 |     95% |1809-1814, 1819-1822, 1827-1835, 1846-1849, 1878-1881, 1923-1926, 1930-1933, 1937-1941, 1945-1947, 1952-1954, 1959-1964, 1968-1969, 1973-1975, 1980-1988 |
 | tests/test\_metrics.py                               |      183 |        0 |    100% |           |
 | tests/test\_models.py                                |       13 |        0 |    100% |           |
 | tests/test\_nudge\_count.py                          |       12 |        0 |    100% |           |
@@ -131,7 +131,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      696 |        0 |    100% |           |
-| **TOTAL**                                            | **20233** |  **489** | **98%** |           |
+| **TOTAL**                                            | **20266** |  **488** | **98%** |           |
 
 
 ## Setup coverage badge
