@@ -48,3 +48,29 @@ def test_dense_search_ignores_entities_of_other_models_and_projects(store: Stora
     semantic.embed_entities(store, _embedder, "other")
 
     assert semantic.dense_search(store, _embedder, "m", "p", "kafka", limit=2) == []
+
+
+def test_fuse_rewards_agreement_between_rankings() -> None:
+    assert semantic.fuse(["a", "b", "c"], ["c", "b", "d"]) == ["c", "b", "a", "d"]
+
+
+def test_fused_names_adds_dense_only_hits_after_lexical_ones(store: Storage) -> None:
+    store.entities.create(
+        "p",
+        [
+            {"name": "Broker", "entityType": "note", "observations": ["kafka retention"]},
+            {"name": "Garden", "entityType": "note", "observations": ["tomato plants"]},
+        ],
+    )
+    semantic.embed_entities(store, _embedder, "m")
+
+    assert semantic.fused_names(store, _embedder, "m", "p", "retention", limit=2) == ["Broker", "Garden"]
+    assert semantic.fused_names(store, _embedder, "m", "p", "retention", limit=1) == ["Broker"]
+
+
+def test_search_in_given_name_order_hydrates_those_entities(store: Storage) -> None:
+    _seed(store)
+
+    result = store.reads.search("p", "ignored", ordered_names=["Garden", "Broker"])
+
+    assert [entity.name for entity in result["entities"]] == ["Garden", "Broker"]

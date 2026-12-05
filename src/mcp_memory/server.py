@@ -28,6 +28,7 @@ from .config import (
     get_backup_interval_seconds,
     get_config_path,
     get_db_path,
+    get_semantic_enabled,
     get_sweep_interval_seconds,
     resolve_port,
     unread_env_names,
@@ -450,6 +451,26 @@ def _get_db() -> Storage:
     return _db
 
 
+@functools.cache
+def _embedder() -> Callable[[list[str]], list[list[float]]]:
+    from .semantic import fastembed_embedder  # ruff: ignore[import-outside-top-level] - optional extra
+
+    return fastembed_embedder()
+
+
+def _semantic_order(db: Storage, project: str, query: str, limit: int) -> list[str] | None:
+    """Return the blended lexical and dense ranking, or None to keep plain lexical search."""
+    if not get_semantic_enabled():
+        return None
+    try:
+        from .semantic import DEFAULT_MODEL, fused_names  # ruff: ignore[import-outside-top-level] - optional extra
+
+        names = fused_names(db, _embedder(), DEFAULT_MODEL, project, query, limit=limit)
+    except (ImportError, SystemExit):
+        return None
+    return names or None
+
+
 _GLOBAL_PROJECT = "global"
 
 
@@ -792,9 +813,15 @@ def search_nodes(
     """Search entities using FTS5 full-text search with recency-weighted BM25 ranking."""
     try:
         db = _get_db()
+        ordered_names = (
+            None
+            if entityType or status or start or end or include_archived
+            else _semantic_order(db, project, query, limit)
+        )
         result = db.reads.search(
             project,
             query,
+            ordered_names=ordered_names,
             limit=limit,
             entity_type=entityType,
             status=status,  # type: ignore[arg-type]

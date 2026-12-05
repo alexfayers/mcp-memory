@@ -116,6 +116,10 @@ class Settings(BaseSettings):
     surfaced_retention_days: int = Field(
         default=-1, description="Days to keep retrieval telemetry. Negative means forever. The ranking eval needs it"
     )
+    semantic_enabled: bool = Field(
+        default=False,
+        description="Blend dense semantic ranking into search_nodes. Needs the semantic extra and `mcp-memory embed`",
+    )
     eval_cache_ttl_seconds: int = Field(default=300, description="How long a computed ranking-quality report is cached")
     backup_enabled: bool = Field(
         default=True, description="Back up the database on start, every interval and before each heavy dream pass"
@@ -551,6 +555,11 @@ def get_backup_keep_monthly() -> int:
 def get_eval_cache_ttl_seconds() -> int:
     """Return how long a computed retrieval-quality EvalReport stays cached."""
     return load_settings().eval_cache_ttl_seconds
+
+
+def get_semantic_enabled() -> bool:
+    """Return whether search_nodes blends in dense semantic ranking."""
+    return load_settings().semantic_enabled
 
 
 def get_archive_enabled() -> bool:

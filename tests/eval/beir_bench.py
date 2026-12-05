@@ -2,7 +2,7 @@
 
 Each corpus document becomes one entity (title as name, text as its observation) in a scratch
 database, and each test query runs through the real search path under both rankers. A ranker spec
-is ``W`` (bm25 weights, e.g. ``10,1,1,1``), ``dense[:model]`` or ``W+dense``. ``W`` and ``dense`` run so far.
+is ``W`` (bm25 weights, e.g. ``10,1,1,1``), ``dense[:model]`` or ``W+dense``. ``W+dense`` fuses both rankings.
 A dense ranker needs the ``semantic`` extra and its embedding time counts towards the index seconds.
 Prints per-dataset and pooled nDCG@10, recall@10 and MRR, with a paired bootstrap 95% confidence
 interval on the per-query difference, plus p50/p95 search milliseconds and index seconds.
@@ -77,7 +77,7 @@ class Comparison:
 
 @dataclass(frozen=True)
 class Ranker:
-    """A parsed ranker spec: bm25 ``weights`` for a lexical ranker, or the embedding ``model`` for a dense one."""
+    """A parsed ranker spec: bm25 ``weights``, an embedding ``model``, or both for a fused one."""
 
     weights: str | None = None
     model: str | None = None
@@ -88,11 +88,16 @@ def parse_ranker(spec: str) -> Ranker:
     dense = re.fullmatch(r"dense(?::(\S+))?", spec)
     if dense:
         return Ranker(model=dense.group(1) or semantic.DEFAULT_MODEL)
-    if "dense" in spec:
-        raise SystemExit(f"ranker {spec!r}: W+dense is not built yet, use bm25 weights or dense[:model]")
+    hybrid = re.fullmatch(r"(.*)\+dense(?::(\S+))?", spec)
+    if hybrid:
+        spec, model = hybrid.groups()
+    else:
+        model = None
     if not _WEIGHT_SPEC.fullmatch(spec):
         raise SystemExit(f"ranker {spec!r}: expected W (four bm25 weights), dense[:model] or W+dense")
-    return Ranker(weights=", ".join(spec.replace(",", " ").split()))
+    return Ranker(
+        weights=", ".join(spec.replace(",", " ").split()), model=(model or semantic.DEFAULT_MODEL) if hybrid else None
+    )
 
 
 def _percentiles(millis: list[float]) -> tuple[float, float]:
@@ -148,7 +153,10 @@ def _score(
         millis = []
         for qid, relevant in qrels.items():
             started = time.perf_counter()
-            if ranker.model:
+            if ranker.model and ranker.weights:
+                assert embedder
+                found = semantic.fused_names(db, embedder, ranker.model, _PROJECT, queries[qid], limit=_K, now=_NOW)
+            elif ranker.model:
                 assert embedder
                 found = [
                     n for n, _ in semantic.dense_search(db, embedder, ranker.model, _PROJECT, queries[qid], limit=_K)

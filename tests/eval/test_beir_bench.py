@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-import pytest
-
 from mcp_memory import semantic
 from tests.eval.beir_bench import compare, parse_ranker
 
@@ -69,6 +67,17 @@ def test_parse_ranker_reads_dense_models() -> None:
     assert parse_ranker("10,1,1,1").weights == "10, 1, 1, 1"
 
 
-def test_parse_ranker_rejects_hybrid_until_built() -> None:
-    with pytest.raises(SystemExit, match="not built yet"):
-        parse_ranker("10,1,1,1+dense")
+def test_parse_ranker_reads_hybrid_weights_and_model() -> None:
+    ranker = parse_ranker("10,1,1,1+dense:some/model")
+
+    assert (ranker.weights, ranker.model) == ("10, 1, 1, 1", "some/model")
+    assert parse_ranker("10 1 1 1+dense").model == semantic.DEFAULT_MODEL
+
+
+def test_compare_runs_a_hybrid_ranker_against_bm25(tmp_path: Path) -> None:
+    _write_dataset(tmp_path / "toy")
+
+    result = compare(tmp_path / "toy", base="10,1,1,1", head="10,1,1,1+dense:toy", make_embedder=_keyword_embedder)
+
+    assert result.query_count == 1
+    assert result.metrics["mrr"].head in {0.5, 1.0}
