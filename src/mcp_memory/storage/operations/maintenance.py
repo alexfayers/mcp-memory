@@ -37,6 +37,17 @@ _STALE_SQL = (
 )
 
 
+def _has_open_predecessor(entity: str) -> str:
+    """Return a SQL predicate: the entity has a live depends-on edge to a live task/ not resolved or archived."""
+    return (
+        f"EXISTS (SELECT 1 FROM relations dr JOIN relation_types drt ON dr.relation_type_id = drt.id "
+        f"JOIN entities pred ON dr.target_id = pred.id "
+        f"WHERE dr.source_id = {entity}.id AND drt.name = 'depends-on' AND dr.deleted_at IS NULL "
+        f"AND pred.deleted_at IS NULL AND pred.name LIKE 'task/%' "
+        f"AND pred.status IS NOT 'resolved' AND pred.status IS NOT 'archived')"
+    )
+
+
 class Maintenance:
     """Best-effort sweeps: telemetry pruning, orphan GC, tombstone purge, and archival."""
 
@@ -171,7 +182,11 @@ class Maintenance:
             "WHERE entities.status = 'planned' AND entities.name LIKE 'task/%' AND NOT EXISTS ("
             "SELECT 1 FROM relations r JOIN entities src ON r.source_id = src.id "
             "WHERE r.target_id = entities.id AND r.deleted_at IS NULL AND src.deleted_at IS NULL "
-            "AND src.status IS NOT 'archived') AND " + _STALE_SQL + ("" if project is None else " AND p.name = ?"),
+            "AND src.status IS NOT 'archived') AND NOT "
+            + _has_open_predecessor("entities")
+            + " AND "
+            + _STALE_SQL
+            + ("" if project is None else " AND p.name = ?"),
             (days_ago(threshold_days), *(() if project is None else (project,))),
         )
         return [
@@ -201,6 +216,21 @@ class Maintenance:
             () if project is None else (project,),
         )
         return [(row["project"], row["name"], row["location"], row["created_at"], row["text"] or "") for row in rows]
+
+    def next_links(self, project: str) -> list[str]:
+        """Return the name of each live planned or in-progress task/ in a depends-on chain with no open predecessor."""
+        rows = self._conn.query_all(
+            "SELECT e.name FROM entities e JOIN projects p ON e.project_id = p.id "
+            "WHERE p.name = ? AND e.deleted_at IS NULL AND e.status IN ('planned', 'in-progress') "
+            "AND e.name LIKE 'task/%' AND EXISTS (SELECT 1 FROM relations r "
+            "JOIN relation_types rt ON r.relation_type_id = rt.id "
+            "JOIN entities other ON other.id = CASE WHEN r.source_id = e.id THEN r.target_id ELSE r.source_id END "
+            "WHERE e.id IN (r.source_id, r.target_id) AND rt.name = 'depends-on' "
+            "AND r.deleted_at IS NULL AND other.deleted_at IS NULL AND other.name LIKE 'task/%') "
+            f"AND NOT {_has_open_predecessor('e')} ORDER BY e.created_at",
+            (project,),
+        )
+        return [row["name"] for row in rows]
 
     def run_sweeps(self) -> None:
         """Run best-effort maintenance in a fixed order, tolerating lock contention.
