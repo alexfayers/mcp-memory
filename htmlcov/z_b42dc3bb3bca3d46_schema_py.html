@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_3352f668749ccb62_models_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-05 00:47 +0000
+            created at 2026-12-05 00:52 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -967,7 +967,18 @@
     <p class="run run2"><span class="n"><a id="t885" href="#t885">885</a></span><span class="t"><span class="str">            )&quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t886" href="#t886">886</a></span><span class="t">        <span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t887" href="#t887">887</a></span><span class="t">    <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t888" href="#t888">888</a></span><span class="t"><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t888" href="#t888">888</a></span><span class="t">    <span class="nam">Migration</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t889" href="#t889">889</a></span><span class="t">        <span class="nam">version</span><span class="op">=</span><span class="num">35</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t890" href="#t890">890</a></span><span class="t">        <span class="com"># 1 when the observation names an external source, per ranking.points_at_source. NULL until computed.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t891" href="#t891">891</a></span><span class="t">        <span class="nam">statements</span><span class="op">=</span><span class="op">[</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t892" href="#t892">892</a></span><span class="t">            <span class="str">&quot;ALTER TABLE observations ADD COLUMN points_external INTEGER&quot;</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t893" href="#t893">893</a></span><span class="t">            <span class="op">(</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t894" href="#t894">894</a></span><span class="t">                <span class="str">&quot;CREATE INDEX idx_observations_points_external ON observations(entity_id) &quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t895" href="#t895">895</a></span><span class="t">                <span class="str">&quot;WHERE points_external = 1 AND deleted_at IS NULL&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t896" href="#t896">896</a></span><span class="t">            <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t897" href="#t897">897</a></span><span class="t">        <span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t898" href="#t898">898</a></span><span class="t">    <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t899" href="#t899">899</a></span><span class="t"><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
 </main>
 <footer>
     <div class="content">
@@ -977,7 +988,7 @@
             <a class="nav" href="z_3352f668749ccb62_models_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-05 00:47 +0000
+            created at 2026-12-05 00:52 +0000
         </p>
     </div>
 </footer>

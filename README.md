@@ -43,16 +43,16 @@
 | src/mcp\_memory/storage/bootstrap.py                 |       37 |        0 |    100% |           |
 | src/mcp\_memory/storage/connection.py                |       69 |        0 |    100% |           |
 | src/mcp\_memory/storage/operations/\_\_init\_\_.py   |        0 |        0 |    100% |           |
-| src/mcp\_memory/storage/operations/maintenance.py    |       60 |        3 |     95% |218-219, 226 |
-| src/mcp\_memory/storage/operations/reads.py          |      167 |        3 |     98% |308, 325-326 |
-| src/mcp\_memory/storage/operations/transfer.py       |      128 |        2 |     98% |  230, 259 |
+| src/mcp\_memory/storage/operations/maintenance.py    |       60 |        3 |     95% |221-222, 229 |
+| src/mcp\_memory/storage/operations/reads.py          |      167 |        3 |     98% |311, 328-329 |
+| src/mcp\_memory/storage/operations/transfer.py       |      130 |        2 |     98% |  232, 262 |
 | src/mcp\_memory/storage/pure/\_\_init\_\_.py         |        0 |        0 |    100% |           |
-| src/mcp\_memory/storage/pure/ranking.py              |       28 |        0 |    100% |           |
+| src/mcp\_memory/storage/pure/ranking.py              |       35 |        0 |    100% |           |
 | src/mcp\_memory/storage/pure/rows.py                 |       66 |        4 |     94% |59, 67, 72, 82 |
 | src/mcp\_memory/storage/pure/sql.py                  |       22 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/\_\_init\_\_.py |        0 |        0 |    100% |           |
-| src/mcp\_memory/storage/repositories/entities.py     |      200 |        7 |     96% |57, 62, 126-128, 130, 219 |
-| src/mcp\_memory/storage/repositories/observations.py |      179 |        0 |    100% |           |
+| src/mcp\_memory/storage/repositories/entities.py     |      201 |        7 |     97% |58, 63, 131-133, 135, 224 |
+| src/mcp\_memory/storage/repositories/observations.py |      180 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/projects.py     |      125 |        1 |     99% |       157 |
 | src/mcp\_memory/storage/repositories/relations.py    |       88 |        4 |     95% |101, 104, 130, 142 |
 | src/mcp\_memory/storage/repositories/telemetry.py    |       49 |        1 |     98% |        75 |
@@ -89,7 +89,7 @@
 | tests/eval/test\_eval\_harness.py                    |       96 |        0 |    100% |           |
 | tests/eval/test\_latency\_baseline.py                |       18 |        0 |    100% |           |
 | tests/eval/test\_link\_scenarios.py                  |       14 |        0 |    100% |           |
-| tests/eval/test\_ranking\_eval.py                    |      376 |        0 |    100% |           |
+| tests/eval/test\_ranking\_eval.py                    |      402 |        0 |    100% |           |
 | tests/eval/test\_ranking\_replay.py                  |       50 |        0 |    100% |           |
 | tests/eval/test\_regen\_baseline.py                  |       56 |        0 |    100% |           |
 | tests/eval/test\_size\_baseline.py                   |       42 |        0 |    100% |           |
@@ -129,7 +129,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      696 |        0 |    100% |           |
-| **TOTAL**                                            | **20061** |  **465** | **98%** |           |
+| **TOTAL**                                            | **20098** |  **465** | **98%** |           |
 
 
 ## Setup coverage badge
