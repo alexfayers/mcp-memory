@@ -56,7 +56,7 @@ class TestPayloadSize:
 
     def test_payload_size_counts_utf8_bytes_not_chars(self) -> None:
         ascii_size = payload.payload_size({"o": "aaaa"})
-        multibyte_size = payload.payload_size({"o": "éééé"})
+        multibyte_size = payload.payload_size({"o": "\u00e9\u00e9\u00e9\u00e9"})
         assert multibyte_size > ascii_size
 
 

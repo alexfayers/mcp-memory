@@ -72,7 +72,7 @@ function updateZoomExtent() {
 
 const LINK_DISTANCE = 80, LINK_STRENGTH = 1, GRAVITY = 0.005;
 const COMPONENT_GAP = 40;
-let simulation = null, linkSel, nodeSel, labelSel, currentData = null, selectedNode = null, panelDatum = null, orphans = new Set();
+let simulation = null, linkSel: any, nodeSel: any, labelSel: any, currentData = null, selectedNode = null, panelDatum = null, orphans = new Set();
 let mergeSource = null;
 let nodes = [], links = [], relCount = new Map();
 const nodeKey = (project, name) => project + "\u0000" + name;
@@ -94,7 +94,7 @@ async function castVote(vote) {
     const live = nodes.find(n => n.id === nodeKey(project, name));
     if (live) live.vote_score = data.vote_score;
     renderVotes(data.vote_score);
-  } catch (e) { /* transient; leave display unchanged */ }
+  } catch { /* transient; leave display unchanged */ }
   finally { up.disabled = down.disabled = false; }
 }
 const voteSizeSelect = document.getElementById("vote-size") as HTMLSelectElement;
@@ -113,36 +113,36 @@ const touchObservations = d => d.obsVersion = (d.obsVersion || 0) + 1;
 async function castObservationVote(hash, vote, btns) {
   if (!panelDatum) return;
   const d = panelDatum, { project, name } = d;
-  btns.forEach(b => b.disabled = true);
+  for (const b of btns) b.disabled = true;
   try {
     const { ok, body: data } = await postJson("/api/vote-observation", { project, name, observationHash: hash, vote });
     if (!ok) return;
     touchObservations(d);
     (d.observations || []).forEach(o => { if (o.content_hash === hash) o.vote_score = data.vote_score; });
     if (panelDatum === d) renderObservations(d);
-  } catch (e) { /* transient; leave display unchanged */ }
-  finally { btns.forEach(b => b.disabled = false); }
+  } catch { /* transient; leave display unchanged */ }
+  finally { for (const b of btns) b.disabled = false; }
 }
 
 async function castObservationMerge(targetHash, btns) {
   if (!panelDatum || !mergeSource) return;
   const d = panelDatum, { project, name } = d;
   const sourceHash = mergeSource;
-  btns.forEach(b => b.disabled = true);
+  for (const b of btns) b.disabled = true;
   try {
     const { ok } = await postJson("/api/merge-observation", { project, name, sourceHash, targetHash });
     if (!ok) return;
     touchObservations(d);
     d.observations = (d.observations || []).filter(o => o.content_hash !== sourceHash);
     if (panelDatum === d) { mergeSource = null; renderObservations(d); }
-  } catch (e) { /* transient; leave display unchanged */ }
-  finally { btns.forEach(b => b.disabled = false); }
+  } catch { /* transient; leave display unchanged */ }
+  finally { for (const b of btns) b.disabled = false; }
 }
 
 let pathsByProject = {};
 async function loadProjectPaths() {
   try { pathsByProject = await getJson("/api/project-paths"); }
-  catch (e) { pathsByProject = {}; }
+  catch { pathsByProject = {}; }
   updateControlsPath();
 }
 
@@ -220,10 +220,9 @@ const nodeRadius = d => 5 + Math.min((relCount.get(d.id) || 0) * 2, NODE_RADIUS_
 
 // Collision force that also keeps unconnected components COMPONENT_GAP apart (not while dragging): those pairs push the whole component.
 function forceCollideApart(componentGap) {
-  let nodes, radius, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
+  let nodes: any[], radius: (d: any) => number, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
   const prepare = q => {
-    if (q.data) return q.r = radii[q.data.index];
-    q.r = 0;
+    q.r = q.data ? radii[q.data.index] : 0;
     for (let i = 0; i < 4; ++i) if (q[i] && q[i].r > q.r) q.r = q[i].r;
   };
   function force() {
@@ -258,6 +257,7 @@ function forceCollideApart(componentGap) {
     for (const node of nodes) { node.vx += push[2 * node.component] / size[node.component]; node.vy += push[2 * node.component + 1] / size[node.component]; }
   }
   force.initialize = n => { nodes = n; };
+  // biome-ignore lint/complexity/noCommaOperator lint/suspicious/noAssignInExpressions: d3 setters assign and return the force
   force.radius = f => (radius = f, force);
   force.components = (ns, ls) => {
     const index = new Map(ns.map((d, i) => [d.id, i])), parent = ns.map((_, i) => i);
@@ -265,7 +265,7 @@ function forceCollideApart(componentGap) {
     ls.forEach(l => { parent[root(index.get(l.source.id ?? l.source))] = root(index.get(l.target.id ?? l.target)); });
     const ids = new Map();
     ns.forEach((d, i) => { const r = root(i); if (!ids.has(r)) ids.set(r, ids.size); d.component = ids.get(r); });
-    size = new Float64Array(ids.size); ns.forEach(d => size[d.component]++);
+    size = new Float64Array(ids.size); for (const d of ns) size[d.component]++;
     push = new Float64Array(2 * ids.size);
     return force;
   };
@@ -401,7 +401,7 @@ document.getElementById("ego-hops").onclick = e => {
   const chip = (e.target as Element).closest<HTMLElement>(".chip");
   if (!chip) return;
   egoHops = Number(chip.dataset.hops);
-  document.querySelectorAll("#ego-hops .chip").forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
+  for (const c of document.querySelectorAll("#ego-hops .chip")) c.setAttribute("aria-pressed", String(c === chip));
   if (panelDatum) drawEgo(panelDatum);
 };
 
@@ -419,7 +419,7 @@ function renderHome() {
   document.getElementById("home").innerHTML = `<h2>Open work</h2>` + (groups.length ? groups.map(g =>
     `<h4>${escapeHtml(g.project)}</h4>` + g.entities.map(e =>
       `<div class="work"><a href="${escapeHtml(routeTo(e.project, e.name))}">${escapeHtml(e.name)}</a>`
-      + `<span class="sub">${escapeHtml(e.status)} · updated ${escapeHtml((e.updated_at || "").slice(0, 10))}</span></div>`).join("")).join("")
+      + `<span class="sub">${escapeHtml(e.status)} \u00b7 updated ${escapeHtml((e.updated_at || "").slice(0, 10))}</span></div>`).join("")).join("")
     : `<p class="work">Nothing in progress or blocked.</p>`);
 }
 
@@ -454,11 +454,11 @@ function labelledNodes(outcode) {
   };
   const pick = (candidates, max) => {
     const out = [];
-    [true, false].forEach(wasHeld => candidates.forEach(d => {
+    for (const wasHeld of [true, false]) candidates.forEach(d => {
       if (heldLabels.has(d.id) !== wasHeld || out.length >= max || !fits(d)) return;
       const key = bucket(d.x, d.y);
       placed.set(key, (placed.get(key) || []).concat(d)); out.push(d);
-    }));
+    });
     return out;
   };
   const inView = labelOrder.filter(d => !outcode(d.x, d.y)), isProject = d => d.entity_type === "project";
@@ -662,7 +662,7 @@ async function loadObservations(d) {
     if (d.obsVersion !== version) return;
     d.observations = observations;
     if (panelDatum === d) renderObservations(d);
-  } catch (e) { /* transient; keep what is shown */ }
+  } catch { /* transient; keep what is shown */ }
 }
 
 function renderObservations(d) {
@@ -775,7 +775,7 @@ function pulseNode(name, ev) {
   const colour = KIND_COLOURS[ev.kind] || fallbackColour;
   if (!nodeSel) return;
   if (canvasMode) {
-    nodes.filter(d => eventMatchesNode(d, ev, name)).forEach(d => canvasPulses.push({ d, colour, start: performance.now() }));
+    for (const d of nodes.filter(d => eventMatchesNode(d, ev, name))) canvasPulses.push({ d, colour, start: performance.now() });
     if (!pulseFrameId) pulseFrameId = requestAnimationFrame(pulseFrame);
     return;
   }
@@ -890,7 +890,7 @@ document.getElementById("project-chips").onclick = e => {
   if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
 };
 document.getElementById("clear-facets").onclick = () => {
-  document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach(c => c.setAttribute("aria-pressed", "false"));
+  for (const c of document.querySelectorAll('#facets .chip[aria-pressed="true"]')) c.setAttribute("aria-pressed", "false");
   listLimit = LIST_PAGE;
   if (shownProject) location.hash = routeTo(""); else renderList();
 };
@@ -913,8 +913,8 @@ function renderList() {
   const route = parseRoute(location.hash);
   const shown = listRows.slice(0, listLimit), selected = shown.findIndex(h => h.project === route.project && h.name === route.name);
   document.getElementById("entity-list").innerHTML = shown.map((h, i) => {
-    const snip = searching && h.observations && h.observations[0] ? `<span class="snip">${escapeHtml(h.observations[0].content)}</span>` : "";
-    const sub = [h.entity_type, h.project, h.status].filter(Boolean).join(" · ");
+    const snip = searching && h.observations?.[0] ? `<span class="snip">${escapeHtml(h.observations[0].content)}</span>` : "";
+    const sub = [h.entity_type, h.project, h.status].filter(Boolean).join(" \u00b7 ");
     return `<li role="option" tabindex="${i === Math.max(selected, 0) ? 0 : -1}" aria-selected="${i === selected}" data-project="${escapeHtml(h.project)}" data-name="${escapeHtml(h.name)}">`
       + (h.rank ? `<span class="rank">${h.rank}</span>` : "")
       + `<span class="nm">${escapeHtml(h.name)}</span><span class="sub">${escapeHtml(sub)}</span>${snip}</li>`;
@@ -943,7 +943,7 @@ async function runSearch() {
   try {
     const { entities } = await getJson("/api/search?" + params);
     if (seq === searchSeq) renderResults(entities);
-  } catch (e) { /* transient; keep previous results */ }
+  } catch { /* transient; keep previous results */ }
 }
 
 document.getElementById("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, SEARCH_DEBOUNCE_MS); };
@@ -954,7 +954,7 @@ document.getElementById("entity-list").onclick = (e) => {
 };
 
 const findEntity = (project, name) => (mapView && nodes.find(n => n.id === nodeKey(project, name)))
-  || (currentData && currentData.entities.find(e => e.project === project && e.name === name));
+  || (currentData?.entities.find(e => e.project === project && e.name === name));
 function applyRoute() {
   const { project, name, map } = parseRoute(location.hash);
   setView(!!map);
@@ -1002,7 +1002,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     const items = listItems(), next = moveSelection(items.indexOf(target), e.key === "ArrowDown" ? 1 : -1, items.length);
-    if (next >= 0) { items.forEach((item, i) => item.tabIndex = i === next ? 0 : -1); items[next].focus(); }
+    if (next >= 0) { for (const [i, item] of items.entries()) item.tabIndex = i === next ? 0 : -1; items[next].focus(); }
   } else if (e.key === "Enter" && target.matches("#entity-list li")) {
     location.hash = routeTo(target.dataset.project, target.dataset.name);
   }

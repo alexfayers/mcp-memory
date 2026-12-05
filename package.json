@@ -10,6 +10,7 @@
     "type-check": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
     "@picocss/pico": "2.1.1",
     "@types/d3-drag": "^3.0.7",
     "@types/d3-ease": "^3.0.2",

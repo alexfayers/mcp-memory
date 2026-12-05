@@ -4,7 +4,7 @@ import { getJson, poll, postJson } from "./http";
 function tierLine(name, cfg, idleSeconds) {
   // A tier's live status line: each tier fires once per idle session when genuine
   // idle reaches its threshold, so the line shows only the idle-window state.
-  if (!cfg || !cfg.enabled) return "";
+  if (!cfg?.enabled) return "";
   const label = name.charAt(0).toUpperCase() + name.slice(1);
   const remaining = cfg.idle_threshold_seconds - idleSeconds;
   const idleState = remaining <= 0 ? "idle window open" : `~${formatDuration(remaining)} to idle`;
@@ -12,7 +12,7 @@ function tierLine(name, cfg, idleSeconds) {
 }
 
 const DREAM_ACTIONS = {
-  "merge": { label: "merged", mark: "⇒" }, "obs-merge": { label: "merged", mark: "⇒" },
+  "merge": { label: "merged", mark: "\u21d2" }, "obs-merge": { label: "merged", mark: "\u21d2" },
   "rename": { label: "renamed", mark: "ren" }, "relink": { label: "linked", mark: "link" },
   "unlink": { label: "unlinked", mark: "unlink" }, "archive": { label: "archived", mark: "arc" },
   "delete": { label: "deleted", mark: "del" }, "obs-delete": { label: "deleted", mark: "del" },
@@ -23,19 +23,19 @@ const dreamAction = op => DREAM_ACTIONS[op.action] || { label: "demoted", mark: 
 
 function renderDream(d) {
   const tiers = d.tiers || {};
-  const anyEnabled = d.available && Object.values(tiers).some((c: any) => c && c.enabled);
+  const anyEnabled = d.available && Object.values(tiers).some((c: any) => c?.enabled);
   const head = document.getElementById("dream-head");
   head.classList.toggle("on", !!anyEnabled);
   head.classList.toggle("running", !!d.running);
   document.getElementById("dream-state").textContent =
-    anyEnabled ? "dream · on" : "dream · off";
+    anyEnabled ? "dream \u00b7 on" : "dream \u00b7 off";
   document.getElementById("dream-idle").textContent =
     d.running ? `${d.running} running` : `idle ${formatDuration(d.idle_seconds)}`;
 
   const body = document.getElementById("dream-body");
   const lines = [];
-  const lightEnabled = !!(tiers.light && tiers.light.enabled);
-  const heavyEnabled = !!(tiers.heavy && tiers.heavy.enabled);
+  const lightEnabled = !!(tiers.light?.enabled);
+  const heavyEnabled = !!(tiers.heavy?.enabled);
   const lightButton = document.getElementById("dream-run-light") as HTMLButtonElement;
   const heavyButton = document.getElementById("dream-run-heavy") as HTMLButtonElement;
   lightButton.disabled = !lightEnabled;
@@ -73,7 +73,7 @@ function renderDream(d) {
       lines.push(`<div class="line">${parts.join(", ")} last pass:</div>`);
       lines.push('<div id="dream-operations">' + ops.map(op => {
         const { mark } = dreamAction(op);
-        const isMerge = mark === "⇒";
+        const isMerge = mark === "\u21d2";
         const isObs = ["obs-merge", "obs-demote", "obs-delete"].includes(op.action);
         const hashAttr = op.hash ? ` data-hash="${op.hash.replace(/"/g, "&quot;")}"` : "";
         return `<div class="dm" data-project="${(op.project || "").replace(/"/g, "&quot;")}" data-name="${(op.name || "").replace(/"/g, "&quot;")}"${hashAttr}>`
@@ -92,7 +92,7 @@ function renderDream(d) {
   body.innerHTML = lines.join("");
 }
 
-let lastPassTs;
+let lastPassTs: number | null | undefined;
 export async function fetchDream() {
   try {
     const d = await getJson("/api/dream");
@@ -101,7 +101,7 @@ export async function fetchDream() {
     lastPassTs = passTs;
     renderDream(d);
   }
-  catch (e) { /* transient poll failure; retry next tick */ }
+  catch { /* transient poll failure; retry next tick */ }
 }
 document.getElementById("dream-body").onclick = (e) => {
   const row = (e.target as Element).closest<HTMLElement>(".dm");
@@ -112,15 +112,15 @@ const dreamButtons = [...document.querySelectorAll<HTMLButtonElement>("#dream-ac
 async function triggerDream(tier) {
   const msg = document.getElementById("dream-action-msg");
   msg.textContent = "";
-  dreamButtons.forEach(b => b.disabled = true);
+  for (const b of dreamButtons) b.disabled = true;
   try {
     const { body: data } = await postJson("/api/dream/trigger", { tier });
     if (!data.started) msg.textContent = data.reason || "could not start";
     await fetchDream();  // reflect the running state immediately
-  } catch (e) { msg.textContent = "could not start"; }
-  finally { dreamButtons.forEach(b => b.disabled = false); }
+  } catch { msg.textContent = "could not start"; }
+  finally { for (const b of dreamButtons) b.disabled = false; }
 }
-dreamButtons.forEach(b => b.onclick = () => triggerDream(b.dataset.tier));
+for (const b of dreamButtons) b.onclick = () => triggerDream(b.dataset.tier);
 
 export interface DreamHooks { onPassChanged(): void; onSelect(project: string, name: string): void }
 let hooks: DreamHooks;

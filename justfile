@@ -5,7 +5,7 @@ uv_run := low + " " + if sibling_llm_prompts == "" { "uv run" } else { "uv run -
 @_default: lint ci
 
 [parallel]
-ci: lint-check dead-code-check duplicate-check naming-check type-check (test "-vv" "--cov=.") js-test js-check
+ci: lint-check dead-code-check duplicate-check naming-check type-check (test "-vv" "--cov=.") js-test js-check js-lint ascii-code file-length
 
 lint:
     {{uv_run}} ruff check --fix src/ tests/ scripts/
@@ -13,6 +13,47 @@ lint:
 
 lint-check:
     {{uv_run}} ruff check src/ tests/ scripts/
+
+# Skips the built bundle, which vendors d3.
+ascii-code:
+    git grep -nP '[^\x00-\x7f]' -- '*.py' '*.ts' '*.js' '*.mjs' ':!src/mcp_memory/static'; test $? -eq 1
+
+# Fails a changed or untracked file over max lines that is new or grew since the merge-base with main (or FILE_LENGTH_BASE).
+file-length max="400":
+    #!/usr/bin/env bash
+    base="${FILE_LENGTH_BASE:-}"
+    if [ -z "$base" ]; then
+        git fetch -q origin +refs/heads/main:refs/remotes/origin/main || { echo "file-length: cannot fetch origin main" >&2; exit 1; }
+        if ! base="$(git merge-base origin/main HEAD 2> /dev/null)"; then
+            mapfile -t parents < <(git cat-file -p HEAD | sed -n 's/^parent //p')
+            if [ "${#parents[@]}" -eq 2 ]; then
+                base="${parents[0]}"
+                git fetch -q --depth 1 origin "$base" || { echo "file-length: cannot fetch the merge commit's base $base" >&2; exit 1; }
+            else
+                git fetch -q --unshallow origin 2> /dev/null
+                base="$(git merge-base origin/main HEAD)" || { echo "file-length: no merge-base with origin/main" >&2; exit 1; }
+            fi
+        fi
+    fi
+    paths=('*.py' '*.ts' '*.mjs' ':!src/mcp_memory/static')
+    status=0
+    check() {
+        local lines before
+        lines="$(wc -l < "$1")"
+        [ "$lines" -gt {{max}} ] || return 0
+        before="$(git show "$base:$2" 2> /dev/null | wc -l)"
+        if [ "$lines" -gt "$before" ]; then
+            echo "file-length: $1 has $lines lines, over {{max}} and up from $before at the base" >&2
+            status=1
+        fi
+    }
+    while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
+        old="$path"
+        if [[ $kind == R* ]]; then IFS= read -r -d '' path; fi
+        check "$path" "$old"
+    done < <(git diff -z -M --name-status --diff-filter=d "$base" -- "${paths[@]}")
+    while IFS= read -r -d '' path; do check "$path" "$path"; done < <(git ls-files -z --others --exclude-standard -- "${paths[@]}")
+    exit "$status"
 
 dead-code-check:
     {{uv_run}} vulture
@@ -42,6 +83,9 @@ js-test:
 # Rebuild the committed visualiser bundle from frontend/src.
 js-build: _pnpm
     {{low}} pnpm build
+
+js-lint: _pnpm
+    {{low}} pnpm exec biome lint --error-on-warnings
 
 js-check: _pnpm
     {{low}} pnpm type-check

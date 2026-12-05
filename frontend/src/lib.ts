@@ -31,7 +31,7 @@ export const parseRoute = (hash: string): Route => {
       ? { project: decodeURIComponent(body), name: "" }
       : { project: decodeURIComponent(body.slice(0, slash)), name: decodeURIComponent(body.slice(slash + 1)) };
     return map ? { ...route, map } : route;
-  } catch (e) { return { project: "", name: "" }; }
+  } catch { return { project: "", name: "" }; }
 };
 
 export interface EntityRef { project: string; name: string }
