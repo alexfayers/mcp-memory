@@ -59,6 +59,7 @@ _FILE_SETTINGS = [
     ("get_purge_grace_days", "purge_grace_days", 30, 7),
     ("get_surfaced_retention_days", "surfaced_retention_days", -1, 7),
     ("get_eval_cache_ttl_seconds", "eval_cache_ttl_seconds", 300, 60),
+    ("get_semantic_enabled", "semantic_enabled", False, True),
     ("get_archive_enabled", "archive_enabled", True, False),
     ("get_gc_enabled", "gc_enabled", False, True),
     ("get_strict_policy_enabled", "strict_policy", False, True),

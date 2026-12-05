@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 import uvicorn
 
-from mcp_memory import dream, server
+from mcp_memory import dream, semantic, server
 from mcp_memory.config import get_max_observation_chars
 from mcp_memory.models import Relation
 from mcp_memory.path_resolver import normalize_path
@@ -1605,6 +1605,29 @@ class TestSearchTools:
         strict = tools.search_nodes("proj", "alpha beta", match_all=True)
         assert {e["name"] for e in default["entities"]} == {"a", "both"}
         assert {e["name"] for e in strict["entities"]} == {"both"}
+
+    def test_search_nodes_blends_dense_hits_when_semantic_enabled(
+        self, server_db: Storage, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def embedder(texts: list[str]) -> list[list[float]]:
+            return [
+                [float("kafka" in text or "broker" in text) + 0.01, float("tomato" in text) + 0.01] for text in texts
+            ]
+
+        server_db.entities.create(
+            "proj",
+            [
+                {"name": "lexical", "entityType": "note", "observations": ["retention window"]},
+                {"name": "dense", "entityType": "note", "observations": ["broker"]},
+            ],
+        )
+        semantic.embed_entities(server_db, embedder, semantic.DEFAULT_MODEL)
+        monkeypatch.setattr(server, "_embedder", lambda: embedder)
+
+        assert [e["name"] for e in tools.search_nodes("proj", "kafka retention")["entities"]] == ["lexical"]
+        monkeypatch.setattr(server, "get_semantic_enabled", lambda: True)
+        found = tools.search_nodes("proj", "kafka retention")["entities"]
+        assert {e["name"] for e in found} == {"lexical", "dense"}
 
     def test_search_all_projects_match_all_narrows_results(self, server_db: Storage) -> None:
         server_db.entities.create("p1", [{"name": "a", "entityType": "task", "observations": ["alpha only"]}])

@@ -227,6 +227,21 @@ class Reads:
             "relatedEntities": related_entities,
         }
 
+    def _rows_named(self, project: str, names: list[str]) -> list[sqlite3.Row]:
+        if not names:
+            return []
+        rows = {
+            row["name"]: row
+            for row in self._conn.query_all(
+                "SELECT e.id, e.project_id, p.name AS project_name, e.name, et.name AS entity_type, e.status, "
+                "e.created_at, e.updated_at, e.vote_score FROM entities e "
+                "JOIN entity_types et ON e.entity_type_id = et.id JOIN projects p ON e.project_id = p.id "
+                f"WHERE p.name = ? AND e.deleted_at IS NULL AND e.name IN ({placeholders(len(names))})",
+                [project, *names],
+            )
+        }
+        return [rows[name] for name in names if name in rows]
+
     def search(
         self,
         project: str | list[str] | None,
@@ -243,6 +258,7 @@ class Reads:
         now: datetime | None = None,
         include_archived: bool = False,
         include_relations: bool = True,
+        ordered_names: list[str] | None = None,
     ) -> NodeList:
         """Search entities using FTS5 full-text search with recency-weighted BM25 ranking.
 
@@ -252,22 +268,27 @@ class Reads:
         time; a replay (see ``eval.evaluate``) passes a fixed instant so the same graph scores
         identically on any day. Exact score ties break on ascending entity id, since the FTS
         scan order is implementation-defined. Archived entities are excluded unless
-        ``include_archived`` is set or an explicit ``status`` is given.
+        ``include_archived`` is set or an explicit ``status`` is given. ``ordered_names`` skips
+        the match and returns those entities of a single ``project`` in that order, ignoring the other filters.
         """
-        sanitized = sanitize_fts_query(query, match_all=match_all)
-        if not sanitized:
-            return {"entities": [], "relations": []}
+        if ordered_names is not None:
+            assert isinstance(project, str)
+            top_rows = self._rows_named(project, ordered_names)[:limit]
+        else:
+            sanitized = sanitize_fts_query(query, match_all=match_all)
+            if not sanitized:
+                return {"entities": [], "relations": []}
 
-        sql = _SEARCH_SQL
-        params: list[str | int] = [sanitized]
+            sql = _SEARCH_SQL
+            params: list[str | int] = [sanitized]
 
-        filter_sql, filter_params = _search_nodes_filters(
-            project, entity_type, status, start, end, include_archived=include_archived
-        )
-        sql += filter_sql
-        params.extend(filter_params)
+            filter_sql, filter_params = _search_nodes_filters(
+                project, entity_type, status, start, end, include_archived=include_archived
+            )
+            sql += filter_sql
+            params.extend(filter_params)
 
-        top_rows = _ranked(self._conn.query_all(sql, params), now)[:limit]
+            top_rows = _ranked(self._conn.query_all(sql, params), now)[:limit]
 
         entities = [
             self._hydrate_entity(
