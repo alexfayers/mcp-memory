@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "bundle": "esbuild frontend/src/main.ts --bundle --format=iife --target=es2022 --charset=utf8 --legal-comments=none",
-    "build": "pnpm --silent bundle --outfile=src/mcp_memory/static/visualise.js",
+    "bundle-css": "esbuild frontend/src/style.css --bundle --charset=utf8 --legal-comments=none",
+    "build": "pnpm --silent bundle --outfile=src/mcp_memory/static/visualise.js && pnpm --silent bundle-css --outfile=src/mcp_memory/static/visualise.css",
     "type-check": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@picocss/pico": "2.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }

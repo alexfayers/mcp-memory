@@ -164,6 +164,7 @@ class _Page(HTMLParser):
         self.attrs_by_id: dict[str, dict[str, str | None]] = {}
         self.ancestors_by_id: dict[str, list[str]] = {}
         self.script_srcs: list[str] = []
+        self.stylesheet_hrefs: list[str] = []
         self.scripts = ""
         self.styles = ""
         self._open_tag = ""
@@ -180,6 +181,8 @@ class _Page(HTMLParser):
             self._open.append((tag, attributes.get("id") or ""))
         if tag == "script" and (src := attributes.get("src")):
             self.script_srcs.append(src)
+        if tag == "link" and attributes.get("rel") == "stylesheet" and (href := attributes.get("href")):
+            self.stylesheet_hrefs.append(href)
         self._open_tag = tag
 
     def handle_endtag(self, tag: str) -> None:
@@ -196,6 +199,7 @@ class _Page(HTMLParser):
 async def _get_page(client: httpx.AsyncClient) -> _Page:
     page = _Page((await client.get("/visualise")).text)
     page.scripts += (await client.get("/visualise/app.js")).text
+    page.styles += (await client.get("/visualise/app.css")).text
     return page
 
 
@@ -219,6 +223,15 @@ class TestVisualisePage:
         assert resp.status_code == 200
         assert "javascript" in resp.headers["content-type"]
         assert "/visualise/app.js" in page.script_srcs
+
+    @pytest.mark.anyio
+    async def test_styles_controls_with_pico(self, client: httpx.AsyncClient) -> None:
+        page = _Page((await client.get("/visualise")).text)
+        resp = await client.get("/visualise/app.css")
+        assert resp.status_code == 200
+        assert "text/css" in resp.headers["content-type"]
+        assert "/visualise/app.css" in page.stylesheet_hrefs
+        assert "--pico-primary" in resp.text
 
     @pytest.mark.anyio
     async def test_calls_only_registered_routes(self, client: httpx.AsyncClient, store: Storage) -> None:

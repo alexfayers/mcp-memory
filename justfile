@@ -39,6 +39,7 @@ js-build: _pnpm
 js-check: _pnpm
     {{low}} pnpm type-check
     {{low}} pnpm --silent bundle | cmp -s - src/mcp_memory/static/visualise.js || { echo "js-check: src/mcp_memory/static/visualise.js is stale, run just js-build" >&2; exit 1; }
+    {{low}} pnpm --silent bundle-css | cmp -s - src/mcp_memory/static/visualise.css || { echo "js-check: src/mcp_memory/static/visualise.css is stale, run just js-build" >&2; exit 1; }
 
 measure-visualise *args:
     uv run scripts/measure_visualise.py {{args}}
