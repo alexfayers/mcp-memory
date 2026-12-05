@@ -21,6 +21,7 @@ Unless a `Startup block: recent memory` is present, `read_graph`. Then `search_n
   Where the user accepts an option, or asks a follow-up about it, MUST record that option as the current task's goal. This counts only for recording, not as approval to act.
   The acceptance takes provenance `user`, and its reason `user` only where the user gave it.
 - A `task/` MUST link to the `feature/` it changes with `implements`. A `feature/` MUST link to its `project/` with `part-of`. MUST create a missing `feature/` in the same `create_entities` call, with its relations passed inline.
+- A plan of ordered steps MUST be one `task/` per step, each linking to the step it waits on with `depends-on`. The startup block's `## next` section lists the step to do next.
 - New information that replaces or contradicts an observation: MUST `search_nodes` for it first, then `edit_observation` it in place. MUST edit or delete a contradicted observation in the same step.
 - MUST record a confirmed external change (merge, deploy, close) in the same response; plans MUST include memory updates.
 - Subagents MUST NOT write; main writes after a fresh read.
