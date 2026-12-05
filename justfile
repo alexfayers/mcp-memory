@@ -18,27 +18,41 @@ lint-check:
 ascii-code:
     git grep -nP '[^\x00-\x7f]' -- '*.py' '*.ts' '*.js' '*.mjs' ':!src/mcp_memory/static' ':!tests/eval/*compare_baseline.py' ':!tests/test_payload.py'; test $? -eq 1
 
-# Fails a changed file over max lines that is new or grew since the base (FILE_LENGTH_BASE, default origin/main).
+# Fails a changed or untracked file over max lines that is new or grew since the merge-base with main (or FILE_LENGTH_BASE).
 file-length max="400":
     #!/usr/bin/env bash
-    base="${FILE_LENGTH_BASE:-origin/main}"
-    if ! git rev-parse -q --verify "$base^{commit}" > /dev/null; then
-        git fetch -q --depth 1 origin main || { echo "file-length: cannot read base $base" >&2; exit 1; }
-        base=FETCH_HEAD
+    base="${FILE_LENGTH_BASE:-}"
+    if [ -z "$base" ]; then
+        git fetch -q origin +refs/heads/main:refs/remotes/origin/main || { echo "file-length: cannot fetch origin main" >&2; exit 1; }
+        if ! base="$(git merge-base origin/main HEAD 2> /dev/null)"; then
+            mapfile -t parents < <(git cat-file -p HEAD | sed -n 's/^parent //p')
+            if [ "${#parents[@]}" -eq 2 ]; then
+                base="${parents[0]}"
+                git fetch -q --depth 1 origin "$base" || { echo "file-length: cannot fetch the merge commit's base $base" >&2; exit 1; }
+            else
+                git fetch -q --unshallow origin 2> /dev/null
+                base="$(git merge-base origin/main HEAD)" || { echo "file-length: no merge-base with origin/main" >&2; exit 1; }
+            fi
+        fi
     fi
-    base="$(git merge-base HEAD "$base" 2> /dev/null || echo "$base")"
+    paths=('*.py' '*.ts' '*.mjs' ':!src/mcp_memory/static')
     status=0
+    check() {
+        local lines before
+        lines="$(wc -l < "$1")"
+        [ "$lines" -gt {{max}} ] || return 0
+        before="$(git show "$base:$2" 2> /dev/null | wc -l)"
+        if [ "$lines" -gt "$before" ]; then
+            echo "file-length: $1 has $lines lines, over {{max}} and up from $before at the base" >&2
+            status=1
+        fi
+    }
     while IFS= read -r -d '' kind && IFS= read -r -d '' path; do
         old="$path"
         if [[ $kind == R* ]]; then IFS= read -r -d '' path; fi
-        lines="$(wc -l < "$path")"
-        [ "$lines" -gt {{max}} ] || continue
-        before="$(git show "$base:$old" 2> /dev/null | wc -l)"
-        if [ "$lines" -gt "$before" ]; then
-            echo "file-length: $path has $lines lines, over {{max}} and up from $before at the base" >&2
-            status=1
-        fi
-    done < <(git diff -z -M --name-status --diff-filter=d "$base" -- '*.py' '*.ts' '*.mjs' ':!src/mcp_memory/static')
+        check "$path" "$old"
+    done < <(git diff -z -M --name-status --diff-filter=d "$base" -- "${paths[@]}")
+    while IFS= read -r -d '' path; do check "$path" "$path"; done < <(git ls-files -z --others --exclude-standard -- "${paths[@]}")
     exit "$status"
 
 dead-code-check:
