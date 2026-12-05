@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+import pytest
+
 from mcp_memory import semantic
-from tests.eval.beir_bench import compare, parse_ranker
+from tests.eval.beir_bench import compare, main, parse_ranker
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -72,6 +74,43 @@ def test_parse_ranker_reads_hybrid_weights_and_model() -> None:
 
     assert (ranker.weights, ranker.model) == ("10, 1, 1, 1", "some/model")
     assert parse_ranker("10 1 1 1+dense").model == semantic.DEFAULT_MODEL
+
+
+def test_dump_writes_per_query_scores_of_the_checkouts_own_search(tmp_path: Path) -> None:
+    _write_dataset(tmp_path / "toy")
+
+    main(["--dump", str(tmp_path / "dump.json"), "--cache", str(tmp_path), "toy"])
+
+    dump = json.loads((tmp_path / "dump.json").read_text())
+    assert list(dump["toy"]["scores"]) == ["q1"]
+    assert len(dump["toy"]["scores"]["q1"]) == 3
+    assert len(dump["toy"]["millis"]) == 1
+
+
+def _write_dump(path: Path, ndcgs: list[float]) -> str:
+    scores = {f"q{i}": [n, n, n] for i, n in enumerate(ndcgs)}
+    path.write_text(
+        json.dumps({"toy": {"scores": scores, "millis": [1.0] * len(ndcgs), "index_seconds": 1.0}}), encoding="utf-8"
+    )
+    return str(path)
+
+
+def test_compare_dumps_fails_when_pooled_ndcg_drops(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    base = _write_dump(tmp_path / "base.json", [1.0] * 20)
+    head = _write_dump(tmp_path / "head.json", [0.5] * 20)
+
+    with pytest.raises(SystemExit, match="nDCG@10"):
+        main(["--compare", base, head])
+
+    assert "toy" in capsys.readouterr().out
+
+
+def test_compare_dumps_passes_an_accepted_drop_or_a_gain(tmp_path: Path) -> None:
+    base = _write_dump(tmp_path / "base.json", [0.5] * 20)
+    head = _write_dump(tmp_path / "head.json", [1.0] * 20)
+
+    main(["--compare", base, head])
+    main(["--compare", head, base, "--allow-ranking-drop"])
 
 
 def test_compare_runs_a_hybrid_ranker_against_bm25(tmp_path: Path) -> None:

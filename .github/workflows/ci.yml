@@ -74,6 +74,35 @@ jobs:
         if: steps.benchmark.outputs.status != '0'
         run: exit 1
 
+  beir-ranking:
+    if: github.event_name == 'pull_request' && github.head_ref != 'release-please--branches--main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: fayers-ai/ci/.github/actions/setup@main
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/mcp-memory-beir
+          key: beir-datasets-v1
+      - name: Compare BEIR ranking with the base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --depth 1 origin "$BASE_SHA"
+          labels=$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name')
+          flags=""
+          if grep -qx 'ranking-drop-accepted' <<< "$labels"; then flags="--allow-ranking-drop"; fi
+          status=0
+          just bench-beir-diff "$BASE_SHA" $flags > beir.txt || status=$?
+          cat beir.txt
+          { echo '```'; cat beir.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
   benchmark-badge:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

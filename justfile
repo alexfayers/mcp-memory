@@ -102,6 +102,27 @@ baseline:
 bench-beir *args:
     {{uv_run}} python -m tests.eval.beir_bench {{args}}
 
+ranking_paths := "src/mcp_memory/storage src/mcp_memory/migrations src/mcp_memory/semantic.py src/mcp_memory/eval.py tests/eval/beir_bench.py"
+
+# Compare BEIR ranking per query with ref's when ranking code changed. Fails on a pooled nDCG@10 drop.
+bench-beir-diff ref="origin/main" *args:
+    #!/usr/bin/env bash
+    if git diff --quiet {{ref}} -- {{ranking_paths}}; then
+        echo "No ranking code changed since {{ref}}."
+        exit 0
+    fi
+    base_dir="../$(basename "$PWD")-beir-base"
+    dumps="$(mktemp -d)"
+    git worktree add --detach "$base_dir" {{ref}} >&2 || exit 1
+    trap 'git worktree remove --force "$base_dir"; rm -r "$dumps"' EXIT
+    cp tests/eval/beir_bench.py "$base_dir/tests/eval/beir_bench.py"
+    if ! (cd "$base_dir" && uv sync --locked >&2 && {{low}} uv run python -m tests.eval.beir_bench --dump "$dumps/base.json" >&2); then
+        echo "No base measurement: {{ref}} could not be measured with its own code."
+        exit 0
+    fi
+    {{uv_run}} python -m tests.eval.beir_bench --dump "$dumps/head.json" >&2 || exit 2
+    {{uv_run}} python -m tests.eval.beir_bench --compare "$dumps/base.json" "$dumps/head.json" {{args}}
+
 baseline-compare base head *args:
     {{uv_run}} python -m tests.eval.compare_baseline --base {{base}} --head {{head}} {{args}}
 
