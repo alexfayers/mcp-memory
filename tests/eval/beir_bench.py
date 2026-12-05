@@ -8,7 +8,8 @@ Prints per-dataset and pooled nDCG@10, recall@10 and MRR, with a paired bootstra
 interval on the per-query difference, plus p50/p95 search milliseconds and index seconds.
 ``--dump`` writes the per-query scores of the checkout's own search ranking to a file, and
 ``--compare`` compares two dumps (from different checkouts), exiting non-zero when the pooled
-nDCG@10 interval lies wholly below zero, unless ``--allow-ranking-drop`` is given.
+nDCG@10 interval lies wholly below zero, unless ``--allow-ranking-drop`` is given. ``--dump`` exits
+with ``INCOMPATIBLE_EXIT`` when the checkout lacks code the harness calls.
 Datasets download once into the cache directory.
 """
 
@@ -24,6 +25,7 @@ from pathlib import Path
 import random
 import re
 import statistics
+import sys
 import tempfile
 import time
 import urllib.request
@@ -42,6 +44,7 @@ _BOOTSTRAP_SAMPLES = 2000
 _PROJECT = "bench"
 _WEIGHTS = re.compile(r"bm25\(entities_fts, ([^)]*)\)")
 _METRICS = ("ndcg", "recall", "mrr")
+INCOMPATIBLE_EXIT = 3
 _WEIGHT_SPEC = re.compile(r"\s*\d+(\.\d+)?([\s,]+\d+(\.\d+)?){3}\s*")
 
 Scores = dict[str, tuple[float, float, float]]
@@ -237,9 +240,19 @@ def compare(
 
 
 def _download(name: str, cache: Path) -> Path:
-    if not (cache / name / "corpus.jsonl").exists():
+    """Downloads a dataset once. It extracts into a staging folder first, so a concurrent run never reads a part."""
+    corpus = cache / name / "corpus.jsonl"
+    if not corpus.exists():
         with urllib.request.urlopen(_URL.format(name)) as response:  # ruff: ignore[suspicious-url-open-usage] - fixed https URL
-            zipfile.ZipFile(io.BytesIO(response.read())).extractall(cache)
+            archive = zipfile.ZipFile(io.BytesIO(response.read()))
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache) as staging:
+            archive.extractall(staging)
+            try:
+                (Path(staging) / name).rename(cache / name)
+            except OSError:
+                if not corpus.exists():
+                    raise
     return cache / name
 
 
@@ -311,7 +324,11 @@ def main(argv: list[str] | None = None) -> None:
         _compare_dumps(*args.compare, allow_drop=args.allow_ranking_drop)
         return
     if args.dump:
-        _dump(args.datasets, args.cache, args.dump)
+        try:
+            _dump(args.datasets, args.cache, args.dump)
+        except AttributeError as error:
+            print(f"this checkout lacks code the harness calls: {error}", file=sys.stderr)
+            raise SystemExit(INCOMPATIBLE_EXIT) from error
         return
     if not args.base:
         parser.error("--base is required unless --dump or --compare is given")

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from mcp_memory import semantic
+from tests.eval import beir_bench
 from tests.eval.beir_bench import compare, main, parse_ranker
 
 if TYPE_CHECKING:
@@ -85,6 +86,28 @@ def test_dump_writes_per_query_scores_of_the_checkouts_own_search(tmp_path: Path
     assert list(dump["toy"]["scores"]) == ["q1"]
     assert len(dump["toy"]["scores"]["q1"]) == 3
     assert len(dump["toy"]["millis"]) == 1
+
+
+def test_dump_exits_incompatible_only_when_the_checkout_lacks_code_the_harness_calls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_dataset(tmp_path / "toy")
+    argv = ["--dump", str(tmp_path / "dump.json"), "--cache", str(tmp_path), "toy"]
+
+    def missing(*_: object) -> None:
+        raise AttributeError("module has no attribute 'new_helper'")
+
+    monkeypatch.setattr(beir_bench, "_runs", missing)
+    with pytest.raises(SystemExit) as incompatible:
+        main(argv)
+    assert incompatible.value.code == beir_bench.INCOMPATIBLE_EXIT
+
+    def offline(*_: object) -> None:
+        raise OSError("download failed")
+
+    monkeypatch.setattr(beir_bench, "_runs", offline)
+    with pytest.raises(OSError, match="download failed"):
+        main(argv)
 
 
 def _write_dump(path: Path, ndcgs: list[float]) -> str:
