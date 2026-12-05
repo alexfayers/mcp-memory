@@ -901,6 +901,20 @@ def list_metadata(kind: str, project: str | None = None) -> dict[str, object]:
         return {"error": str(e)}
 
 
+def _change_list(
+    values: list[str] | None,
+    add: list[str] | None,
+    remove: list[str] | None,
+    replace: Callable[[list[str]], object],
+    update: Callable[[list[str], list[str]], object],
+) -> None:
+    """Replace a registry list with values, or add and remove entries when either is non-empty."""
+    if values is not None:
+        replace(values)
+    elif add or remove:
+        update(add or [], remove or [])
+
+
 def _set_metadata(
     project: str, kind: str, values: list[str] | None, add: list[str] | None, remove: list[str] | None
 ) -> dict[str, object]:
@@ -912,17 +926,23 @@ def _set_metadata(
     db = _get_db()
     if kind == "paths":
         _ensure_project_root(db, project)
-        if values is not None:
-            db.projects.set_paths(project, values)
-        elif add or remove:
-            db.projects.update_paths(project, add or [], remove or [])
+        _change_list(
+            values,
+            add,
+            remove,
+            functools.partial(db.projects.set_paths, project),
+            functools.partial(db.projects.update_paths, project),
+        )
         return {"project": project, "paths": db.projects.paths_for(project)}
     if kind == "groups":
         _ensure_project_root(db, project)
-        if values is not None:
-            db.projects.set_groups(project, values)
-        elif add or remove:
-            db.projects.update_groups(project, add or [], remove or [])
+        _change_list(
+            values,
+            add,
+            remove,
+            functools.partial(db.projects.set_groups, project),
+            functools.partial(db.projects.update_groups, project),
+        )
         return {"project": project, "members": db.projects.group_members(project)}
     if kind == "retention":
         if values is not None:

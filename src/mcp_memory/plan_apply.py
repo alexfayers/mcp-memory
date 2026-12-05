@@ -25,6 +25,8 @@ logger = logging.getLogger("mcp-memory")
 _GIT_TIMEOUT_SECONDS = 10
 # All git reads of one pass stop after this, so the pass fits in the CLI's API timeout.
 _GIT_BUDGET_SECONDS = 30
+# Each git log record holds sha, date, subject and body.
+_LOG_FIELDS = 4
 # Default branches, most trusted first. A local branch counts only while checked out.
 _REMOTE_DEFAULTS = ("origin/HEAD", "origin/main", "origin/master")
 _LOCAL_DEFAULTS = ("main", "master")
@@ -116,7 +118,7 @@ class _History:
         titles: dict[str, set[str]] = {}
         for commit in log.split("\x1e"):
             fields = commit.strip("\n").split("\0")
-            if len(fields) != 4:
+            if len(fields) != _LOG_FIELDS:
                 continue
             sha, date, subject, body = fields
             if re.match(r"revert\b", subject, re.IGNORECASE) or _REVERTED_SHA.search(body):

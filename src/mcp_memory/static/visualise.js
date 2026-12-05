@@ -6277,7 +6277,7 @@
       (update) => update,
       (exit) => exit.remove()
     );
-    nodeSel.attr("class", nodeClass).on("click", (e, d) => selectNode(d));
+    nodeSel.attr("class", nodeClass).on("click", (_e, d) => selectNode(d));
     nodeSel.select("circle").attr("r", nodeRadius).attr("fill", (d) => TYPE_COLOURS[d.entity_type] || fallbackColour).attr("stroke", (d) => d.status ? statusColours[d.status] || "#30363d" : "#30363d");
     nodeSel.select("text").attr("dx", (d) => 3 + nodeRadius(d)).attr("dy", 4).text((d) => d.name.length > 40 ? d.name.slice(0, 37) + "..." : d.name);
     if (!simulation2) {

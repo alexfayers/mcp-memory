@@ -328,7 +328,7 @@ function render(data) {
 
   nodeSel
     .attr("class", nodeClass)
-    .on("click", (e, d) => selectNode(d));
+    .on("click", (_e, d) => selectNode(d));
 
   nodeSel.select("circle")
     .attr("r", nodeRadius)

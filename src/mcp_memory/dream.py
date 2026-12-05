@@ -22,7 +22,7 @@ import shutil
 import sqlite3
 import tempfile
 import time
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, cast
 
 from . import activity, backup, dream_status, telemetry
 from .atomic_write import write_json_atomic
@@ -70,7 +70,7 @@ if TYPE_CHECKING:
     from .storage.repositories.capture import CapturedTurn
 
 
-class SpawnResult(TypedDict):
+class SpawnResult(dream_status.PassMetrics):
     """The outcome of an isolated agent spawn: findings plus the reported metrics.
 
     ``ok`` distinguishes a real result from a handled failure (whose message is
@@ -81,13 +81,6 @@ class SpawnResult(TypedDict):
 
     text: str
     ok: bool
-    duration_ms: int | None
-    num_turns: int | None
-    cost_usd: float | None
-    input_tokens: int | None
-    output_tokens: int | None
-    cache_read_tokens: int | None
-    cache_creation_tokens: int | None
     error_type: str | None
 
 
