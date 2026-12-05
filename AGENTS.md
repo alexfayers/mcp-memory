@@ -12,6 +12,7 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 
 - CI compares the base and the PR on the benchmark and posts the result as a PR comment. The `benchmark` job in `.github/workflows/ci.yml` sets what gates and which labels accept a regression.
 - `just bench-diff [ref]` runs the same comparison locally (default `origin/main`). `just baseline` writes the current numbers to `tests/eval/baseline.json` (untracked).
+- `just bench-beir --base 10,1,1,1 [--head W] [datasets]` compares two bm25 column-weight sets on public BEIR datasets (scifact, nfcorpus, arguana, scidocs by default) through the real search path, with paired bootstrap 95% intervals. The head defaults to the current weights. It downloads the datasets once into `~/.cache/mcp-memory-beir` and builds each database fresh in a temporary directory.
 
 ## Visualiser
 
