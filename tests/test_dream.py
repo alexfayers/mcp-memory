@@ -752,6 +752,12 @@ class TestStartCoordinator:
                 "idle_threshold_seconds": 5400.0,
                 "poll_seconds": 900.0,
             },
+            {
+                "tier": "distill",
+                "enabled": False,
+                "idle_threshold_seconds": 1800.0,
+                "poll_seconds": 300.0,
+            },
         ]
 
 
@@ -1588,3 +1594,53 @@ class TestPiBackend:
         status = dream_status.read_status()
         assert status is not None
         assert status["progress"]["calls"] == ["vote p e"]
+
+
+class TestDistillPass:
+    @pytest.fixture(autouse=True)
+    def _claude(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(dream.shutil, "which", lambda _: "/usr/bin/claude")
+        monkeypatch.setattr(dream, "get_dream_model", lambda: _MODEL)
+        db = open_writable(get_db_path())
+        db.capture.enqueue("proj", "why use sqlite?", "Because the server owns one file.")
+        db.connection.close()
+
+    @staticmethod
+    def _queued() -> int:
+        db = open_writable(get_db_path())
+        try:
+            return len(db.capture.pending(10))
+        finally:
+            db.connection.close()
+
+    def _spawn(self, monkeypatch: pytest.MonkeyPatch, text: str, captured: dict[str, object]) -> None:
+        async def fake_spawn(command: list[str], **_: object) -> str:
+            captured["command"] = command
+            return _dream_payload(text)
+
+        monkeypatch.setattr(dream, "_spawn_agent", fake_spawn)
+
+    def test_gives_the_queued_turns_to_the_agent_then_clears_them(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        captured: dict[str, object] = {}
+        self._spawn(monkeypatch, "[proj/task/t] - added", captured)
+
+        assert asyncio.run(dream.run_distill_pass()) == "[proj/task/t] - added"
+        assert "Because the server owns one file." in " ".join(captured["command"])  # type: ignore[arg-type]
+        assert "mcp__memory__add_observations" not in " ".join(captured["command"])  # type: ignore[arg-type]
+        assert self._queued() == 0
+
+    def test_keeps_the_queue_when_the_pass_fails(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(dream.shutil, "which", lambda _: None)
+
+        assert asyncio.run(dream.run_distill_pass()).startswith("dream ")
+        assert self._queued() == 1
+
+    def test_does_nothing_when_the_queue_is_empty(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        db = open_writable(get_db_path())
+        db.capture.purge([row.id for row in db.capture.pending(10)])
+        db.connection.close()
+        captured: dict[str, object] = {}
+        self._spawn(monkeypatch, "x", captured)
+
+        assert asyncio.run(dream.run_distill_pass()) == "nothing queued"
+        assert "command" not in captured

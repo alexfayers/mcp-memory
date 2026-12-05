@@ -28,6 +28,7 @@ from cline_hooks.plugins.startup_blocks import RESERVE_CHARS, StartupBlocksPlugi
 
 from mcp_memory import api_client, nudge_count, server
 from mcp_memory.api import _recent_memory, _safe_project
+from mcp_memory.config import DREAM_SESSION_ENV
 from mcp_memory.hooks.plugin import (
     _EDIT_TOOL_WEIGHT,
     _FRUSTRATION_NUDGE_TEMPLATE,
@@ -2627,4 +2628,17 @@ class TestCaptureTurn:
     ) -> None:
         settings(capture_enabled=enabled)
         self._finish_turn(live_plugin, tmp_path, prompt=prompt, reply=reply, **stop)
+        assert "capture-turn" not in [op for op, _ in api.calls]
+
+    def test_stop_sends_nothing_from_a_dream_session(
+        self,
+        live_plugin: MemoryPlugin,
+        tmp_path: Path,
+        api: FakeApi,
+        settings: Callable[..., None],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        settings(capture_enabled=True)
+        monkeypatch.setenv(DREAM_SESSION_ENV, "1")
+        self._finish_turn(live_plugin, tmp_path)
         assert "capture-turn" not in [op for op, _ in api.calls]

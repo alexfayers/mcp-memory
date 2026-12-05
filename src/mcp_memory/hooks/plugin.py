@@ -7,6 +7,7 @@ from collections.abc import Callable
 import contextlib
 import itertools
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -29,7 +30,13 @@ from cline_hooks.core.vocabulary import (
 from cline_hooks.plugins.startup_blocks import StartupBlock
 
 from mcp_memory import api_client, nudge_count
-from mcp_memory.config import get_memory_url, get_workspace_markers, is_server_reachable, load_settings
+from mcp_memory.config import (
+    DREAM_SESSION_ENV,
+    get_memory_url,
+    get_workspace_markers,
+    is_server_reachable,
+    load_settings,
+)
 from mcp_memory.hooks.recall import recall, surface
 from mcp_memory.hooks.review_tracker import (
     record_write,
@@ -860,6 +867,7 @@ class MemoryPlugin(HooksPlugin):
         transcript_path = kwargs.get("transcript_path")
         if (
             not prompt
+            or os.environ.get(DREAM_SESSION_ENV)
             or not isinstance(transcript_path, str)
             or _is_exempt_agent(str(kwargs.get("agent_type", "")))
             or is_subagent(kwargs)
