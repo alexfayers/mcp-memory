@@ -77,23 +77,40 @@ jobs:
   beir-ranking:
     if: github.event_name == 'pull_request' && github.head_ref != 'release-please--branches--main'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       pull-requests: read
     steps:
       - uses: actions/checkout@v7
-      - uses: fayers-ai/ci/.github/actions/setup@main
-      - uses: actions/cache@v6
+      - name: Check for ranking changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth 1 origin "$BASE_SHA"
+          paths=$(sed -n 's/^ranking_paths := "\(.*\)"$/\1/p' justfile)
+          if [ -z "$paths" ]; then echo "ranking_paths not found in justfile"; exit 1; fi
+          if git diff --quiet "$BASE_SHA" -- $paths; then
+            echo "No ranking code changed since $BASE_SHA." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.changed
+        uses: fayers-ai/ci/.github/actions/setup@main
+      - if: steps.changes.outputs.changed
+        id: datasets
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/mcp-memory-beir
           key: beir-datasets-v1
       - name: Compare BEIR ranking with the base
+        if: steps.changes.outputs.changed
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --depth 1 origin "$BASE_SHA"
           labels=$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name')
           flags=""
           if grep -qx 'ranking-drop-accepted' <<< "$labels"; then flags="--allow-ranking-drop"; fi
@@ -102,6 +119,11 @@ jobs:
           cat beir.txt
           { echo '```'; cat beir.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - if: always() && steps.changes.outputs.changed && steps.datasets.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/mcp-memory-beir
+          key: beir-datasets-v1
 
   benchmark-badge:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
