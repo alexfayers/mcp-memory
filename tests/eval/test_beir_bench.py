@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.eval.beir_bench import compare, ranker_weights
+from mcp_memory import semantic
+from tests.eval.beir_bench import compare, parse_ranker
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 
@@ -45,7 +47,28 @@ def test_compare_reports_latency_and_index_time(tmp_path: Path) -> None:
     assert all(m.base == m.head and m.wins == m.losses == 0 for m in result.metrics.values())
 
 
-@pytest.mark.parametrize("spec", ["dense", "dense:bge-small", "10,1,1,1+dense"])
-def test_ranker_weights_rejects_dense_specs_until_built(spec: str) -> None:
+def _keyword_embedder(_model: str) -> Callable[[list[str]], list[list[float]]]:
+    return lambda texts: [
+        [float("tomato" in text.lower()) + 0.01, float("kafka" in text.lower()) + 0.01] for text in texts
+    ]
+
+
+def test_compare_runs_a_dense_ranker_against_bm25(tmp_path: Path) -> None:
+    _write_dataset(tmp_path / "toy")
+
+    result = compare(tmp_path / "toy", base="0.1, 1.0, 1.0, 1.0", head="dense:toy", make_embedder=_keyword_embedder)
+
+    assert result.query_count == 1
+    assert result.metrics["mrr"].head in {0.5, 1.0}
+    assert result.index_seconds > 0
+
+
+def test_parse_ranker_reads_dense_models() -> None:
+    assert parse_ranker("dense:some/model").model == "some/model"
+    assert parse_ranker("dense").model == semantic.DEFAULT_MODEL
+    assert parse_ranker("10,1,1,1").weights == "10, 1, 1, 1"
+
+
+def test_parse_ranker_rejects_hybrid_until_built() -> None:
     with pytest.raises(SystemExit, match="not built yet"):
-        ranker_weights(spec)
+        parse_ranker("10,1,1,1+dense")

@@ -1,0 +1,85 @@
+"""Opt-in local embeddings for semantic search, built with the ``semantic`` extra.
+
+Each entity's name and live observations are embedded into one unit vector stored as a float32
+BLOB. Dense search scores every stored vector of a project by dot product and returns the top hits.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+from .storage import open_writable
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from .storage import Storage
+
+DEFAULT_MODEL = "BAAI/bge-small-en-v1.5"
+_BATCH = 64
+
+Embedder = Callable[[list[str]], list[list[float]]]
+
+
+def fastembed_embedder(model: str = DEFAULT_MODEL) -> Embedder:
+    """Return an embedder running ``model`` locally through ONNX, downloading it on first use."""
+    try:
+        from fastembed import TextEmbedding  # ruff: ignore[import-outside-top-level] - optional extra
+    except ImportError as error:
+        raise SystemExit("semantic search needs the extra: uv tool install 'mcp-memory[semantic]'") from error
+    engine = TextEmbedding(model_name=model)
+    return lambda texts: [vector.tolist() for vector in engine.embed(texts)]
+
+
+def _unit_blobs(embedder: Embedder, texts: list[str]) -> list[bytes]:
+    vectors = np.asarray(embedder(texts), dtype=np.float32)
+    return [row.tobytes() for row in vectors / np.linalg.norm(vectors, axis=1, keepdims=True)]
+
+
+def embed_entities(db: Storage, embedder: Embedder, model: str) -> int:
+    """Embed every live entity that has no vector for ``model`` yet and return how many were added."""
+    rows = db.connection.query_all(
+        "SELECT e.id, e.name || ' ' || COALESCE(("
+        "SELECT GROUP_CONCAT(content, ' ') FROM observations o WHERE o.entity_id = e.id AND o.deleted_at IS NULL"
+        "), '') AS text FROM entities e WHERE e.deleted_at IS NULL AND NOT EXISTS ("
+        "SELECT 1 FROM entity_embeddings v WHERE v.entity_id = e.id AND v.model = ?)",
+        (model,),
+    )
+    for start in range(0, len(rows), _BATCH):
+        batch = rows[start : start + _BATCH]
+        blobs = _unit_blobs(embedder, [row["text"] for row in batch])
+        with db.connection.transaction():
+            db.connection.write_many(
+                "INSERT INTO entity_embeddings (entity_id, model, vector) VALUES (?, ?, ?)",
+                [(row["id"], model, blob) for row, blob in zip(batch, blobs, strict=True)],
+            )
+    return len(rows)
+
+
+def dense_search(
+    db: Storage, embedder: Embedder, model: str, project: str, query: str, *, limit: int
+) -> list[tuple[str, float]]:
+    """Return the ``limit`` entity names of ``project`` closest to ``query`` with their cosine similarity."""
+    rows = db.connection.query_all(
+        "SELECT e.name, v.vector FROM entity_embeddings v JOIN entities e ON e.id = v.entity_id "
+        "JOIN projects p ON p.id = e.project_id WHERE v.model = ? AND p.name = ? AND e.deleted_at IS NULL",
+        (model, project),
+    )
+    if not rows:
+        return []
+    matrix = np.stack([np.frombuffer(row["vector"], dtype=np.float32) for row in rows])
+    scores = matrix @ np.frombuffer(_unit_blobs(embedder, [query])[0], dtype=np.float32)
+    best = np.argsort(-scores)[:limit]
+    return [(rows[i]["name"], float(scores[i])) for i in best]
+
+
+def embed_database(path: Path, model: str) -> int:
+    """Embed the missing entities of the database at ``path`` with ``model`` and return how many were added."""
+    db = open_writable(path)
+    try:
+        return embed_entities(db, fastembed_embedder(model), model)
+    finally:
+        db.connection.close()

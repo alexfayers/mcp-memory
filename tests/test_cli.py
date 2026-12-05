@@ -51,6 +51,25 @@ class TestUtilsGroup:
         assert parser.parse_args(["utils", name, *(["--all-projects"] if name == "audit" else [])]).command == "utils"
 
 
+class TestEmbed:
+    def test_embeds_entities_of_the_local_database(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from mcp_memory import semantic
+        from mcp_memory.storage import open_writable
+
+        db_path = tmp_path / "memory.db"
+        db = open_writable(db_path)
+        db.entities.create("p", [{"name": "Broker", "entityType": "note", "observations": ["kafka"]}])
+        db.connection.close()
+        monkeypatch.setattr(cli, "get_db_path", lambda: db_path)
+        monkeypatch.setattr(semantic, "fastembed_embedder", lambda _model: lambda texts: [[1.0, 0.0]] * len(texts))
+
+        cli._cmd_embed(cli._build_parser().parse_args(["embed", "--model", "m"]))
+
+        assert capsys.readouterr().out == "Embedded 1 entities with m\n"
+
+
 class TestEvalSinceHelp:
     def test_describes_unlimited_retention_without_a_negative_day_count(
         self, settings: Callable[..., None], monkeypatch: pytest.MonkeyPatch

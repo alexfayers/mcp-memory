@@ -2,7 +2,8 @@
 
 Each corpus document becomes one entity (title as name, text as its observation) in a scratch
 database, and each test query runs through the real search path under both rankers. A ranker spec
-is ``W`` (bm25 weights, e.g. ``10,1,1,1``), ``dense[:model]`` or ``W+dense``. Only ``W`` runs so far.
+is ``W`` (bm25 weights, e.g. ``10,1,1,1``), ``dense[:model]`` or ``W+dense``. ``W`` and ``dense`` run so far.
+A dense ranker needs the ``semantic`` extra and its embedding time counts towards the index seconds.
 Prints per-dataset and pooled nDCG@10, recall@10 and MRR, with a paired bootstrap 95% confidence
 interval on the per-query difference, plus p50/p95 search milliseconds and index seconds.
 Datasets download once into the cache directory.
@@ -11,6 +12,7 @@ Datasets download once into the cache directory.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import io
@@ -24,6 +26,7 @@ import time
 import urllib.request
 import zipfile
 
+from mcp_memory import semantic
 from mcp_memory.eval import ndcg_at_k, recall_at_k, reciprocal_rank
 from mcp_memory.storage import Storage, open_writable
 from mcp_memory.storage.operations import reads
@@ -72,13 +75,24 @@ class Comparison:
     index_seconds: float
 
 
-def ranker_weights(spec: str) -> str:
-    """Return the bm25 weight string for a ranker spec, exiting with a message for any other spec."""
+@dataclass(frozen=True)
+class Ranker:
+    """A parsed ranker spec: bm25 ``weights`` for a lexical ranker, or the embedding ``model`` for a dense one."""
+
+    weights: str | None = None
+    model: str | None = None
+
+
+def parse_ranker(spec: str) -> Ranker:
+    """Return the ranker a spec names, exiting with a message for an unsupported or malformed spec."""
+    dense = re.fullmatch(r"dense(?::(\S+))?", spec)
+    if dense:
+        return Ranker(model=dense.group(1) or semantic.DEFAULT_MODEL)
     if "dense" in spec:
-        raise SystemExit(f"ranker {spec!r}: dense rankers are not built yet, use bm25 weights such as 10,1,1,1")
+        raise SystemExit(f"ranker {spec!r}: W+dense is not built yet, use bm25 weights or dense[:model]")
     if not _WEIGHT_SPEC.fullmatch(spec):
         raise SystemExit(f"ranker {spec!r}: expected W (four bm25 weights), dense[:model] or W+dense")
-    return ", ".join(spec.replace(",", " ").split())
+    return Ranker(weights=", ".join(spec.replace(",", " ").split()))
 
 
 def _percentiles(millis: list[float]) -> tuple[float, float]:
@@ -119,18 +133,32 @@ def _populate(db: Storage, docs: list[dict[str, str]], names: list[str]) -> None
 
 
 def _score(
-    db: Storage, names: dict[str, str], queries: dict[str, str], qrels: dict[str, set[str]], weights: str
+    db: Storage,
+    names: dict[str, str],
+    queries: dict[str, str],
+    qrels: dict[str, set[str]],
+    ranker: Ranker,
+    embedder: semantic.Embedder | None,
 ) -> Run:
     original = reads._SEARCH_SQL
-    reads._SEARCH_SQL = _WEIGHTS.sub(f"bm25(entities_fts, {weights})", original)
+    if ranker.weights:
+        reads._SEARCH_SQL = _WEIGHTS.sub(f"bm25(entities_fts, {ranker.weights})", original)
     try:
         scores: Scores = {}
         millis = []
         for qid, relevant in qrels.items():
             started = time.perf_counter()
-            found = db.reads.search(_PROJECT, queries[qid], limit=_K, now=_NOW)["entities"]
+            if ranker.model:
+                assert embedder
+                found = [
+                    n for n, _ in semantic.dense_search(db, embedder, ranker.model, _PROJECT, queries[qid], limit=_K)
+                ]
+            else:
+                found = [
+                    entity.name for entity in db.reads.search(_PROJECT, queries[qid], limit=_K, now=_NOW)["entities"]
+                ]
             millis.append((time.perf_counter() - started) * 1000)
-            ranked = [names[entity.name] for entity in found]
+            ranked = [names[name] for name in found]
             scores[qid] = (
                 ndcg_at_k(ranked, relevant, _K),
                 recall_at_k(ranked, relevant, _K),
@@ -166,24 +194,38 @@ def _paired(base_run: Run, head_run: Run, index_seconds: float) -> Comparison:
     )
 
 
-def _runs(directory: Path, base: str, head: str) -> tuple[Run, Run, float]:
+def _runs(
+    directory: Path, base: Ranker, head: Ranker, make_embedder: Callable[[str], semantic.Embedder]
+) -> tuple[Run, Run, float]:
     docs, queries, qrels = _dataset(directory)
     names = _names(docs)
+    embedders = {r.model: make_embedder(r.model) for r in (base, head) if r.model}
     with tempfile.TemporaryDirectory() as scratch:
         db = open_writable(Path(scratch) / "bench.db")
         try:
             started = time.perf_counter()
             _populate(db, docs, names)
+            for model, embedder in embedders.items():
+                semantic.embed_entities(db, embedder, model)
             index_seconds = time.perf_counter() - started
-            by_name = dict(zip(names, (doc["_id"] for doc in docs), strict=True))
-            return _score(db, by_name, queries, qrels, base), _score(db, by_name, queries, qrels, head), index_seconds
+            by_name: dict[str, str] = dict(zip(names, (doc["_id"] for doc in docs), strict=True))
+            return (
+                _score(db, by_name, queries, qrels, base, embedders.get(base.model)),
+                _score(db, by_name, queries, qrels, head, embedders.get(head.model)),
+                index_seconds,
+            )
         finally:
             db.connection.close()
 
 
-def compare(directory: Path, base: str, head: str) -> Comparison:
+def compare(
+    directory: Path,
+    base: str,
+    head: str,
+    make_embedder: Callable[[str], semantic.Embedder] = semantic.fastembed_embedder,
+) -> Comparison:
     """Score one BEIR-format dataset under the ``base`` and ``head`` ranker specs."""
-    return _paired(*_runs(directory, ranker_weights(base), ranker_weights(head)))
+    return _paired(*_runs(directory, parse_ranker(base), parse_ranker(head), make_embedder))
 
 
 def _download(name: str, cache: Path) -> Path:
@@ -217,11 +259,13 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "mcp-memory-beir")
     parser.add_argument("datasets", nargs="*", default=list(_DATASETS))
     args = parser.parse_args(argv)
-    base_weights, head_weights = ranker_weights(args.base), ranker_weights(args.head)
+    base_ranker, head_ranker = parse_ranker(args.base), parse_ranker(args.head)
     pooled_base, pooled_head = Run({}, []), Run({}, [])
     pooled_index = 0.0
     for name in args.datasets:
-        base, head, index_seconds = _runs(_download(name, args.cache), base_weights, head_weights)
+        base, head, index_seconds = _runs(
+            _download(name, args.cache), base_ranker, head_ranker, semantic.fastembed_embedder
+        )
         print(_line(name, _paired(base, head, index_seconds)), flush=True)
         for pooled, run in ((pooled_base, base), (pooled_head, head)):
             pooled.scores.update({f"{name}:{q}": v for q, v in run.scores.items()})
