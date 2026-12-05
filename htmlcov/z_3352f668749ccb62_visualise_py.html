@@ -54,8 +54,8 @@
             </div>
         </aside>
         <h2>
-            <span class="text">227 statements &nbsp;</span>
-            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">220<span class="text"> run</span></button>
+            <span class="text">232 statements &nbsp;</span>
+            <button type="button" class="run button_toggle_run" value="run" data-shortcut="r" title="Toggle lines run">225<span class="text"> run</span></button>
             <button type="button" class="mis show_mis button_toggle_mis" value="mis" data-shortcut="m" title="Toggle lines missing">7<span class="text"> missing</span></button>
             <button type="button" class="exc show_exc button_toggle_exc" value="exc" data-shortcut="x" title="Toggle lines excluded">6<span class="text"> excluded</span></button>
         </h2>
@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_a44f0ac069e85531___init___py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-05 01:19 +0000
+            created at 2026-12-05 01:25 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -112,9 +112,9 @@
     <p class="run run2"><span class="n"><a id="t30" href="#t30">30</a></span><span class="t">    <span class="op">.</span><span class="nam">read_text</span><span class="op">(</span><span class="nam">encoding</span><span class="op">=</span><span class="str">&quot;utf-8&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t31" href="#t31">31</a></span><span class="t">    <span class="op">.</span><span class="nam">replace</span><span class="op">(</span><span class="str">&quot;{{CONFIG}}&quot;</span><span class="op">,</span> <span class="nam">json</span><span class="op">.</span><span class="nam">dumps</span><span class="op">(</span><span class="op">{</span><span class="str">&quot;statuses&quot;</span><span class="op">:</span> <span class="nam">VALID_STATUSES</span><span class="op">,</span> <span class="str">&quot;maxVoteMagnitude&quot;</span><span class="op">:</span> <span class="nam">MAX_VOTE_MAGNITUDE</span><span class="op">}</span><span class="op">)</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t32" href="#t32">32</a></span><span class="t"><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run"><span class="n"><a id="t33" href="#t33">33</a></span><span class="t"><span class="nam">_VISUALISE_APP_JS</span> <span class="op">=</span> <span class="op">(</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t34" href="#t34">34</a></span><span class="t">    <span class="nam">importlib</span><span class="op">.</span><span class="nam">resources</span><span class="op">.</span><span class="nam">files</span><span class="op">(</span><span class="str">&quot;mcp_memory&quot;</span><span class="op">)</span><span class="op">.</span><span class="nam">joinpath</span><span class="op">(</span><span class="str">&quot;static&quot;</span><span class="op">,</span> <span class="str">&quot;visualise.js&quot;</span><span class="op">)</span><span class="op">.</span><span class="nam">read_text</span><span class="op">(</span><span class="nam">encoding</span><span class="op">=</span><span class="str">&quot;utf-8&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t35" href="#t35">35</a></span><span class="t"><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t33" href="#t33">33</a></span><span class="t"><span class="nam">_STATIC</span> <span class="op">=</span> <span class="nam">importlib</span><span class="op">.</span><span class="nam">resources</span><span class="op">.</span><span class="nam">files</span><span class="op">(</span><span class="str">&quot;mcp_memory&quot;</span><span class="op">)</span><span class="op">.</span><span class="nam">joinpath</span><span class="op">(</span><span class="str">&quot;static&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t34" href="#t34">34</a></span><span class="t"><span class="nam">_VISUALISE_APP_JS</span> <span class="op">=</span> <span class="nam">_STATIC</span><span class="op">.</span><span class="nam">joinpath</span><span class="op">(</span><span class="str">&quot;visualise.js&quot;</span><span class="op">)</span><span class="op">.</span><span class="nam">read_text</span><span class="op">(</span><span class="nam">encoding</span><span class="op">=</span><span class="str">&quot;utf-8&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t35" href="#t35">35</a></span><span class="t"><span class="nam">_VISUALISE_APP_CSS</span> <span class="op">=</span> <span class="nam">_STATIC</span><span class="op">.</span><span class="nam">joinpath</span><span class="op">(</span><span class="str">&quot;visualise.css&quot;</span><span class="op">)</span><span class="op">.</span><span class="nam">read_text</span><span class="op">(</span><span class="nam">encoding</span><span class="op">=</span><span class="str">&quot;utf-8&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t36" href="#t36">36</a></span><span class="t"><span class="com"># Linux PID_MAX_LIMIT, the largest PID any supported platform hands out.</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t37" href="#t37">37</a></span><span class="t"><span class="nam">_MAX_PID</span> <span class="op">=</span> <span class="num">4_194_304</span>&nbsp;</span><span class="r"></span></p>
     <p class="pln"><span class="n"><a id="t38" href="#t38">38</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
@@ -478,6 +478,10 @@
     <p class="run"><span class="n"><a id="t396" href="#t396">396</a></span><span class="t">    <span class="op">@</span><span class="nam">mcp</span><span class="op">.</span><span class="nam">custom_route</span><span class="op">(</span><span class="str">&quot;/visualise/app.js&quot;</span><span class="op">,</span> <span class="nam">methods</span><span class="op">=</span><span class="op">[</span><span class="str">&quot;GET&quot;</span><span class="op">]</span><span class="op">,</span> <span class="nam">include_in_schema</span><span class="op">=</span><span class="key">False</span><span class="op">)</span>  <span class="com"># type: ignore[untyped-decorator]</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t397" href="#t397">397</a></span><span class="t">    <span class="key">async</span> <span class="key">def</span> <span class="nam">visualise_app</span><span class="op">(</span><span class="nam">request</span><span class="op">:</span> <span class="nam">Request</span><span class="op">)</span> <span class="op">-&gt;</span> <span class="nam">Response</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
     <p class="run"><span class="n"><a id="t398" href="#t398">398</a></span><span class="t">        <span class="key">return</span> <span class="nam">Response</span><span class="op">(</span><span class="nam">_VISUALISE_APP_JS</span><span class="op">,</span> <span class="nam">media_type</span><span class="op">=</span><span class="str">&quot;text/javascript&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
+    <p class="pln"><span class="n"><a id="t399" href="#t399">399</a></span><span class="t">&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t400" href="#t400">400</a></span><span class="t">    <span class="op">@</span><span class="nam">mcp</span><span class="op">.</span><span class="nam">custom_route</span><span class="op">(</span><span class="str">&quot;/visualise/app.css&quot;</span><span class="op">,</span> <span class="nam">methods</span><span class="op">=</span><span class="op">[</span><span class="str">&quot;GET&quot;</span><span class="op">]</span><span class="op">,</span> <span class="nam">include_in_schema</span><span class="op">=</span><span class="key">False</span><span class="op">)</span>  <span class="com"># type: ignore[untyped-decorator]</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t401" href="#t401">401</a></span><span class="t">    <span class="key">async</span> <span class="key">def</span> <span class="nam">visualise_styles</span><span class="op">(</span><span class="nam">request</span><span class="op">:</span> <span class="nam">Request</span><span class="op">)</span> <span class="op">-&gt;</span> <span class="nam">Response</span><span class="op">:</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run"><span class="n"><a id="t402" href="#t402">402</a></span><span class="t">        <span class="key">return</span> <span class="nam">Response</span><span class="op">(</span><span class="nam">_VISUALISE_APP_CSS</span><span class="op">,</span> <span class="nam">media_type</span><span class="op">=</span><span class="str">&quot;text/css&quot;</span><span class="op">)</span>&nbsp;</span><span class="r"></span></p>
 </main>
 <footer>
     <div class="content">
@@ -487,7 +491,7 @@
             <a class="nav" href="z_a44f0ac069e85531___init___py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-05 01:19 +0000
+            created at 2026-12-05 01:25 +0000
         </p>
     </div>
 </footer>
