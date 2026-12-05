@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_3352f668749ccb62_models_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-04 23:02 +0000
+            created at 2026-12-05 00:08 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -954,7 +954,20 @@
     <p class="run run2"><span class="n"><a id="t872" href="#t872">872</a></span><span class="t"><span class="str">            )&quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t873" href="#t873">873</a></span><span class="t">        <span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t874" href="#t874">874</a></span><span class="t">    <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t875" href="#t875">875</a></span><span class="t"><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t875" href="#t875">875</a></span><span class="t">    <span class="nam">Migration</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t876" href="#t876">876</a></span><span class="t">        <span class="nam">version</span><span class="op">=</span><span class="num">34</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t877" href="#t877">877</a></span><span class="t">        <span class="com"># URLs an entity is about, such as a GitHub issue or PR. Not in the FTS projection.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t878" href="#t878">878</a></span><span class="t">        <span class="nam">statements</span><span class="op">=</span><span class="op">[</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t879" href="#t879">879</a></span><span class="t">            <span class="str">&quot;&quot;&quot;CREATE TABLE entity_links (</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t880" href="#t880">880</a></span><span class="t"><span class="str">                entity_id INTEGER NOT NULL,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t881" href="#t881">881</a></span><span class="t"><span class="str">                url TEXT NOT NULL,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t882" href="#t882">882</a></span><span class="t"><span class="str">                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t883" href="#t883">883</a></span><span class="t"><span class="str">                PRIMARY KEY (entity_id, url),</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t884" href="#t884">884</a></span><span class="t"><span class="str">                FOREIGN KEY (entity_id) REFERENCES entities(id) ON DELETE CASCADE</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t885" href="#t885">885</a></span><span class="t"><span class="str">            )&quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t886" href="#t886">886</a></span><span class="t">        <span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t887" href="#t887">887</a></span><span class="t">    <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t888" href="#t888">888</a></span><span class="t"><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
 </main>
 <footer>
     <div class="content">
@@ -964,7 +977,7 @@
             <a class="nav" href="z_3352f668749ccb62_models_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-04 23:02 +0000
+            created at 2026-12-05 00:08 +0000
         </p>
     </div>
 </footer>
