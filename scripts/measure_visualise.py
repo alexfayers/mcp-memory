@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.13"
-# dependencies = ["playwright>=1.65"]
-# ///
 """Measure a graph page's load time, frame rate and long tasks while it settles, idles, zooms and pans.
 
 Prints one JSON report. A page that sets ``window.__visStats`` gets that object added to each phase.

@@ -12,7 +12,9 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": [],
     "skipLibCheck": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
   },
-  "include": ["frontend/src/*.ts"]
+  "include": ["frontend/src/*.ts", "frontend/src/*.tsx"]
 }

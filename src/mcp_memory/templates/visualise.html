@@ -28,55 +28,11 @@
     <input id="search" type="search" placeholder="Search memory (press /)" aria-label="Search memory" autocomplete="off" autofocus>
     <label><input type="checkbox" role="switch" id="search-all"> match all terms</label>
   </div>
-  <aside id="facets" aria-label="Filters">
-    <h2>Project</h2>
-    <div id="project-chips" class="chips" role="group" aria-label="Project"></div>
-    <h2>Type</h2>
-    <div id="type-chips" class="chips" role="group" aria-label="Entity type"></div>
-    <h2>Status</h2>
-    <div id="status-chips" class="chips" role="group" aria-label="Status"></div>
-    <div id="provenance-facet" hidden>
-      <h2>Provenance</h2>
-      <div id="provenance-chips" class="chips" role="group" aria-label="Provenance"></div>
-    </div>
-    <button id="clear-facets" hidden>Clear filters</button>
-  </aside>
-  <section id="results" aria-label="Results">
-    <div id="list-summary" aria-live="polite"></div>
-    <ul id="entity-list" role="listbox" aria-label="Entities"></ul>
-    <p id="list-empty" hidden></p>
-    <button id="show-more" hidden>Show more</button>
-  </section>
+  <aside id="facets" aria-label="Filters"></aside>
+  <section id="results" aria-label="Results"></section>
   <div id="panel">
     <section id="home" aria-label="Open work"></section>
-    <section id="detail" aria-labelledby="p-name" hidden>
-    <button id="panel-close" aria-label="Close entity">&times;</button>
-    <h2 id="p-name"></h2>
-    <h3 id="p-type"></h3>
-    <div id="p-status"></div>
-    <div id="p-created"></div>
-    <figure id="ego-box">
-      <svg id="ego" role="group" aria-label="Neighbours graph"></svg>
-      <figcaption>
-        <span id="ego-caption"></span>
-        <span id="ego-hops" class="chips" role="group" aria-label="Neighbour depth">
-          <button class="chip" data-hops="1" aria-pressed="true">1 hop</button>
-          <button class="chip" data-hops="2" aria-pressed="false">2 hops</button>
-        </span>
-      </figcaption>
-    </figure>
-    <div id="p-votes"></div>
-    <div id="p-vote-buttons">
-      <button id="vote-up">+1</button>
-      <button id="vote-down">-1</button>
-      <label>size <select id="vote-size"></select></label>
-    </div>
-    <div id="p-project"></div>
-    <div id="p-relations"></div>
-    <details id="p-paths" hidden></details>
-    <h4 class="obs-head">Observations</h4>
-    <div id="p-obs"></div>
-    </section>
+    <section id="detail" aria-labelledby="p-name" hidden></section>
   </div>
 </main>
 <div id="map-view" hidden>
@@ -109,37 +65,7 @@
     </div>
     <div id="feed" aria-live="polite"></div>
   </div>
-  <div id="agent-panels">
-    <div id="usage-trend" class="card collapsed">
-      <div id="usage-trend-head" class="card-head">
-        <span class="caret">&#9656;</span>
-        <span class="title">call metrics</span>
-        <span class="total" id="usage-trend-total"></span>
-      </div>
-      <div id="usage-trend-body"></div>
-    </div>
-    <div id="eval" class="card collapsed">
-      <div id="eval-head" class="card-head">
-        <span class="caret">&#9656;</span>
-        <span class="title">retrieval quality</span>
-        <span class="qc" id="eval-qc"></span>
-      </div>
-      <div id="eval-body"></div>
-    </div>
-    <div id="dream" class="card collapsed">
-      <div id="dream-head" class="card-head">
-        <span class="caret">&#9656;</span>
-        <span class="pill"><span class="dot"></span><span id="dream-state">dream</span></span>
-        <span class="idle" id="dream-idle"></span>
-      </div>
-      <div id="dream-body"></div>
-      <div id="dream-actions">
-        <button id="dream-run-light" data-tier="light">Run light</button>
-        <button id="dream-run-heavy" data-tier="heavy">Run heavy</button>
-        <span id="dream-action-msg"></span>
-      </div>
-    </div>
-  </div>
+  <div id="agent-panels"></div>
 </aside>
 <script type="application/json" id="vis-config">{{CONFIG}}</script>
 <script src="/visualise/app.js"></script>

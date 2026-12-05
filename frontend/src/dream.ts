@@ -103,28 +103,27 @@ export async function fetchDream() {
   }
   catch { /* transient poll failure; retry next tick */ }
 }
-document.getElementById("dream-body").onclick = (e) => {
-  const row = (e.target as Element).closest<HTMLElement>(".dm");
-  if (row) hooks.onSelect(row.dataset.project, row.dataset.name);
-};
-
-const dreamButtons = [...document.querySelectorAll<HTMLButtonElement>("#dream-actions button")];
+const dreamButtons = () => [...document.querySelectorAll<HTMLButtonElement>("#dream-actions button")];
 async function triggerDream(tier) {
   const msg = document.getElementById("dream-action-msg");
   msg.textContent = "";
-  for (const b of dreamButtons) b.disabled = true;
+  for (const b of dreamButtons()) b.disabled = true;
   try {
     const { body: data } = await postJson("/api/dream/trigger", { tier });
     if (!data.started) msg.textContent = data.reason || "could not start";
     await fetchDream();  // reflect the running state immediately
   } catch { msg.textContent = "could not start"; }
-  finally { for (const b of dreamButtons) b.disabled = false; }
+  finally { for (const b of dreamButtons()) b.disabled = false; }
 }
-for (const b of dreamButtons) b.onclick = () => triggerDream(b.dataset.tier);
 
 export interface DreamHooks { onPassChanged(): void; onSelect(project: string, name: string): void }
 let hooks: DreamHooks;
 export function initDream(dreamHooks: DreamHooks): void {
   hooks = dreamHooks;
+  document.getElementById("dream-body").onclick = (e) => {
+    const row = (e.target as Element).closest<HTMLElement>(".dm");
+    if (row) hooks.onSelect(row.dataset.project, row.dataset.name);
+  };
+  for (const b of dreamButtons()) b.onclick = () => triggerDream(b.dataset.tier);
   poll(fetchDream, 5000);
 }

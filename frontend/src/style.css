@@ -56,8 +56,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 #map, #graph-canvas { position: fixed; top: var(--topbar); left: 0; width: calc(100vw - var(--panel)); height: calc(100vh - var(--topbar)); }
 body:not(.detail-open) #map, body:not(.detail-open) #graph-canvas { width: 100vw; }
 #graph-canvas { pointer-events: none; }
-#map.canvas-mode g, #map.laying-out g { visibility: hidden; }
-#map.laying-out { pointer-events: none; }
+#map.canvas-mode g, #map[data-layout="laying-out"] g { visibility: hidden; }
+#map[data-layout="laying-out"] { pointer-events: none; }
 .link { stroke-width: var(--link-px, 1px); }
 .link.hl { stroke: #58a6ff; stroke-opacity: 1; stroke-width: calc(2 * var(--link-px, 1px)); }
 #map.labels-off .link-label, #map.gradual-labels .node:not(.labelled) text:not(.search-badge) { display: none; }

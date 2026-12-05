@@ -248,6 +248,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      preact:
+        specifier: ^11.2.0
+        version: 11.2.0
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -724,6 +727,14 @@ packages:
     resolution: {integrity: sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg==}
     engines: {node: '>=12'}
 
+  preact@11.2.0:
+    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+    peerDependencies:
+      preact-render-to-string: '>=6.7.0'
+    peerDependenciesMeta:
+      preact-render-to-string:
+        optional: true
+
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
     engines: {node: '>=16.20.0'}
@@ -1055,6 +1066,8 @@ snapshots:
       '@esbuild/win32-x64': 0.28.2
 
   internmap@2.0.3: {}
+
+  preact@11.2.0: {}
 
   typescript@7.0.2:
     optionalDependencies:
