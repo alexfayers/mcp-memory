@@ -660,6 +660,41 @@ class TestMemoryPluginServerDownGating:
         mock_reachable.assert_not_called()
 
 
+class TestForeignPathNote:
+    def _pre(self, plugin: MemoryPlugin, path: Path) -> HookResult | None:
+        return plugin.on_hook("PreToolUse", task_id="t1", tool_name="read_file", parameters={"path": str(path)})
+
+    def test_notes_registered_project_of_other_path_once(self, plugin: MemoryPlugin, tmp_path: Path) -> None:
+        repo_a, repo_b = tmp_path / "repo-a", tmp_path / "repo-b"
+        set_scope("t1", "repo-a")
+        with _registered_paths({repo_a: "repo-a", repo_b: "repo-b"}):
+            first = self._pre(plugin, repo_b / "f.py")
+            second = self._pre(plugin, repo_b / "g.py")
+        assert first is not None
+        assert any("repo-b" in note for note in first.notes)
+        assert second is None
+
+    def test_notes_path_of_a_prefixed_edit_tool(self, plugin: MemoryPlugin, tmp_path: Path) -> None:
+        repo_a, repo_b = tmp_path / "repo-a", tmp_path / "repo-b"
+        set_scope("t1", "repo-a")
+        with _registered_paths({repo_a: "repo-a", repo_b: "repo-b"}):
+            result = plugin.on_hook(
+                "PreToolUse",
+                task_id="t1",
+                tool_name="mcp__srv__write_to_file",
+                parameters={"path": str(repo_b / "f.py")},
+            )
+        assert result is not None
+        assert any("repo-b" in note for note in result.notes)
+
+    def test_silent_for_current_and_unregistered_paths(self, plugin: MemoryPlugin, tmp_path: Path) -> None:
+        repo_a = tmp_path / "repo-a"
+        set_scope("t1", "repo-a")
+        with _registered_paths({repo_a: "repo-a"}):
+            assert self._pre(plugin, repo_a / "f.py") is None
+            assert self._pre(plugin, tmp_path / "other" / "f.py") is None
+
+
 class TestRegisteredPathResolution:
     def test_task_start_prefers_registered_project(self, plugin: MemoryPlugin, tmp_path: Path) -> None:
         repo = tmp_path / "acme-service-infra"
