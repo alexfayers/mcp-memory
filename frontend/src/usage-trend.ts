@@ -1,3 +1,5 @@
+import { scaleLinear } from "d3-scale";
+import { line as lineShape } from "d3-shape";
 import { getJson } from "./http";
 
 const SPARK_W = 120, SPARK_H = 24;
@@ -28,9 +30,9 @@ function renderUsageTrend(d) {
     spark.setAttribute("width", String(SPARK_W));
     spark.setAttribute("height", String(SPARK_H));
     const values = buckets.map(b => b.call_count);
-    const x = d3.scaleLinear().domain([0, Math.max(values.length - 1, 1)]).range([1, SPARK_W - 1]);
-    const y = d3.scaleLinear().domain([0, Math.max(...values, 1)]).range([SPARK_H - 2, 2]);
-    const line = d3.line().x((_, i) => x(i)).y(v => y(v));
+    const x = scaleLinear().domain([0, Math.max(values.length - 1, 1)]).range([1, SPARK_W - 1]);
+    const y = scaleLinear().domain([0, Math.max(...values, 1)]).range([SPARK_H - 2, 2]);
+    const line = lineShape<number>().x((_, i) => x(i)).y(v => y(v));
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     path.setAttribute("d", line(values) || "");
     spark.append(path);

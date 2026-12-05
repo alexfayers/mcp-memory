@@ -1,3 +1,10 @@
+import { drag } from "d3-drag";
+import { easeCubicOut } from "d3-ease";
+import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
+import { quadtree } from "d3-quadtree";
+import { pointer, select } from "d3-selection";
+import "d3-transition";
+import { zoom as zoomBehavior, zoomIdentity, zoomTransform } from "d3-zoom";
 import { collapsibleCard } from "./card";
 import { fallbackColour, KIND_COLOURS, MUTED_COLOUR, statusColours, TYPE_COLOURS } from "./colours";
 import { initActivity } from "./activity";
@@ -11,7 +18,7 @@ import { fetchUsageTrend } from "./usage-trend";
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
 const MAX_VOTE_MAGNITUDE = CONFIG.maxVoteMagnitude;
 
-const svg = d3.select("#map");
+const svg = select<SVGSVGElement, unknown>("#map");
 const width = () => svg.node().clientWidth || window.innerWidth;
 const height = () => svg.node().clientHeight || window.innerHeight;
 const g = svg.append("g");
@@ -26,7 +33,7 @@ const SEARCH_DIM = 0.25, LINK_COLOUR = "#6e7681", LINK_HIGHLIGHT = "#58a6ff", LI
 const touchesSelection = l => l.source.id === selectedNode || l.target.id === selectedNode;
 const DRAG_TICK_SHARE = 0.6, HIT_SLACK_PX = 4, NODE_RADIUS_MAX = 30;
 const canvas = document.getElementById("graph-canvas") as HTMLCanvasElement, ctx = canvas.getContext("2d");
-let canvasMode = false, zoomMin = ZOOM_MIN, viewTransform = d3.zoomIdentity;
+let canvasMode = false, zoomMin = ZOOM_MIN, viewTransform = zoomIdentity;
 const linkPx = () => LINK_SCREEN_PX / viewTransform.k;
 const updateLinkPx = () => svg.style("--link-px", `${linkPx()}px`);
 const largeGraph = () => nodes.length > LARGE_GRAPH_NODES;
@@ -38,9 +45,9 @@ const nodeAt = (x, y) => {
   const slack = HIT_SLACK_PX / viewTransform.k, d = simulation.find(x, y, NODE_RADIUS_MAX + slack);
   return d && Math.hypot(d.x - x, d.y - y) <= nodeRadius(d) + slack ? d : null;
 };
-const nodeUnder = e => nodeAt(...(d3.pointer(e.changedTouches ? e.changedTouches[0] : e, g.node()) as [number, number]));
+const nodeUnder = e => nodeAt(...(pointer(e.changedTouches ? e.changedTouches[0] : e, g.node()) as [number, number]));
 const onNodeGestureStart = e => (e.type === "mousedown" || e.type === "touchstart") && nodeUnder(e);
-const zoom = d3.zoom().scaleExtent([zoomMin, ZOOM_MAX]).filter(e => !e.button && (!e.ctrlKey || e.type === "wheel") && !onNodeGestureStart(e)).on("zoom", e => {
+const zoom = zoomBehavior<SVGSVGElement, unknown>().scaleExtent([zoomMin, ZOOM_MAX]).filter(e => !e.button && (!e.ctrlKey || e.type === "wheel") && !onNodeGestureStart(e)).on("zoom", e => {
   viewTransform = e.transform;
   g.attr("transform", e.transform);
   updateLinkPx();
@@ -60,7 +67,7 @@ function updateZoomExtent() {
     zoomMin = Math.max(ZOOM_FLOOR, Math.min(ZOOM_MIN, fit * ZOOM_FIT_MARGIN));
   }
   zoom.scaleExtent([zoomMin, ZOOM_MAX]);
-  if (d3.zoomTransform(svg.node()).k < zoomMin) svg.call(zoom.scaleTo, zoomMin);
+  if (zoomTransform(svg.node()).k < zoomMin) svg.call(zoom.scaleTo, zoomMin);
 }
 
 const LINK_DISTANCE = 80, LINK_STRENGTH = 1, GRAVITY = 0.005;
@@ -222,11 +229,11 @@ function forceCollideApart(componentGap) {
   function force() {
     const gap = simulation.alphaTarget() ? 0 : componentGap;
     radii = Float64Array.from(nodes, radius);
-    const tree = d3.quadtree(nodes, d => d.x + d.vx, d => d.y + d.vy).visitAfter(prepare);
+    const tree = quadtree<any>(nodes, d => d.x + d.vx, d => d.y + d.vy).visitAfter(prepare);
     push.fill(0);
     for (const node of nodes) {
       const ri = radii[node.index], xi = node.x + node.vx, yi = node.y + node.vy;
-      tree.visit((q, x0, y0, x1, y1) => {
+      tree.visit((q: any, x0, y0, x1, y1) => {
         const r = ri + q.r + gap;
         if (!q.data) return x0 > xi + r || x1 < xi - r || y0 > yi + r || y1 < yi - r;
         for (let d = q; d; d = d.next) {
@@ -302,13 +309,13 @@ function render(data) {
   // NaN link-label positions and vanished lines.
   if (topologyChanged || !simulation) links = newLinks;
 
-  linkSel = linkLayer.selectAll(".link").data(links, d => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type)
+  linkSel = linkLayer.selectAll(".link").data<any>(links, d => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type)
     .join("line").attr("class", "link").attr("stroke", LINK_COLOUR).attr("stroke-opacity", LINK_OPACITY);
 
-  labelSel = labelLayer.selectAll(".link-label").data(links, d => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type)
+  labelSel = labelLayer.selectAll(".link-label").data<any>(links, d => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type)
     .join("text").attr("class", "link-label").text(d => d.type);
 
-  nodeSel = nodeLayer.selectAll(".node").data(nodes, d => d.id).join(
+  nodeSel = nodeLayer.selectAll(".node").data<any>(nodes, d => d.id).join(
     enter => {
       const grp = enter.append("g");
       grp.append("circle");
@@ -332,12 +339,12 @@ function render(data) {
     .text(d => d.name.length > 40 ? d.name.slice(0, 37) + "..." : d.name);
 
   if (!simulation) {
-    simulation = d3.forceSimulation(nodes)
-      .force("link", d3.forceLink(links).id(d => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH))
-      .force("charge", d3.forceManyBody().strength(-120))
-      .force("center", d3.forceCenter(width() / 2, height() / 2))
-      .force("x", d3.forceX(width() / 2).strength(GRAVITY))
-      .force("y", d3.forceY(height() / 2).strength(GRAVITY))
+    simulation = forceSimulation<any>(nodes)
+      .force("link", forceLink<any, any>(links).id(d => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH))
+      .force("charge", forceManyBody().strength(-120))
+      .force("center", forceCenter(width() / 2, height() / 2))
+      .force("x", forceX(width() / 2).strength(GRAVITY))
+      .force("y", forceY(height() / 2).strength(GRAVITY))
       .force("collision", forceCollideApart(COMPONENT_GAP).radius(d => 5 + nodeRadius(d)))
       .on("tick", ticked)
       .on("end", settled)
@@ -615,7 +622,7 @@ function dragEnd(e) {
   }
   e.subject.fx = null; e.subject.fy = null;
 }
-svg.call(d3.drag().container(g.node()).subject(e => nodeAt(e.x, e.y)).on("start", dragStart).on("drag", dragged).on("end", dragEnd));
+svg.call(drag<SVGSVGElement, unknown>().container(g.node()).subject(e => nodeAt(e.x, e.y)).on("start", dragStart).on("drag", dragged).on("end", dragEnd));
 
 function renderVotes(score) {
   const v = score || 0;
@@ -757,7 +764,7 @@ function pulseFrame() {
 function drawCanvasPulses() {
   const now = performance.now();
   canvasPulses.forEach(p => {
-    const fade = d3.easeCubicOut(Math.min(1, (now - p.start) / PULSE_MS));
+    const fade = easeCubicOut(Math.min(1, (now - p.start) / PULSE_MS));
     ctx.globalAlpha = 0.7 * (1 - fade); ctx.lineWidth = 2 - 1.5 * fade;
     drawNodeRing(p.d, nodeRadius(p.d) + RIPPLE_GROW_PX * fade, p.colour, ctx.lineWidth, []);
   });
@@ -773,14 +780,14 @@ function pulseNode(name, ev) {
     return;
   }
   nodeSel.filter(d => eventMatchesNode(d, ev, name)).each(function(this: SVGGElement, d) {
-    const grp = d3.select(this);
+    const grp = select(this);
     grp.style("--glow", colour).classed("activity", false);
     this.getBoundingClientRect();
     grp.classed("activity", true);
     setTimeout(() => grp.classed("activity", false), 1500);
     grp.append("circle").attr("class", "ripple")
       .attr("r", nodeRadius(d)).attr("stroke", colour).attr("stroke-width", 2).attr("stroke-opacity", 0.7)
-      .transition().duration(1500).ease(d3.easeCubicOut)
+      .transition().duration(1500).ease(easeCubicOut)
       .attr("r", nodeRadius(d) + 55).attr("stroke-opacity", 0).attr("stroke-width", 0.5)
       .remove();
   });
@@ -805,8 +812,8 @@ function fitView(ds, duration) {
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
   const fit = Math.min(width() / Math.max(maxX - minX, 1), height() / Math.max(maxY - minY, 1));
   const k = Math.max(zoomMin, Math.min(FOLLOW_SCALE, fit));
-  const t = d3.zoomIdentity.translate(width() / 2, height() / 2).scale(k).translate(-cx, -cy);
-  if (duration) svg.transition().duration(duration).ease(d3.easeCubicOut).call(zoom.transform, t);
+  const t = zoomIdentity.translate(width() / 2, height() / 2).scale(k).translate(-cx, -cy);
+  if (duration) svg.transition().duration(duration).ease(easeCubicOut).call(zoom.transform, t);
   else svg.call(zoom.transform, t);
 }
 
@@ -826,7 +833,7 @@ function applySearchRings() {
   svg.classed("searching", searchRankByName.size > 0);
   if (!nodeSel || !searchRankByName.size) return;
   nodeSel.filter(d => searchRankByName.has(d.id)).each(function(this: SVGGElement, d) {
-    const grp = d3.select(this), r = nodeRadius(d);
+    const grp = select(this), r = nodeRadius(d);
     grp.classed("search-hit", true);
     grp.append("circle").attr("class", "search-ring").attr("r", r + 6).attr("stroke-width", 3);
     grp.append("text").attr("class", "search-badge").attr("dx", -(r + 14)).attr("dy", -(r + 6))
@@ -839,7 +846,7 @@ function applyDemotedRings() {
   nodeSel.classed("demoted", false);
   nodeLayer.selectAll(".demoted-ring").remove();
   nodeSel.filter(d => (d.vote_score || 0) < 0).each(function(this: SVGGElement, d) {
-    const grp = d3.select(this), r = nodeRadius(d);
+    const grp = select(this), r = nodeRadius(d);
     grp.classed("demoted", true);
     grp.append("circle").attr("class", "demoted-ring").attr("r", r + 3).attr("stroke-width", 1.5);
   });
