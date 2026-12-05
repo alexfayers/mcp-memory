@@ -5,7 +5,7 @@ import { fetchDream, initDream } from "./dream";
 import { fetchEval } from "./eval";
 import { getJson, postJson } from "./http";
 import { renderEgo } from "./ego";
-import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, targetProject } from "./lib";
+import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, settleLayout, targetProject } from "./lib";
 import { fetchUsageTrend } from "./usage-trend";
 
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
@@ -19,8 +19,8 @@ const linkLayer = g.append("g");
 const labelLayer = g.append("g");
 const nodeLayer = g.append("g");
 
-let focusIds = null, lastUserInteract = 0, refitView = true, refitTicks = 0;
-const FOLLOW_SCALE = 1.5, FOLLOW_COOLDOWN = 2500, FIT_MS = 600, REFIT_TICKS = 10, ZOOM_MIN = 0.2, ZOOM_MAX = 4, ZOOM_FIT_MARGIN = 0.9, ZOOM_FLOOR = 0.01;
+let focusIds = null, lastUserInteract = 0, refitView = true;
+const FOLLOW_SCALE = 1.5, FOLLOW_COOLDOWN = 2500, FIT_MS = 600, LAYOUT_FRAME_MS = 12, LAYOUT_HIDDEN_MS = 1500, ZOOM_MIN = 0.2, ZOOM_MAX = 4, ZOOM_FIT_MARGIN = 0.9, ZOOM_FLOOR = 0.01;
 const LARGE_GRAPH_NODES = 500, LINK_LABEL_MIN_ZOOM = FOLLOW_SCALE, NODE_LABELS_MIN = 12, NODE_LABELS_MAX = 300, NODE_LABELS_HARD_MAX = 1000, PROJECT_LABELS_MAX = 60, LABEL_ALL_ZOOM = 2.5, LABEL_CELL_WIDTHS = 16, LABEL_CELL_HEIGHTS = 1.4, LABEL_CHAR_EM = 0.56;
 const SEARCH_DIM = 0.25, LINK_COLOUR = "#6e7681", LINK_HIGHLIGHT = "#58a6ff", LINK_OPACITY = 0.55, LINK_SCREEN_PX = 1.25;
 const touchesSelection = l => l.source.id === selectedNode || l.target.id === selectedNode;
@@ -340,18 +340,20 @@ function render(data) {
       .force("y", d3.forceY(height() / 2).strength(GRAVITY))
       .force("collision", forceCollideApart(COMPONENT_GAP).radius(d => 5 + nodeRadius(d)))
       .on("tick", ticked)
-      .on("end", settled);
+      .on("end", settled)
+      .stop();
     simulation.force("collision").components(nodes, links);
+    svg.classed("laying-out", true).attr("aria-busy", "true");
+    layoutStart = performance.now(); layoutFrameId = requestAnimationFrame(layoutOffscreen);
   } else if (topologyChanged) {
     simulation.nodes(nodes);
     simulation.force("link").links(links);
     simulation.force("collision").radius(d => 5 + nodeRadius(d)).components(nodes, links);
     simulation.alpha(0.05);
-    if (!tickLoop) simulation.restart();
+    if (!tickLoop && !svg.classed("laying-out")) simulation.restart();
   }
 
   updateZoomExtent();
-  if (refitView) fitView(nodes, 0);
   labelOrder = nodes.slice().sort((a, b) => (relCount.get(b.id) || 0) - (relCount.get(a.id) || 0));
   updateSvgLabels();
   applySearchRings();  // nodeSel was just rebuilt; reapply persistent search rings
@@ -417,7 +419,6 @@ function renderHome() {
 const SLOW_DRAW_MS = 20, SLOW_DRAW_SKIP = 2;
 let lastDrawAt = 0, drawGap = 0, drewLastTick = false;
 function ticked() {
-  if (refitView && ++refitTicks % REFIT_TICKS === 0) fitView(nodes, 0);
   const now = performance.now(), useCanvas = nodes.length > LARGE_GRAPH_NODES;
   if (drewLastTick) drawGap = now - lastDrawAt > SLOW_DRAW_MS ? SLOW_DRAW_SKIP * (now - lastDrawAt) : 0;
   drewLastTick = false;
@@ -563,8 +564,23 @@ function settled() {
   else { syncSvg(); updateSvgLabels(); }
 }
 
+// Lays out a new graph unseen, then shows it fitted once. A graph still cooling after LAYOUT_HIDDEN_MS settles in view, refitted once more at the end.
+let layoutFrameId = 0, layoutStart = 0;
+function endLayout() { svg.classed("laying-out", false).attr("aria-busy", null); }
+function layoutOffscreen() {
+  if (!simulation) return;
+  const done = settleLayout(simulation, LAYOUT_FRAME_MS);
+  if (!done && performance.now() - layoutStart < LAYOUT_HIDDEN_MS) { layoutFrameId = requestAnimationFrame(layoutOffscreen); return; }
+  endLayout();
+  setCanvasMode(largeGraph());
+  fitView(nodes, 0);
+  if (done) { refitView = false; settled(); return; }
+  if (!largeGraph()) syncSvg();
+  simulation.restart();
+}
+
 let tickLoop = false, tickFrameId = 0, tickCost = 0, tickAt = 0;
-function stopTickLoop() { cancelAnimationFrame(tickFrameId); tickLoop = false; }
+function stopTickLoop() { cancelAnimationFrame(tickFrameId); cancelAnimationFrame(layoutFrameId); endLayout(); tickLoop = false; }
 function tickFrame() {
   if (!simulation) return;
   const start = performance.now();

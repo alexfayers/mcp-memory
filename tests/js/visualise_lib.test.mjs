@@ -172,3 +172,18 @@ test("filterByProvenance keeps hits with any chosen provenance, or all hits when
   assert.deepEqual(names(lib.filterByProvenance(hits, new Set())), ["a", "b", "c"]);
   assert.deepEqual(names(lib.filterByProvenance(hits, new Set(["user"]))), ["a"]);
 });
+
+const fakeSimulation = (alpha, decay = 0.5) => ({ ticks: 0, alpha: () => alpha, alphaMin: () => 0.1, tick() { this.ticks++; alpha *= decay; } });
+
+test("settleLayout ticks the simulation until it cools and reports it settled", () => {
+  const sim = fakeSimulation(1);
+  assert.equal(lib.settleLayout(sim, 1000, () => 0), true);
+  assert.equal(sim.ticks, 4);
+});
+
+test("settleLayout stops at its time budget and reports it unsettled", () => {
+  let clock = 0;
+  const sim = fakeSimulation(1, 0.99);
+  assert.equal(lib.settleLayout(sim, 3, () => clock++), false);
+  assert.equal(sim.ticks, 2);
+});
