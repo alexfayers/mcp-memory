@@ -6,6 +6,10 @@ is ``W`` (bm25 weights, e.g. ``10,1,1,1``), ``dense[:model]`` or ``W+dense``. ``
 A dense ranker needs the ``semantic`` extra and its embedding time counts towards the index seconds.
 Prints per-dataset and pooled nDCG@10, recall@10 and MRR, with a paired bootstrap 95% confidence
 interval on the per-query difference, plus p50/p95 search milliseconds and index seconds.
+``--dump`` writes the per-query scores of the checkout's own search ranking to a file, and
+``--compare`` compares two dumps (from different checkouts), exiting non-zero when the pooled
+nDCG@10 interval lies wholly below zero, unless ``--allow-ranking-drop`` is given. ``--dump`` exits
+with ``INCOMPATIBLE_EXIT`` when the checkout lacks code the harness calls.
 Datasets download once into the cache directory.
 """
 
@@ -21,6 +25,7 @@ from pathlib import Path
 import random
 import re
 import statistics
+import sys
 import tempfile
 import time
 import urllib.request
@@ -32,6 +37,7 @@ from mcp_memory.storage import Storage, open_writable
 from mcp_memory.storage.operations import reads
 
 _URL = "https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/{}.zip"
+_DOWNLOAD_TIMEOUT_SECONDS = 120
 _DATASETS = ("scifact", "nfcorpus", "arguana", "scidocs")
 _K = 10
 _NOW = datetime(2026, 1, 1, tzinfo=UTC)
@@ -39,6 +45,7 @@ _BOOTSTRAP_SAMPLES = 2000
 _PROJECT = "bench"
 _WEIGHTS = re.compile(r"bm25\(entities_fts, ([^)]*)\)")
 _METRICS = ("ndcg", "recall", "mrr")
+INCOMPATIBLE_EXIT = 3
 _WEIGHT_SPEC = re.compile(r"\s*\d+(\.\d+)?([\s,]+\d+(\.\d+)?){3}\s*")
 
 Scores = dict[str, tuple[float, float, float]]
@@ -203,11 +210,11 @@ def _paired(base_run: Run, head_run: Run, index_seconds: float) -> Comparison:
 
 
 def _runs(
-    directory: Path, base: Ranker, head: Ranker, make_embedder: Callable[[str], semantic.Embedder]
-) -> tuple[Run, Run, float]:
+    directory: Path, rankers: tuple[Ranker, ...], make_embedder: Callable[[str], semantic.Embedder]
+) -> tuple[list[Run], float]:
     docs, queries, qrels = _dataset(directory)
     names = _names(docs)
-    embedders = {r.model: make_embedder(r.model) for r in (base, head) if r.model}
+    embedders = {r.model: make_embedder(r.model) for r in rankers if r.model}
     with tempfile.TemporaryDirectory() as scratch:
         db = open_writable(Path(scratch) / "bench.db")
         try:
@@ -217,11 +224,7 @@ def _runs(
                 semantic.embed_entities(db, embedder, model)
             index_seconds = time.perf_counter() - started
             by_name: dict[str, str] = dict(zip(names, (doc["_id"] for doc in docs), strict=True))
-            return (
-                _score(db, by_name, queries, qrels, base, embedders.get(base.model)),
-                _score(db, by_name, queries, qrels, head, embedders.get(head.model)),
-                index_seconds,
-            )
+            return [_score(db, by_name, queries, qrels, r, embedders.get(r.model)) for r in rankers], index_seconds
         finally:
             db.connection.close()
 
@@ -233,13 +236,24 @@ def compare(
     make_embedder: Callable[[str], semantic.Embedder] = semantic.fastembed_embedder,
 ) -> Comparison:
     """Score one BEIR-format dataset under the ``base`` and ``head`` ranker specs."""
-    return _paired(*_runs(directory, parse_ranker(base), parse_ranker(head), make_embedder))
+    (base_run, head_run), index_seconds = _runs(directory, (parse_ranker(base), parse_ranker(head)), make_embedder)
+    return _paired(base_run, head_run, index_seconds)
 
 
 def _download(name: str, cache: Path) -> Path:
-    if not (cache / name / "corpus.jsonl").exists():
-        with urllib.request.urlopen(_URL.format(name)) as response:  # ruff: ignore[suspicious-url-open-usage] - fixed https URL
-            zipfile.ZipFile(io.BytesIO(response.read())).extractall(cache)
+    """Downloads a dataset once. It extracts into a staging folder first, so a concurrent run never reads a part."""
+    corpus = cache / name / "corpus.jsonl"
+    if not corpus.exists():
+        with urllib.request.urlopen(_URL.format(name), timeout=_DOWNLOAD_TIMEOUT_SECONDS) as response:  # ruff: ignore[suspicious-url-open-usage] - fixed https URL
+            archive = zipfile.ZipFile(io.BytesIO(response.read()))
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=cache) as staging:
+            archive.extractall(staging)
+            try:
+                (Path(staging) / name).rename(cache / name)
+            except OSError:
+                if not corpus.exists():
+                    raise
     return cache / name
 
 
@@ -253,12 +267,53 @@ def _line(label: str, result: Comparison) -> str:
     return f"{label:9} q={result.query_count:5} | " + " | ".join(parts)
 
 
+def _pool(pooled: Run, name: str, run: Run) -> None:
+    pooled.scores.update({f"{name}:{q}": v for q, v in run.scores.items()})
+    pooled.millis.extend(run.millis)
+
+
+def _dump(datasets: list[str], cache: Path, out: Path) -> None:
+    dump = {}
+    for name in datasets:
+        print(f"{name}: scoring into {out.name}", file=sys.stderr, flush=True)
+        (run,), seconds = _runs(_download(name, cache), (Ranker(),), semantic.fastembed_embedder)
+        dump[name] = {"scores": run.scores, "millis": run.millis, "index_seconds": seconds}
+    out.write_text(json.dumps(dump), encoding="utf-8")
+
+
+def _compare_dumps(base_path: Path, head_path: Path, allow_drop: bool) -> None:
+    base, head = (json.loads(path.read_text(encoding="utf-8")) for path in (base_path, head_path))
+    pooled_base, pooled_head = Run({}, []), Run({}, [])
+    pooled_index = 0.0
+    datasets = base.keys() & head.keys()
+    if not datasets:
+        raise SystemExit("no dataset is in both dumps")
+    for name in sorted(base.keys() ^ head.keys()):
+        print(f"skipped {name}: only in one dump")
+    for name in sorted(datasets):
+        base_queries, head_queries = base[name]["scores"].keys(), head[name]["scores"].keys()
+        shared = base_queries & head_queries
+        if skipped := sorted(base_queries ^ head_queries):
+            print(f"skipped {name} queries only in one dump: {', '.join(skipped)}")
+        runs = [Run({q: tuple(d[name]["scores"][q]) for q in shared}, d[name]["millis"]) for d in (base, head)]
+        print(_line(name, _paired(*runs, head[name]["index_seconds"])))
+        _pool(pooled_base, name, runs[0])
+        _pool(pooled_head, name, runs[1])
+        pooled_index += head[name]["index_seconds"]
+    pooled = _paired(pooled_base, pooled_head, pooled_index)
+    print(_line("pooled", pooled))
+    if pooled.metrics["ndcg"].high < 0 and not allow_drop:
+        raise SystemExit("pooled nDCG@10 dropped: its 95% interval lies wholly below zero")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     current = _WEIGHTS.search(reads._SEARCH_SQL)
+    parser.add_argument("--dump", type=Path, help="write this checkout's per-query scores to this file")
+    parser.add_argument("--compare", type=Path, nargs=2, metavar=("BASE", "HEAD"), help="compare two dump files")
+    parser.add_argument("--allow-ranking-drop", action="store_true", help="with --compare, do not fail on a drop")
     parser.add_argument(
         "--base",
-        required=True,
         help="ranker: bm25 weights for name,entity_type,observations,project (e.g. 10,1,1,1), dense[:model] or W+dense",
     )
     parser.add_argument(
@@ -267,17 +322,26 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "mcp-memory-beir")
     parser.add_argument("datasets", nargs="*", default=list(_DATASETS))
     args = parser.parse_args(argv)
-    base_ranker, head_ranker = parse_ranker(args.base), parse_ranker(args.head)
+    if args.compare:
+        _compare_dumps(*args.compare, allow_drop=args.allow_ranking_drop)
+        return
+    if args.dump:
+        try:
+            _dump(args.datasets, args.cache, args.dump)
+        except AttributeError as error:
+            print(f"this checkout lacks code the harness calls: {error}", file=sys.stderr)
+            raise SystemExit(INCOMPATIBLE_EXIT) from error
+        return
+    if not args.base:
+        parser.error("--base is required unless --dump or --compare is given")
+    rankers = (parse_ranker(args.base), parse_ranker(args.head))
     pooled_base, pooled_head = Run({}, []), Run({}, [])
     pooled_index = 0.0
     for name in args.datasets:
-        base, head, index_seconds = _runs(
-            _download(name, args.cache), base_ranker, head_ranker, semantic.fastembed_embedder
-        )
+        (base, head), index_seconds = _runs(_download(name, args.cache), rankers, semantic.fastembed_embedder)
         print(_line(name, _paired(base, head, index_seconds)), flush=True)
-        for pooled, run in ((pooled_base, base), (pooled_head, head)):
-            pooled.scores.update({f"{name}:{q}": v for q, v in run.scores.items()})
-            pooled.millis.extend(run.millis)
+        _pool(pooled_base, name, base)
+        _pool(pooled_head, name, head)
         pooled_index += index_seconds
     if len(args.datasets) > 1:
         print(_line("pooled", _paired(pooled_base, pooled_head, pooled_index)))

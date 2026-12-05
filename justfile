@@ -102,6 +102,41 @@ baseline:
 bench-beir *args:
     {{uv_run}} python -m tests.eval.beir_bench {{args}}
 
+beir_diff_datasets := "scifact nfcorpus"
+
+ranking_paths := "src/mcp_memory/storage src/mcp_memory/migrations src/mcp_memory/semantic.py src/mcp_memory/eval.py tests/eval/beir_bench.py"
+
+# Compare BEIR ranking per query with ref's when ranking code changed. Fails on a pooled nDCG@10 drop.
+bench-beir-diff ref="origin/main" *args:
+    #!/usr/bin/env bash
+    if git diff --quiet {{ref}} -- {{ranking_paths}}; then
+        echo "No ranking code changed since {{ref}}."
+        exit 0
+    fi
+    base_dir="../$(basename "$PWD")-beir-base"
+    dumps="$(mktemp -d)"
+    git worktree add --detach "$base_dir" {{ref}} >&2 || exit 1
+    trap 'git worktree remove --force "$base_dir"; rm -r "$dumps"' EXIT
+    cp tests/eval/beir_bench.py "$base_dir/tests/eval/beir_bench.py"
+    (cd "$base_dir" && uv sync --locked >&2) || exit 1
+    if ! incompatible=$(cd "$base_dir" && uv run python -c 'from tests.eval.beir_bench import INCOMPATIBLE_EXIT; print(INCOMPATIBLE_EXIT)'); then
+        echo "No base measurement: {{ref}} lacks code the harness imports."
+        exit 0
+    fi
+    (cd "$base_dir" && {{low}} uv run python -m tests.eval.beir_bench --dump "$dumps/base.json" {{beir_diff_datasets}} >&2) &
+    base_pid=$!
+    head_status=0
+    {{uv_run}} python -m tests.eval.beir_bench --dump "$dumps/head.json" {{beir_diff_datasets}} >&2 || head_status=$?
+    base_status=0
+    wait "$base_pid" || base_status=$?
+    if [ "$head_status" -ne 0 ]; then exit 2; fi
+    if [ "$base_status" -eq "$incompatible" ]; then
+        echo "No base measurement: {{ref}} lacks code the harness calls."
+        exit 0
+    fi
+    if [ "$base_status" -ne 0 ]; then exit 1; fi
+    {{uv_run}} python -m tests.eval.beir_bench --compare "$dumps/base.json" "$dumps/head.json" {{args}}
+
 baseline-compare base head *args:
     {{uv_run}} python -m tests.eval.compare_baseline --base {{base}} --head {{head}} {{args}}
 
