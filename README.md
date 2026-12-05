@@ -16,7 +16,7 @@
 | src/mcp\_memory/config.py                            |      263 |        3 |     99% |386-387, 521 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
 | src/mcp\_memory/dream.py                             |      652 |       15 |     98% |311, 424-426, 436-438, 750, 755, 800, 892, 1032-1033, 1375-1376 |
-| src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
+| src/mcp\_memory/dream\_status.py                     |      153 |        2 |     99% |  307, 341 |
 | src/mcp\_memory/eval.py                              |      135 |        0 |    100% |           |
 | src/mcp\_memory/export\_import.py                    |       76 |        3 |     96% | 53-54, 89 |
 | src/mcp\_memory/git\_read.py                         |       19 |        2 |     89% |    27, 42 |
@@ -135,7 +135,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      760 |        2 |     99% |  198, 204 |
-| **TOTAL**                                            | **20835** |  **493** | **98%** |           |
+| **TOTAL**                                            | **20837** |  **493** | **98%** |           |
 
 
 ## Setup coverage badge
