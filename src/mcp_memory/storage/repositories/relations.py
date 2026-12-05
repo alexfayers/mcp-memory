@@ -21,24 +21,22 @@ if TYPE_CHECKING:
     from mcp_memory.storage.connection import Connection
 
 
-def _relation_select(placeholders_sql: str, *, project_scoped: bool) -> str:
+def _relation_select(placeholders_sql: str) -> str:
     """Build the relation-lookup SELECT shared by the project-scoped and cross-project reads.
 
-    The two callers differ only in whether they filter to one project (returning bare rows) or
-    join projects to group results by owning project name across all projects.
+    Both select each endpoint's project name. The entity ids already bound the scope, so a
+    relation whose other endpoint is in another project is returned too.
     """
-    project_column = "" if project_scoped else ", p.name AS project_name"
-    project_join = "" if project_scoped else "JOIN projects p ON e_src.project_id = p.id "
-    project_filter = "e_src.project_id = ? AND " if project_scoped else ""
     return (
-        f"SELECT e_src.name AS source, e_tgt.name AS target, rt.name AS relation_type"
-        f"{project_column} "
+        f"SELECT e_src.name AS source, e_tgt.name AS target, rt.name AS relation_type, "
+        f"p_src.name AS source_project, p_tgt.name AS target_project "
         f"FROM relations r "
         f"JOIN entities e_src ON r.source_id = e_src.id "
         f"JOIN entities e_tgt ON r.target_id = e_tgt.id "
         f"JOIN relation_types rt ON r.relation_type_id = rt.id "
-        f"{project_join}"
-        f"WHERE {project_filter}"
+        f"JOIN projects p_src ON e_src.project_id = p_src.id "
+        f"JOIN projects p_tgt ON e_tgt.project_id = p_tgt.id "
+        f"WHERE "
         f"r.deleted_at IS NULL AND e_src.deleted_at IS NULL AND e_tgt.deleted_at IS NULL "
         f"AND (r.source_id IN ({placeholders_sql}) "
         f"OR r.target_id IN ({placeholders_sql}))"
@@ -158,26 +156,27 @@ class RelationRepository:
             return []
         ph = placeholders(len(entity_ids))
         rows = self._conn.query_all(
-            _relation_select(ph, project_scoped=True),
-            [project_id, *entity_ids, *entity_ids],
+            _relation_select(ph),
+            [*entity_ids, *entity_ids],
         )
-        return [build_relation(row) for row in rows]
+        scope = self._conn.query_all("SELECT name FROM projects WHERE id = ?", (project_id,))[0]["name"]
+        return [build_relation(row, scope) for row in rows]
 
     def for_entity_ids(self, entity_ids: list[int]) -> dict[str, list[Relation]]:
         """Return relations touching any of the given entities across all projects, keyed by
         owning project name.
 
-        Both endpoints of a relation always live in one project, so the source entity's
-        project identifies the relation's owner.
+        The source entity's project owns the relation. A target in another project is named
+        by ``target_project``.
         """
         if not entity_ids:
             return {}
         ph = placeholders(len(entity_ids))
         rows = self._conn.query_all(
-            _relation_select(ph, project_scoped=False),
+            _relation_select(ph),
             [*entity_ids, *entity_ids],
         )
         by_project: dict[str, list[Relation]] = {}
         for row in rows:
-            by_project.setdefault(row["project_name"], []).append(build_relation(row))
+            by_project.setdefault(row["source_project"], []).append(build_relation(row))
         return by_project

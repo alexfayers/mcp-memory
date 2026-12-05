@@ -196,3 +196,13 @@ class Relation:
     source: str
     target: str
     relation_type: str
+    source_project: str | None = None
+    target_project: str | None = None
+
+    @property
+    def source_label(self) -> str:
+        return self.source if self.source_project is None else f"{self.source} (in {self.source_project})"
+
+    @property
+    def target_label(self) -> str:
+        return self.target if self.target_project is None else f"{self.target} (in {self.target_project})"

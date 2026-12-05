@@ -104,7 +104,7 @@ def _recent_memory(db: Storage, repo: str, left: int | None) -> str:
     if graph is not None:
         repo_entities = [graph["entity"], *(entity for entity in repo_entities if entity.name != project_entity)]
         relations = [
-            f"{relation.source} -{relation.relation_type}-> {relation.target}"
+            f"{relation.source_label} -{relation.relation_type}-> {relation.target_label}"
             for relation in graph["relations"][:_START_PROJECT_RELATIONS]
         ]
     next_links = [db.reads.get_entity(repo, name, max_observation_chars=0) for name in db.maintenance.next_links(repo)]

@@ -205,9 +205,9 @@ class Reads:
 
         related_names = set()
         for rel in relations:
-            if rel.source != name:
+            if rel.source != name and rel.source_project is None:
                 related_names.add(rel.source)
-            if rel.target != name:
+            if rel.target != name and rel.target_project is None:
                 related_names.add(rel.target)
 
         related_entities = [

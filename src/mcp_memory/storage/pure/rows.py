@@ -116,8 +116,19 @@ def build_observation(row: sqlite3.Row) -> Observation:
     )
 
 
-def build_relation(row: sqlite3.Row) -> Relation:
-    return Relation(source=row["source"], target=row["target"], relation_type=row["relation_type"])
+def build_relation(row: sqlite3.Row, scope: str | None = None) -> Relation:
+    """Build a relation, naming an endpoint's project only when it differs from the read scope.
+
+    Without a ``scope`` the source's project is the owner, so only the target can be outside it.
+    """
+    scope = scope or row["source_project"]
+    return Relation(
+        source=row["source"],
+        target=row["target"],
+        relation_type=row["relation_type"],
+        source_project=row["source_project"] if row["source_project"] != scope else None,
+        target_project=row["target_project"] if row["target_project"] != scope else None,
+    )
 
 
 def build_entity(

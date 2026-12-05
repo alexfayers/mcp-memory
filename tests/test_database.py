@@ -1609,6 +1609,32 @@ class TestMoveEntityCrossScope:
             store.entities.move_cross_scope("src", "dst", "missing")
 
 
+class TestCrossScopeRelationReads:
+    def _link_across_projects(self, store: Storage) -> None:
+        store.entities.create("pa", [{"name": "a", "entityType": "feature", "observations": ["x"]}])
+        store.entities.create("pb", [{"name": "b", "entityType": "feature", "observations": ["y"]}])
+        with store.connection.transaction():
+            store.connection.write(
+                "INSERT INTO relations (source_id, target_id, relation_type_id) VALUES "
+                "((SELECT id FROM entities WHERE name = 'a'), (SELECT id FROM entities WHERE name = 'b'), "
+                "(SELECT id FROM relation_types WHERE name = 'depends-on'))"
+            )
+
+    def test_entity_reads_name_the_outside_endpoint_project(self, store: Storage) -> None:
+        self._link_across_projects(store)
+        (outgoing,) = store.reads.get_entity_with_relations("pa", "a")["relations"]
+        (incoming,) = store.reads.get_entity_with_relations("pb", "b")["relations"]
+        assert (outgoing.source_project, outgoing.target_project) == (None, "pb")
+        assert (incoming.source_project, incoming.target_project) == ("pa", None)
+
+    def test_graph_and_search_reads_name_the_outside_endpoint_project(self, store: Storage) -> None:
+        self._link_across_projects(store)
+        assert store.reads.recent("pa")["relations"][0].target_project == "pb"
+        assert store.reads.recent("pb")["relations"][0].source_project == "pa"
+        assert store.reads.search("pa", "x")["relations"][0].target_project == "pb"
+        assert store.reads.search("pb", "y")["relations"][0].source_project == "pa"
+
+
 class TestRelations:
     def test_create_and_retrieve_relations(self, store: Storage) -> None:
         store.entities.create(

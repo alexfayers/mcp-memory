@@ -160,7 +160,8 @@ class EntityRepository:
         with self._conn.transaction():
             self.purge_tombstone(name, target_project, target_id)
             rows = self._conn.query_all(
-                "SELECT e_src.name AS source, e_tgt.name AS target, rt.name AS relation_type "
+                "SELECT e_src.name AS source, e_tgt.name AS target, rt.name AS relation_type, "
+                "NULL AS source_project, NULL AS target_project "
                 "FROM relations r "
                 "JOIN entities e_src ON r.source_id = e_src.id "
                 "JOIN entities e_tgt ON r.target_id = e_tgt.id "

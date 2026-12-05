@@ -482,7 +482,7 @@ def _wire_relations(relations: list[Relation]) -> list[str]:
     Repeating the source/target/relation_type keys per relation costs roughly a third of
     a read response for no added meaning. No entity name or relation type contains a space.
     """
-    return [f"{rel.source} {rel.relation_type} {rel.target}" for rel in relations]
+    return [f"{rel.source_label} {rel.relation_type} {rel.target_label}" for rel in relations]
 
 
 def _wire_entity(entity: Entity) -> dict[str, object]:
