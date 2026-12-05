@@ -21,7 +21,7 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 
 ## Visualiser performance
 
-- `just measure-visualise [url]` reports the graph page's load time, frame rate and long tasks while it settles, idles, zooms and pans. The default URL is `http://localhost:8000/visualise`.
+- `just measure-visualise [url]` reports the graph page's load time, frame rate and long tasks while it settles, idles, zooms and pans. The default URL is the map view, `http://localhost:8000/visualise#~map`.
 - Add `--headed --channel chrome` to render on the GPU in the installed Google Chrome. Headless Chromium renders in software.
 
 ## Observation budgeting

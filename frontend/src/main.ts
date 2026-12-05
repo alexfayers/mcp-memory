@@ -4,13 +4,14 @@ import { initActivity } from "./activity";
 import { fetchDream, initDream } from "./dream";
 import { fetchEval } from "./eval";
 import { getJson, postJson } from "./http";
-import { escapeHtml, filterEntities, formatRoute, moveSelection, neighbourhood, openWork, parseRoute } from "./lib";
+import { renderEgo } from "./ego";
+import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute } from "./lib";
 import { fetchUsageTrend } from "./usage-trend";
 
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
 const MAX_VOTE_MAGNITUDE = CONFIG.maxVoteMagnitude;
 
-const svg = d3.select("svg");
+const svg = d3.select("#map");
 const width = () => svg.node().clientWidth || window.innerWidth;
 const height = () => svg.node().clientHeight || window.innerHeight;
 const g = svg.append("g");
@@ -70,8 +71,9 @@ let nodes = [], links = [], relCount = new Map();
 const nodeKey = (project, name) => project + "\u0000" + name;
 const connectedIds = relations => new Set(relations.flatMap(r => [nodeKey(r.project, r.source), nodeKey(r.project, r.target)]));
 
-const panel = document.getElementById("panel");
-document.getElementById("panel-close").onclick = () => { location.hash = formatRoute({ project: shownProject, name: "" }); };
+let mapView = false;
+const routeTo = (project: string, name = "") => formatRoute({ project, name, map: mapView });
+document.getElementById("panel-close").onclick = () => { location.hash = routeTo(shownProject); };
 
 async function castVote(vote) {
   if (!panelDatum) return;
@@ -188,7 +190,6 @@ async function loadGraph() {
   try {
     const firstLoad = !currentData;
     currentData = await getJson("/api/graph");
-    buildTypeChips();
     showGraph();
     if (firstLoad) applyRoute(); else { renderList(); renderHome(); }
   } catch (e) { document.getElementById("status").textContent = "error: " + (e as Error).message; }
@@ -205,7 +206,7 @@ function showGraph() {
   if (orphanCount) document.getElementById("status").textContent += `, ${orphanCount} orphan${orphanCount > 1 ? "s" : ""}`;
   const demotedCount = data.entities.filter(e => (e.vote_score || 0) < 0).length;
   if (demotedCount) document.getElementById("status").textContent += `, ${demotedCount} demoted`;
-  render(data);
+  if (mapView) render(data);
 }
 
 const nodeRadius = d => 5 + Math.min((relCount.get(d.id) || 0) * 2, NODE_RADIUS_MAX - 5);
@@ -357,7 +358,7 @@ function render(data) {
   applyDemotedRings();  // flag nodes the dream (or a manual vote) demoted
 }
 
-function selectNode(d) { location.hash = formatRoute(d); }
+function selectNode(d) { location.hash = routeTo(d.project, d.name); }
 function openEntity(d) {
   selectedNode = nodeKey(d.project, d.name); showPanel(d); updateSelection();
   const near = new Set([selectedNode, ...links.filter(touchesSelection).flatMap(l => [l.source.id, l.target.id])]);
@@ -365,6 +366,36 @@ function openEntity(d) {
   if (simulation && simulation.alpha() > simulation.alphaMin()) focusIds = near;
   else fitView(nodes.filter(n => near.has(n.id)), FIT_MS);
 }
+function setView(map: boolean) {
+  if (map === mapView) return;
+  mapView = map;
+  document.body.classList.toggle("view-map", map);
+  document.body.classList.toggle("view-browse", !map);
+  document.getElementById("map-view").hidden = !map;
+  for (const [id, on] of [["nav-map", map], ["nav-browse", !map]] as const) {
+    if (on) document.getElementById(id).setAttribute("aria-current", "page"); else document.getElementById(id).removeAttribute("aria-current");
+  }
+  refitView = true; stopTickLoop(); canvasPulses = []; if (simulation) { simulation.stop(); simulation = null; } setCanvasMode(false);
+  if (map && currentData) showGraph();
+}
+
+let egoHops = 1;
+function drawEgo(d) {
+  if (!currentData) return;
+  renderEgo({
+    svg: document.getElementById("ego") as unknown as SVGSVGElement, caption: document.getElementById("ego-caption"),
+    entity: d, relations: currentData.relations, entities: currentData.entities, hops: egoHops,
+    onSelect: name => { location.hash = routeTo(d.project, name); },
+  });
+}
+document.getElementById("ego-hops").onclick = e => {
+  const chip = (e.target as Element).closest<HTMLElement>(".chip");
+  if (!chip) return;
+  egoHops = Number(chip.dataset.hops);
+  document.querySelectorAll("#ego-hops .chip").forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
+  if (panelDatum) drawEgo(panelDatum);
+};
+
 function closePanel() {
   document.body.classList.remove("detail-open");
   panelDatum = null; selectedNode = null; updateSelection();
@@ -378,7 +409,7 @@ function renderHome() {
   const groups = openWork(currentData.entities, shownProject);
   document.getElementById("home").innerHTML = `<h2>Open work</h2>` + (groups.length ? groups.map(g =>
     `<h4>${escapeHtml(g.project)}</h4>` + g.entities.map(e =>
-      `<div class="work"><a href="${escapeHtml(formatRoute(e))}">${escapeHtml(e.name)}</a>`
+      `<div class="work"><a href="${escapeHtml(routeTo(e.project, e.name))}">${escapeHtml(e.name)}</a>`
       + `<span class="sub">${escapeHtml(e.status)} · updated ${escapeHtml((e.updated_at || "").slice(0, 10))}</span></div>`).join("")).join("")
     : `<p class="work">Nothing in progress or blocked.</p>`);
 }
@@ -585,7 +616,7 @@ function showPanel(d) {
   sb.innerHTML = d.status ? `<span class="status-badge" style="border:1px solid ${statusColours[d.status] || '#30363d'}">${escapeHtml(d.status)}</span>` : "";
   document.getElementById("p-created").textContent = d.created_at ? `Created: ${new Date(d.created_at + "Z").toLocaleString()}` + (d.updated_at && d.updated_at !== d.created_at ? ` | Updated: ${new Date(d.updated_at + "Z").toLocaleString()}` : "") : "";
   renderVotes(d.vote_score);
-  const entityLink = (project, name) => `<a href="${escapeHtml(formatRoute({ project, name }))}">${escapeHtml(name || project)}</a>`;
+  const entityLink = (project, name) => `<a href="${escapeHtml(routeTo(project, name))}">${escapeHtml(name || project)}</a>`;
   document.getElementById("p-project").innerHTML = `in ${entityLink(d.project, "")}`;
   const relations = currentData ? neighbourhood(currentData.relations, d.project, d.name) : [];
   document.getElementById("p-relations").innerHTML = relations.map(g =>
@@ -598,6 +629,7 @@ function showPanel(d) {
   document.getElementById("home").hidden = true;
   document.getElementById("detail").hidden = false;
   document.body.classList.add("detail-open");
+  drawEgo(d);
 }
 
 async function loadObservations(d) {
@@ -686,7 +718,7 @@ function setProject(project) {
 document.getElementById("project").onchange = () => {
   const project = selectedProject();
   (document.getElementById("project") as HTMLInputElement).value = project;
-  location.hash = formatRoute({ project, name: "" });
+  location.hash = routeTo(project);
 };
 document.getElementById("refresh").onclick = fetchGraph;
 
@@ -803,30 +835,55 @@ let listLimit = LIST_PAGE, listRows = [], searchSeq = 0, searchTimer = 0;
 const searchText = () => (document.getElementById("search") as HTMLInputElement).value.trim();
 const chipValues = (id: string) => new Set([...document.querySelectorAll<HTMLElement>(`#${id} .chip[aria-pressed="true"]`)].map(c => c.dataset.value));
 
-function buildChips(id, values) {
-  const pressed = chipValues(id);
-  document.getElementById(id).replaceChildren(...values.map(value => {
-    const chip = Object.assign(document.createElement("button"), { className: "chip", textContent: value });
+function buildChips(id: string, entries: [string, number][], isPressed: (value: string) => boolean = (pressed => (v: string) => pressed.has(v))(chipValues(id))) {
+  document.getElementById(id).replaceChildren(...entries.map(([value, count]) => {
+    const chip = Object.assign(document.createElement("button"), { className: "chip", innerHTML: `${escapeHtml(value)} <span class="n">${count}</span>` });
     chip.dataset.value = value;
-    chip.setAttribute("aria-pressed", String(pressed.has(value)));
+    chip.setAttribute("aria-pressed", String(isPressed(value)));
     return chip;
   }));
 }
-const buildTypeChips = () => buildChips("type-chips", [...new Set(currentData.entities.map(e => e.entity_type))].sort());
-buildChips("status-chips", STATUSES);
-for (const id of ["type-chips", "status-chips"]) document.getElementById(id).onclick = e => {
+function renderFacets(source: Hit[], searching: boolean) {
+  const inProject = shownProject ? source.filter(e => e.project === shownProject) : source;
+  buildChips("project-chips", facetCounts(source, e => [e.project]), value => value === shownProject);
+  buildChips("type-chips", facetCounts(inProject, e => [e.entity_type]));
+  const statusCounts = new Map(facetCounts(inProject, e => [e.status]));
+  buildChips("status-chips", STATUSES.map(status => [status, statusCounts.get(status) || 0]));
+  document.getElementById("provenance-facet").hidden = !searching;
+  if (searching) buildChips("provenance-chips", facetCounts(inProject, hitProvenances));
+  document.getElementById("clear-facets").hidden = !shownProject && !document.querySelector('#facets .chip[aria-pressed="true"]');
+}
+for (const id of ["type-chips", "status-chips", "provenance-chips"]) document.getElementById(id).onclick = e => {
   const chip = (e.target as Element).closest(".chip");
   if (!chip) return;
   chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
   listLimit = LIST_PAGE;
   renderList();
+  document.getElementById(id).querySelector<HTMLElement>(`.chip[data-value="${CSS.escape((chip as HTMLElement).dataset.value)}"]`)?.focus();
+};
+document.querySelector<HTMLElement>(".skip").onclick = e => { e.preventDefault(); document.getElementById("search").focus(); };
+document.getElementById("project-chips").onclick = e => {
+  const chip = (e.target as Element).closest<HTMLElement>(".chip");
+  if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
+};
+document.getElementById("clear-facets").onclick = () => {
+  document.querySelectorAll('#facets .chip[aria-pressed="true"]').forEach(c => c.setAttribute("aria-pressed", "false"));
+  listLimit = LIST_PAGE;
+  if (shownProject) location.hash = routeTo(""); else renderList();
 };
 
 function renderList() {
   const searching = !!searchText();
   const source = searching ? searchHits
     : currentData ? currentData.entities.slice().sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "")) : [];
-  listRows = filterEntities(source, { project: shownProject, types: chipValues("type-chips"), statuses: chipValues("status-chips") });
+  renderFacets(source, searching);
+  listRows = filterByProvenance(filterEntities(source, { project: shownProject, types: chipValues("type-chips"), statuses: chipValues("status-chips") }),
+    searching ? chipValues("provenance-chips") : new Set());
+  const empty = document.getElementById("list-empty");
+  empty.hidden = listRows.length > 0;
+  empty.textContent = !currentData && !searching ? "Loading memory..."
+    : searching ? `Nothing matches \u201c${searchText()}\u201d${source.length ? " with these filters" : ""}. Try fewer words, or turn off match all terms.`
+    : "No entities match these filters.";
   document.getElementById("list-summary").textContent = searching
     ? `${listRows.length} shown, filtered from top ${searchHits.length} matches`
     : `${listRows.length} entities, newest first`;
@@ -870,13 +927,14 @@ document.getElementById("search").oninput = () => { clearTimeout(searchTimer); s
 document.getElementById("search-all").onchange = runSearch;
 document.getElementById("entity-list").onclick = (e) => {
   const row = (e.target as Element).closest("li");
-  if (row) location.hash = formatRoute(row.dataset);
+  if (row) location.hash = routeTo(row.dataset.project, row.dataset.name);
 };
 
-const findEntity = (project, name) => nodes.find(n => n.id === nodeKey(project, name))
+const findEntity = (project, name) => (mapView && nodes.find(n => n.id === nodeKey(project, name)))
   || (currentData && currentData.entities.find(e => e.project === project && e.name === name));
 function applyRoute() {
-  const { project, name } = parseRoute(location.hash);
+  const { project, name, map } = parseRoute(location.hash);
+  setView(!!map);
   if (!name) { setProject(knownProjects.has(project) ? project : ""); closePanel(); }
   else {
     if (shownProject && shownProject !== project) setProject(project);
@@ -887,13 +945,32 @@ function applyRoute() {
 }
 window.addEventListener("hashchange", applyRoute);
 
+const drawer = document.getElementById("drawer"), drawerToggle = document.getElementById("drawer-toggle");
+const drawerOpen = () => drawerToggle.getAttribute("aria-expanded") === "true";
+function setDrawer(open: boolean) {
+  drawer.hidden = !open;
+  drawerToggle.setAttribute("aria-expanded", String(open));
+  (open ? document.getElementById("drawer-close") : drawerToggle).focus();
+}
+drawerToggle.onclick = () => setDrawer(!drawerOpen());
+document.getElementById("drawer-close").onclick = () => setDrawer(false);
+
 const listItems = () => [...document.querySelectorAll<HTMLElement>("#entity-list li")];
 document.addEventListener("keydown", e => {
   const target = e.target as HTMLElement;
   const typing = target.matches("input, textarea, select");
-  if (e.key === "/" && !typing) { e.preventDefault(); document.getElementById("search").focus(); return; }
+  if (e.key === "/" && !typing) { e.preventDefault(); if (mapView) { location.hash = formatRoute({ project: shownProject, name: "", map: false }); applyRoute(); } document.getElementById("search").focus(); return; }
+  if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === "a") { e.preventDefault(); setDrawer(!drawerOpen()); return; }
+    if (e.key === "m") {
+      e.preventDefault();
+      location.hash = formatRoute({ project: panelDatum ? panelDatum.project : shownProject, name: panelDatum ? panelDatum.name : "", map: !mapView });
+      return;
+    }
+  }
   if (e.key === "Escape") {
-    if (panelDatum) location.hash = formatRoute({ project: shownProject, name: "" });
+    if (drawerOpen()) setDrawer(false);
+    else if (panelDatum) location.hash = routeTo(shownProject);
     else if (typing) target.blur();
     return;
   }
@@ -904,16 +981,13 @@ document.addEventListener("keydown", e => {
     const items = listItems(), next = moveSelection(items.indexOf(target), e.key === "ArrowDown" ? 1 : -1, items.length);
     if (next >= 0) { items.forEach((item, i) => item.tabIndex = i === next ? 0 : -1); items[next].focus(); }
   } else if (e.key === "Enter" && target.matches("#entity-list li")) {
-    location.hash = formatRoute(target.dataset);
+    location.hash = routeTo(target.dataset.project, target.dataset.name);
   }
 });
 
 initDream({
   onPassChanged: fetchGraph,
-  onSelect: (project, name) => {
-    const node = nodes.find(n => n.id === nodeKey(project, name));
-    if (node) selectNode(node);
-  },
+  onSelect: (project, name) => { location.hash = routeTo(project, name); },
 });
 collapsibleCard("usage-trend", fetchUsageTrend);
 collapsibleCard("eval", fetchEval);

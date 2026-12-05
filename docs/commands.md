@@ -107,3 +107,8 @@ Moves the database to the default path and repoints the service at it, so the ho
 ## Visualiser
 
 `http://localhost:<port>/visualise` shows the memory graph and the server's status.
+
+- Browse opens on a search box. Facets filter the results by project, type, status and, for search results, provenance. An entity's pane shows its neighbours graph to one or two hops.
+- Map (`#~map`, or press `m`) shows the full graph.
+- Agents (press `a`) opens a drawer with the live activity feed, call metrics, retrieval quality and the dream controls.
+- `/` focuses the search box. `Escape` closes the drawer, then the entity.

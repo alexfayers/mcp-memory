@@ -1,268 +1,146 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>mcp-memory graph</title>
 <link rel="icon" href="data:,">
-<style>
-* { margin: 0; padding: 0; box-sizing: border-box; }
-:root { --sidebar: 320px; --panel: 340px; --muted: #8b949e; }
-:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
-#entity-list li:focus-visible { outline-offset: -2px; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0d1117; color: #c9d1d9; overflow: hidden; }
-select, button { background: #161b22; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
-select:hover, button:hover { border-color: #58a6ff; }
-#panel { position: fixed; right: 0; top: 0; width: var(--panel); height: 100%; background: #161b22; border-left: 1px solid #30363d; padding: 16px; overflow-y: auto; transform: translateX(100%); transition: transform 0.2s; z-index: 10; }
-#panel.open { transform: translateX(0); }
-#panel h2 { font-size: 15px; margin-bottom: 4px; color: #58a6ff; word-break: break-all; }
-#panel h3 { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-#panel .status-badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #30363d; margin-bottom: 12px; }
-#panel .obs { font-size: 12px; line-height: 1.6; color: #8b949e; padding: 4px 0; border-bottom: 1px solid #21262d; display: flex; flex-direction: column; gap: 4px; }
-#panel .obs-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-#panel .obs-text { overflow-wrap: break-word; }
-#panel .obs-vote { display: flex; gap: 4px; align-items: center; flex-shrink: 0; opacity: 0; transition: opacity .1s; }
-#panel .obs:hover .obs-vote, #panel .obs:focus-within .obs-vote { opacity: 1; }
-#panel .obs-score { font-size: 11px; min-width: 18px; text-align: right; }
-#panel .obs-hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); border:1px solid #30363d; border-radius:6px; padding:0 4px; font-size:10px; flex-shrink:0; }
-#panel .obs-from { border:1px solid currentColor; border-radius:6px; padding:0 4px; font-size:10px; flex-shrink:0; }
-#panel .obs-from.user { color:#58a6ff; }
-#panel .obs-from.observed { color:#3fb950; }
-#panel .obs-from.inferred { color:#d29922; }
-#panel .obs-date { color: var(--muted); font-size:10px; flex-shrink:0; }
-#panel .obs-btn { padding: 0 6px; font-size: 11px; cursor: pointer; }
-#panel .obs.armed { outline: 1px solid #58a6ff; }
-#panel .obs.armed .obs-vote { opacity: 1; }
-#panel .obs-merge-btn.armed { color: #58a6ff; border-color: #58a6ff; }
-#panel-close { position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; }
-svg, #graph-canvas { position: fixed; top: 0; left: var(--sidebar); width: calc(100vw - var(--sidebar) - var(--panel)); height: 100vh; }
-#graph-canvas { pointer-events: none; }
-svg.canvas-mode g { visibility: hidden; }
-.link { stroke-width: var(--link-px, 1px); }
-.link.hl { stroke: #58a6ff; stroke-opacity: 1; stroke-width: calc(2 * var(--link-px, 1px)); }
-svg.labels-off .link-label, svg.gradual-labels .node:not(.labelled) text:not(.search-badge) { display: none; }
-svg.gradual-labels .node.labelled text:not(.search-badge) { font-size: var(--label-px); }
-.link-label { font-size: 9px; fill: var(--muted); pointer-events: none; }
-.node circle { stroke-width: 1.5; cursor: pointer; }
-.node text { font-size: 10px; fill: #8b949e; pointer-events: none; }
-svg.gradual-labels .node.labelled.project-node text:not(.search-badge) { font-weight: 600; fill: #c9d1d9; }
-.node.selected circle { stroke: #f0f6fc !important; stroke-width: 3; }
-.node.orphan circle { stroke: #f85149; stroke-dasharray: 4 2; }
-#legend { position: fixed; bottom: 12px; left: calc(var(--sidebar) + 12px); z-index: 10; background: #161b22; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; font-size: 11px; max-height: calc(100vh - 24px); overflow-y: auto; }
-#legend summary { cursor: pointer; color: #8b949e; }
-#legend[open] summary { margin-bottom: 6px; }
-#legend h4 { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
-#legend .row { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
-#legend .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-#legend .section { margin-top: 8px; }
-@keyframes glowpulse {
-  0%   { filter: drop-shadow(0 0 1px var(--glow)); }
-  30%  { filter: drop-shadow(0 0 11px var(--glow)) drop-shadow(0 0 5px var(--glow)); }
-  100% { filter: drop-shadow(0 0 0 transparent); }
-}
-@keyframes feedin { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
-.node.activity circle { animation: glowpulse 1.5s ease-out; }
-.ripple { fill: none; pointer-events: none; }
-#activity { position: fixed; top: 12px; left: calc(var(--sidebar) + 12px); z-index: 10; width: 320px; max-width: 40vw;
-  background: rgba(22,27,34,0.82); border: 1px solid #30363d; border-radius: 6px;
-  backdrop-filter: blur(4px); overflow: hidden; font-size: 11px; }
-#activity-head { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-bottom: 1px solid #21262d; }
-#activity-head .pulse { width: 7px; height: 7px; border-radius: 50%; background: #3fb950; box-shadow: 0 0 6px #3fb950; flex-shrink: 0; animation: glowpulse 1.6s ease-in-out infinite; --glow: #3fb950; }
-#activity-head .tally { display: flex; gap: 9px; margin-left: auto; }
-#activity-head .tally span { display: flex; align-items: center; gap: 3px; color: #8b949e; font-variant-numeric: tabular-nums; }
-#activity-head .tally i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-#feed { max-height: 34vh; overflow-y: auto; }
-#feed:empty::after { content: "waiting for memory activity..."; display: block; padding: 8px 12px; color: var(--muted); font-style: italic; }
-#feed .ev { display: flex; gap: 6px; align-items: baseline; padding: 4px 12px; border-left: 3px solid var(--c); animation: feedin 0.3s ease-out; }
-#feed .ev .t { color: var(--muted); font-variant-numeric: tabular-nums; }
-#feed .ev .k { text-transform: uppercase; font-size: 9px; letter-spacing: 0.5px; color: var(--c); flex-shrink: 0; }
-#feed .ev .n { color: #c9d1d9; word-break: break-all; flex: 1; }
-#feed .ev .tool { color: var(--muted); }
-#sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: var(--sidebar); z-index: 12; background: #161b22; border-right: 1px solid #30363d; display: flex; flex-direction: column; gap: 8px; padding: 12px; font-size: 12px; }
-#sidebar input[type="text"], #sidebar input[type="search"] { width: 100%; background: #0d1117; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
-#sidebar input::placeholder { color: #8b949e; }
-#sidebar label { color: #8b949e; }
-#controls-path { font-size: 11px; color: #8b949e; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#controls-path:empty { display: none; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chip { padding: 2px 8px; font-size: 11px; border-radius: 10px; }
-.chip[aria-pressed="true"] { background: #1f6feb; border-color: #58a6ff; color: #f0f6fc; }
-#list-summary { color: #8b949e; }
-#entity-list { list-style: none; overflow-y: auto; flex: 1; min-height: 0; border-top: 1px solid #21262d; }
-#entity-list li { padding: 5px 4px; border-bottom: 1px solid #21262d; cursor: pointer; }
-#entity-list li:hover, #entity-list li[aria-selected="true"] { background: rgba(88,166,255,0.12); }
-#entity-list .rank { color: #58a6ff; font-variant-numeric: tabular-nums; margin-right: 4px; }
-#entity-list .nm { color: #c9d1d9; word-break: break-all; }
-#entity-list .sub { color: #8b949e; display: block; }
-#entity-list .snip { color: #8b949e; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#sidebar-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: #8b949e; font-size: 11px; }
-#home h2 { font-size: 15px; margin-bottom: 8px; color: #c9d1d9; }
-#home h4 { font-size: 12px; color: #c9d1d9; margin: 10px 0 2px; }
-#home .work { font-size: 12px; padding: 2px 0; }
-#home .work a { word-break: break-all; }
-#home .work .sub { color: #8b949e; font-size: 11px; display: block; }
-#p-project { font-size: 12px; color: #8b949e; margin-bottom: 8px; }
-#panel a { color: #58a6ff; text-decoration: none; }
-#panel a:hover { text-decoration: underline; }
-#p-relations { margin-bottom: 12px; font-size: 12px; }
-#p-relations h4, #p-paths summary { font-size: 11px; color: #8b949e; margin: 6px 0 2px; }
-#p-relations a { display: block; word-break: break-all; padding: 1px 0; }
-#p-paths { margin-bottom: 12px; }
-#p-paths summary { cursor: pointer; }
-#p-paths .path { font-size: 11px; color: #8b949e; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; padding: 2px 0; }
-.node.search-hit circle:first-of-type { stroke: #58a6ff !important; stroke-width: 3; }
-svg.searching .node:not(.search-hit) { opacity: 0.25; }
-.search-ring { fill: none; stroke: #58a6ff; stroke-opacity: 0.9; pointer-events: none; }
-.search-badge { fill: #58a6ff; font-size: 9px; font-weight: 700; pointer-events: none; }
-#agent-panels { position: fixed; bottom: 12px; right: calc(var(--panel) + 12px); z-index: 10; width: 300px; max-width: 40vw;
-  max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 8px;
-  overflow-y: auto; }
-#dream-head .pill { display: inline-flex; align-items: center; gap: 6px; color: #8b949e; }
-#dream-head .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #484f58; flex-shrink: 0; }
-#dream-head.on .pill .dot { background: #bc8cff; box-shadow: 0 0 6px #bc8cff; }
-#dream-head.running .pill .dot { background: #bc8cff; box-shadow: 0 0 6px #bc8cff; animation: glowpulse 1.6s ease-in-out infinite; }
-#dream-head .idle { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-#dream-head.running .idle { color: #bc8cff; }
-#dream-body { padding: 6px 12px; }
-#dream-actions { display: flex; align-items: center; gap: 6px; padding: 4px 12px 8px; border-top: 1px solid #21262d; }
-#dream-actions button { padding: 2px 10px; font-size: 11px; }
-#dream-actions button:disabled { opacity: 0.5; cursor: default; }
-#dream-action-msg { color: var(--muted); font-size: 11px; }
-#dream-body .line { color: #8b949e; padding: 2px 0; }
-#dream-body .line .em { color: #c9d1d9; font-variant-numeric: tabular-nums; }
-#dream-body .line .why { color: var(--muted); }
-#dream-body .line .pill { color: #bc8cff; border: 1px solid rgba(188,140,255,0.4); border-radius: 8px; padding: 0 6px; font-size: 11px; }
-#dream-operations { margin-top: 4px; max-height: 22vh; overflow-y: auto; }
-#dream-operations .dm { display: flex; gap: 6px; align-items: baseline; padding: 3px 0; border-top: 1px solid #21262d; cursor: pointer; }
-#dream-operations .dm:hover { background: rgba(188,140,255,0.08); }
-#dream-operations .dm .v { color: #d29922; font-weight: 700; flex-shrink: 0; }
-#dream-operations .dm .v.merge { color: #bc8cff; }
-#dream-operations .dm .v.edit { color: #58a6ff; }
-#dream-operations .dm .obs-tag { color: var(--muted); border: 1px solid #30363d; border-radius: 6px; padding: 0 4px; font-size: 10px; flex-shrink: 0; }
-#dream-operations .dm .nm { color: #c9d1d9; word-break: break-all; }
-#dream-operations .dm .why { color: var(--muted); display: block; }
-.node.demoted circle { stroke: #d29922; stroke-dasharray: 2 2; }
-.demoted-ring { fill: none; stroke: #d29922; stroke-opacity: 0.8; stroke-dasharray: 2 2; pointer-events: none; }
-#usage-trend-head .total { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-#usage-trend-body { max-height: 26vh; overflow-y: auto; padding: 4px 0; }
-#usage-trend-body:empty::after { content: "No calls recorded yet"; display: block; padding: 8px 12px; color: var(--muted); font-style: italic; }
-#usage-trend-body .ut { display: flex; align-items: center; gap: 8px; padding: 3px 12px; }
-#usage-trend-body .ut .nm { color: #c9d1d9; word-break: break-all; flex: 1; min-width: 0; }
-#usage-trend-body .ut .cnt { color: #58a6ff; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-#usage-trend-body .ut svg.spark { flex-shrink: 0; width: 120px; height: 24px; }
-#usage-trend-body .ut .spark path { fill: none; stroke: #58a6ff; stroke-width: 1.5; }
-#eval-head .qc { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-#eval-body { padding: 4px 0; }
-#eval-body .em { display: flex; align-items: baseline; gap: 8px; padding: 3px 12px; }
-#eval-body .em .lbl { color: #8b949e; flex: 1; min-width: 0; }
-#eval-body .em .val { color: #56d364; font-variant-numeric: tabular-nums; flex-shrink: 0; }
-.card { background: rgba(22,27,34,0.9); border: 1px solid #30363d; border-radius: 6px;
-  backdrop-filter: blur(4px); overflow: hidden; font-size: 11px; }
-.card-head { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid #21262d;
-  cursor: pointer; }
-.card-head .title { color: #8b949e; }
-#agent-panels .card.collapsed > :not(.card-head) { display: none; }
-.card-head .caret { color: var(--muted); font-size: 10px; transition: transform 0.15s; display: inline-block; }
-.card:not(.collapsed) .card-head .caret { transform: rotate(90deg); }
-@media (max-width: 767px) {
-  :root { --sidebar: 100vw; --panel: 100vw; }
-  svg, #graph-canvas, #legend, #activity, #agent-panels { display: none; }
-  #panel { display: none; }
-  body.detail-open #panel { display: block; z-index: 13; }
-}
-</style>
+<link rel="stylesheet" href="/visualise/app.css">
 </head>
-<body>
-<aside id="sidebar">
-  <input id="project" type="text" list="project-list" placeholder="All projects" aria-label="Project" autocomplete="off">
-  <datalist id="project-list"></datalist>
-  <span id="controls-path"></span>
-  <input id="search" type="search" placeholder="Search memory (press /)" aria-label="Search memory">
-  <label><input type="checkbox" id="search-all"> match all terms</label>
-  <div id="type-chips" class="chips" role="group" aria-label="Entity type"></div>
-  <div id="status-chips" class="chips" role="group" aria-label="Status"></div>
-  <div id="list-summary" aria-live="polite"></div>
-  <ul id="entity-list" role="listbox" aria-label="Entities"></ul>
-  <button id="show-more" hidden>Show more</button>
-  <div id="sidebar-foot">
+<body class="view-browse">
+<a class="skip" href="#search">Skip to search</a>
+<header id="topbar">
+  <a id="brand" href="#">mcp-memory</a>
+  <nav id="views" aria-label="Views">
+    <a id="nav-browse" href="#" aria-current="page">Browse</a>
+    <a id="nav-map" href="#~map" title="Full graph map (m)">Map</a>
+  </nav>
+  <div id="project-box">
+    <input id="project" type="text" list="project-list" placeholder="All projects" aria-label="Project" autocomplete="off">
+    <datalist id="project-list"></datalist>
+    <span id="controls-path"></span>
+  </div>
+  <span id="status" role="status"></span>
+  <button id="drawer-toggle" aria-controls="drawer" aria-expanded="false" title="Agent activity and cards (a)"><span class="pulse" aria-hidden="true"></span>Agents</button>
+</header>
+<main id="browse">
+  <div id="search-box">
+    <input id="search" type="search" placeholder="Search memory (press /)" aria-label="Search memory" autocomplete="off" autofocus>
+    <label><input type="checkbox" role="switch" id="search-all"> match all terms</label>
+  </div>
+  <aside id="facets" aria-label="Filters">
+    <h2>Project</h2>
+    <div id="project-chips" class="chips" role="group" aria-label="Project"></div>
+    <h2>Type</h2>
+    <div id="type-chips" class="chips" role="group" aria-label="Entity type"></div>
+    <h2>Status</h2>
+    <div id="status-chips" class="chips" role="group" aria-label="Status"></div>
+    <div id="provenance-facet" hidden>
+      <h2>Provenance</h2>
+      <div id="provenance-chips" class="chips" role="group" aria-label="Provenance"></div>
+    </div>
+    <button id="clear-facets" hidden>Clear filters</button>
+  </aside>
+  <section id="results" aria-label="Results">
+    <div id="list-summary" aria-live="polite"></div>
+    <ul id="entity-list" role="listbox" aria-label="Entities"></ul>
+    <p id="list-empty" hidden></p>
+    <button id="show-more" hidden>Show more</button>
+  </section>
+  <div id="panel">
+    <section id="home" aria-label="Open work"></section>
+    <section id="detail" aria-labelledby="p-name" hidden>
+    <button id="panel-close" aria-label="Close entity">&times;</button>
+    <h2 id="p-name"></h2>
+    <h3 id="p-type"></h3>
+    <div id="p-status"></div>
+    <div id="p-created"></div>
+    <figure id="ego-box">
+      <svg id="ego" role="group" aria-label="Neighbours graph"></svg>
+      <figcaption>
+        <span id="ego-caption"></span>
+        <span id="ego-hops" class="chips" role="group" aria-label="Neighbour depth">
+          <button class="chip" data-hops="1" aria-pressed="true">1 hop</button>
+          <button class="chip" data-hops="2" aria-pressed="false">2 hops</button>
+        </span>
+      </figcaption>
+    </figure>
+    <div id="p-votes"></div>
+    <div id="p-vote-buttons">
+      <button id="vote-up">+1</button>
+      <button id="vote-down">-1</button>
+      <label>size <select id="vote-size"></select></label>
+    </div>
+    <div id="p-project"></div>
+    <div id="p-relations"></div>
+    <details id="p-paths" hidden></details>
+    <h4 class="obs-head">Observations</h4>
+    <div id="p-obs"></div>
+    </section>
+  </div>
+</main>
+<div id="map-view" hidden>
+  <svg id="map" aria-label="Full graph map"></svg>
+  <canvas id="graph-canvas" hidden></canvas>
+  <div id="map-tools">
     <button id="refresh">Refresh</button>
-    <label><input type="checkbox" id="follow" checked> Follow activity</label>
-    <span id="status"></span>
+    <label><input type="checkbox" role="switch" id="follow" checked> Follow activity</label>
+  </div>
+  <details id="legend">
+    <summary>Legend</summary>
+    <h4>Entity type</h4>
+    <div id="legend-types"></div>
+    <div class="section">
+      <h4>Status (border)</h4>
+      <div id="legend-statuses"></div>
+    </div>
+    <div class="section">
+      <h4>Activity</h4>
+      <div id="legend-activity"></div>
+    </div>
+  </details>
+</div>
+<aside id="drawer" aria-label="Agents" hidden>
+  <div id="drawer-head"><h2>Agents</h2><button id="drawer-close" aria-label="Close agents">&times;</button></div>
+  <div id="activity">
+    <div id="activity-head">
+      <span class="pulse"></span><span>live activity</span>
+      <div class="tally" id="activity-tally"></div>
+    </div>
+    <div id="feed" aria-live="polite"></div>
+  </div>
+  <div id="agent-panels">
+    <div id="usage-trend" class="card collapsed">
+      <div id="usage-trend-head" class="card-head">
+        <span class="caret">&#9656;</span>
+        <span class="title">call metrics</span>
+        <span class="total" id="usage-trend-total"></span>
+      </div>
+      <div id="usage-trend-body"></div>
+    </div>
+    <div id="eval" class="card collapsed">
+      <div id="eval-head" class="card-head">
+        <span class="caret">&#9656;</span>
+        <span class="title">retrieval quality</span>
+        <span class="qc" id="eval-qc"></span>
+      </div>
+      <div id="eval-body"></div>
+    </div>
+    <div id="dream" class="card collapsed">
+      <div id="dream-head" class="card-head">
+        <span class="caret">&#9656;</span>
+        <span class="pill"><span class="dot"></span><span id="dream-state">dream</span></span>
+        <span class="idle" id="dream-idle"></span>
+      </div>
+      <div id="dream-body"></div>
+      <div id="dream-actions">
+        <button id="dream-run-light" data-tier="light">Run light</button>
+        <button id="dream-run-heavy" data-tier="heavy">Run heavy</button>
+        <span id="dream-action-msg"></span>
+      </div>
+    </div>
   </div>
 </aside>
-<div id="activity">
-  <div id="activity-head">
-    <span class="pulse"></span><span>live activity</span>
-    <div class="tally" id="activity-tally"></div>
-  </div>
-  <div id="feed"></div>
-</div>
-<details id="legend">
-  <summary>Legend</summary>
-  <h4>Entity type</h4>
-  <div id="legend-types"></div>
-  <div class="section">
-    <h4>Status (border)</h4>
-    <div id="legend-statuses"></div>
-  </div>
-  <div class="section">
-    <h4>Activity</h4>
-    <div id="legend-activity"></div>
-  </div>
-</details>
-<div id="agent-panels">
-  <div id="usage-trend" class="card collapsed">
-    <div id="usage-trend-head" class="card-head">
-      <span class="caret">&#9656;</span>
-      <span class="title">call metrics</span>
-      <span class="total" id="usage-trend-total"></span>
-    </div>
-    <div id="usage-trend-body"></div>
-  </div>
-  <div id="eval" class="card collapsed">
-    <div id="eval-head" class="card-head">
-      <span class="caret">&#9656;</span>
-      <span class="title">retrieval quality</span>
-      <span class="qc" id="eval-qc"></span>
-    </div>
-    <div id="eval-body"></div>
-  </div>
-  <div id="dream" class="card collapsed">
-    <div id="dream-head" class="card-head">
-      <span class="caret">&#9656;</span>
-      <span class="pill"><span class="dot"></span><span id="dream-state">dream</span></span>
-      <span class="idle" id="dream-idle"></span>
-    </div>
-    <div id="dream-body"></div>
-    <div id="dream-actions">
-      <button id="dream-run-light" data-tier="light">Run light</button>
-      <button id="dream-run-heavy" data-tier="heavy">Run heavy</button>
-      <span id="dream-action-msg"></span>
-    </div>
-  </div>
-</div>
-<div id="panel" class="open">
-  <section id="home" aria-label="Open work"></section>
-  <section id="detail" hidden>
-  <button id="panel-close" aria-label="Close">&times;</button>
-  <h2 id="p-name"></h2>
-  <h3 id="p-type"></h3>
-  <div id="p-status"></div>
-  <div id="p-created" style="font-size:11px;color: var(--muted);margin-bottom:12px"></div>
-  <div id="p-votes" style="font-size:11px;margin-bottom:6px"></div>
-  <div id="p-vote-buttons" style="margin-bottom:12px;display:flex;gap:8px">
-    <button id="vote-up" style="padding:2px 10px;font-size:12px">+1</button>
-    <button id="vote-down" style="padding:2px 10px;font-size:12px">-1</button>
-    <label style="font-size:12px">size <select id="vote-size"></select></label>
-  </div>
-  <div id="p-project"></div>
-  <div id="p-relations"></div>
-  <details id="p-paths" hidden></details>
-  <div id="p-obs"></div>
-  </section>
-</div>
-<svg></svg>
-<canvas id="graph-canvas" hidden></canvas>
 <script src="https://d3js.org/d3.v7.min.js"></script>
 <script type="application/json" id="vis-config">{{CONFIG}}</script>
 <script src="/visualise/app.js"></script>

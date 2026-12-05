@@ -152,25 +152,42 @@ class TestGetAllGraphData:
         assert provenance == {"a": None, "b": "user"}
 
 
+_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
 class _Page(HTMLParser):
     """The visualiser page split into its markup ids, script sources, scripts and styles."""
 
     def __init__(self, html: str) -> None:
         super().__init__()
         self.classes_by_id: dict[str, list[str]] = {}
+        self.attrs_by_id: dict[str, dict[str, str | None]] = {}
+        self.ancestors_by_id: dict[str, list[str]] = {}
         self.script_srcs: list[str] = []
+        self.stylesheet_hrefs: list[str] = []
         self.scripts = ""
         self.styles = ""
         self._open_tag = ""
+        self._open: list[tuple[str, str]] = []
         self.feed(html)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = dict(attrs)
         if element_id := attributes.get("id"):
             self.classes_by_id[element_id] = (attributes.get("class") or "").split()
+            self.attrs_by_id[element_id] = attributes
+            self.ancestors_by_id[element_id] = [open_id for _, open_id in self._open if open_id]
+        if tag not in _VOID_TAGS:
+            self._open.append((tag, attributes.get("id") or ""))
         if tag == "script" and (src := attributes.get("src")):
             self.script_srcs.append(src)
+        if tag == "link" and attributes.get("rel") == "stylesheet" and (href := attributes.get("href")):
+            self.stylesheet_hrefs.append(href)
         self._open_tag = tag
+
+    def handle_endtag(self, tag: str) -> None:
+        while self._open and self._open.pop()[0] != tag:
+            pass
 
     def handle_data(self, data: str) -> None:
         if self._open_tag == "script":
@@ -182,6 +199,7 @@ class _Page(HTMLParser):
 async def _get_page(client: httpx.AsyncClient) -> _Page:
     page = _Page((await client.get("/visualise")).text)
     page.scripts += (await client.get("/visualise/app.js")).text
+    page.styles += (await client.get("/visualise/app.css")).text
     return page
 
 
@@ -205,6 +223,15 @@ class TestVisualisePage:
         assert resp.status_code == 200
         assert "javascript" in resp.headers["content-type"]
         assert "/visualise/app.js" in page.script_srcs
+
+    @pytest.mark.anyio
+    async def test_styles_controls_with_pico(self, client: httpx.AsyncClient) -> None:
+        page = _Page((await client.get("/visualise")).text)
+        resp = await client.get("/visualise/app.css")
+        assert resp.status_code == 200
+        assert "text/css" in resp.headers["content-type"]
+        assert "/visualise/app.css" in page.stylesheet_hrefs
+        assert "--pico-primary" in resp.text
 
     @pytest.mark.anyio
     async def test_calls_only_registered_routes(self, client: httpx.AsyncClient, store: Storage) -> None:
@@ -235,6 +262,35 @@ class TestVisualisePage:
             "dream-run-light",
             "dream-run-heavy",
         } <= page.classes_by_id.keys()
+
+    @pytest.mark.anyio
+    async def test_opens_on_a_search_box_with_facets(self, client: httpx.AsyncClient) -> None:
+        page = await _get_page(client)
+        assert "autofocus" in page.attrs_by_id["search"]
+        for facet in ("project-chips", "type-chips", "status-chips", "provenance-chips"):
+            assert "facets" in page.ancestors_by_id[facet]
+            assert page.attrs_by_id[facet]["aria-label"]
+
+    @pytest.mark.anyio
+    async def test_shows_an_ego_graph_in_the_entity_pane(self, client: httpx.AsyncClient) -> None:
+        page = await _get_page(client)
+        assert {"panel", "detail"} <= set(page.ancestors_by_id["ego"])
+        assert "ego-hops" in page.classes_by_id
+
+    @pytest.mark.anyio
+    async def test_moves_the_activity_feed_and_agent_cards_into_a_drawer(self, client: httpx.AsyncClient) -> None:
+        page = await _get_page(client)
+        toggle = page.attrs_by_id["drawer-toggle"]
+        assert (toggle["aria-controls"], toggle["aria-expanded"]) == ("drawer", "false")
+        assert all("drawer" in page.ancestors_by_id[part] for part in ("feed", "usage-trend", "eval", "dream"))
+        assert 'e.key === "a"' in page.scripts
+
+    @pytest.mark.anyio
+    async def test_keeps_the_full_map_in_its_own_view(self, client: httpx.AsyncClient) -> None:
+        page = await _get_page(client)
+        assert "hidden" in page.attrs_by_id["map-view"]
+        assert all("map-view" in page.ancestors_by_id[part] for part in ("map", "graph-canvas", "legend", "follow"))
+        assert 'e.key === "m"' in page.scripts
 
     @pytest.mark.anyio
     async def test_collapses_the_usage_trend_eval_and_dream_cards_by_default(self, client: httpx.AsyncClient) -> None:

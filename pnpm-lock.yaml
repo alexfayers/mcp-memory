@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@picocss/pico':
+        specifier: 2.1.1
+        version: 2.1.1
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -349,6 +352,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@picocss/pico@2.1.1':
+    resolution: {integrity: sha512-kIDugA7Ps4U+2BHxiNHmvgPIQDWPDU4IeU6TNRdvXQM1uZX+FibqDQT2xUOnnO2yq/LUHcwnGlu1hvf4KfXnMg==}
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     resolution: {integrity: sha512-MTKKkWB7p/0E9xi1d1tHtZ5PiLkGEMIq88pK2CubZjOsLtYTLqhgIgi6zepFa+9GHZ6h05NMCkQxGKiPXMxXtQ==}
@@ -559,6 +565,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@picocss/pico@2.1.1': {}
 
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
