@@ -38,7 +38,7 @@
 | src/mcp\_memory/plan\_apply.py                       |      191 |        1 |     99% |        73 |
 | src/mcp\_memory/provenance\_backfill.py              |       26 |        0 |    100% |           |
 | src/mcp\_memory/relocate.py                          |       50 |        2 |     96% |     33-34 |
-| src/mcp\_memory/semantic.py                          |       52 |        6 |     88% |     33-38 |
+| src/mcp\_memory/semantic.py                          |       57 |        6 |     89% |     34-39 |
 | src/mcp\_memory/server.py                            |      742 |       39 |     95% |100-101, 142, 173, 456-458, 469-470, 574, 584, 626, 639, 730-732, 736, 836-837, 867-868, 876, 884, 900-901, 989-990, 1004-1005, 1205-1206, 1353, 1764-1765, 1808-1812, 1816 |
 | src/mcp\_memory/storage/\_\_init\_\_.py              |        5 |        0 |    100% |           |
 | src/mcp\_memory/storage/bootstrap.py                 |       39 |        0 |    100% |           |
@@ -124,7 +124,7 @@
 | tests/test\_recall.py                                |       52 |        0 |    100% |           |
 | tests/test\_relocate.py                              |      172 |        0 |    100% |           |
 | tests/test\_review\_tracker.py                       |       44 |        0 |    100% |           |
-| tests/test\_semantic.py                              |       33 |        0 |    100% |           |
+| tests/test\_semantic.py                              |       42 |        0 |    100% |           |
 | tests/test\_server.py                                |     1218 |        1 |     99% |      2018 |
 | tests/test\_server\_http.py                          |      121 |        0 |    100% |           |
 | tests/test\_shared\_tool\_paths.py                   |       66 |        0 |    100% |           |
@@ -135,7 +135,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      760 |        2 |     99% |  198, 204 |
-| **TOTAL**                                            | **20837** |  **493** | **98%** |           |
+| **TOTAL**                                            | **20851** |  **493** | **98%** |           |
 
 
 ## Setup coverage badge
