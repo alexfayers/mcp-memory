@@ -1,9 +1,11 @@
-"""Compare two BM25 column-weight sets on public BEIR retrieval datasets.
+"""Compare two rankers on public BEIR retrieval datasets.
 
 Each corpus document becomes one entity (title as name, text as its observation) in a scratch
-database, and each test query runs through the real search path under both weight sets. Prints
-per-dataset and pooled nDCG@10, recall@10 and MRR, with a paired bootstrap 95% confidence
-interval on the per-query difference. Datasets download once into the cache directory.
+database, and each test query runs through the real search path under both rankers. A ranker spec
+is ``W`` (bm25 weights, e.g. ``10,1,1,1``), ``dense[:model]`` or ``W+dense``. Only ``W`` runs so far.
+Prints per-dataset and pooled nDCG@10, recall@10 and MRR, with a paired bootstrap 95% confidence
+interval on the per-query difference, plus p50/p95 search milliseconds and index seconds.
+Datasets download once into the cache directory.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import random
 import re
 import statistics
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -33,13 +36,22 @@ _BOOTSTRAP_SAMPLES = 2000
 _PROJECT = "bench"
 _WEIGHTS = re.compile(r"bm25\(entities_fts, ([^)]*)\)")
 _METRICS = ("ndcg", "recall", "mrr")
+_WEIGHT_SPEC = re.compile(r"\s*\d+(\.\d+)?([\s,]+\d+(\.\d+)?){3}\s*")
 
 Scores = dict[str, tuple[float, float, float]]
 
 
 @dataclass(frozen=True)
+class Run:
+    """One ranker's per-query scores and search times in milliseconds."""
+
+    scores: Scores
+    millis: list[float]
+
+
+@dataclass(frozen=True)
 class PairedMetric:
-    """Mean of one metric under each weight set, and the paired difference's bootstrap 95% CI."""
+    """Mean of one metric under each ranker, and the paired difference's bootstrap 95% CI."""
 
     base: float
     head: float
@@ -55,6 +67,23 @@ class Comparison:
 
     query_count: int
     metrics: dict[str, PairedMetric]
+    base_ms: tuple[float, float]
+    head_ms: tuple[float, float]
+    index_seconds: float
+
+
+def ranker_weights(spec: str) -> str:
+    """Return the bm25 weight string for a ranker spec, exiting with a message for any other spec."""
+    if "dense" in spec:
+        raise SystemExit(f"ranker {spec!r}: dense rankers are not built yet, use bm25 weights such as 10,1,1,1")
+    if not _WEIGHT_SPEC.fullmatch(spec):
+        raise SystemExit(f"ranker {spec!r}: expected W (four bm25 weights), dense[:model] or W+dense")
+    return ", ".join(spec.replace(",", " ").split())
+
+
+def _percentiles(millis: list[float]) -> tuple[float, float]:
+    cuts = statistics.quantiles(millis, n=100, method="inclusive") if len(millis) > 1 else millis * 99
+    return cuts[49], cuts[94]
 
 
 def _dataset(directory: Path) -> tuple[list[dict[str, str]], dict[str, str], dict[str, set[str]]]:
@@ -91,25 +120,29 @@ def _populate(db: Storage, docs: list[dict[str, str]], names: list[str]) -> None
 
 def _score(
     db: Storage, names: dict[str, str], queries: dict[str, str], qrels: dict[str, set[str]], weights: str
-) -> Scores:
+) -> Run:
     original = reads._SEARCH_SQL
     reads._SEARCH_SQL = _WEIGHTS.sub(f"bm25(entities_fts, {weights})", original)
     try:
         scores: Scores = {}
+        millis = []
         for qid, relevant in qrels.items():
+            started = time.perf_counter()
             found = db.reads.search(_PROJECT, queries[qid], limit=_K, now=_NOW)["entities"]
+            millis.append((time.perf_counter() - started) * 1000)
             ranked = [names[entity.name] for entity in found]
             scores[qid] = (
                 ndcg_at_k(ranked, relevant, _K),
                 recall_at_k(ranked, relevant, _K),
                 reciprocal_rank(ranked, relevant),
             )
-        return scores
+        return Run(scores, millis)
     finally:
         reads._SEARCH_SQL = original
 
 
-def _paired(base: Scores, head: Scores) -> Comparison:
+def _paired(base_run: Run, head_run: Run, index_seconds: float) -> Comparison:
+    base, head = base_run.scores, head_run.scores
     rng = random.Random(0)
     metrics = {}
     for index, metric in enumerate(_METRICS):
@@ -124,25 +157,33 @@ def _paired(base: Scores, head: Scores) -> Comparison:
             wins=sum(d > 0 for d in diffs),
             losses=sum(d < 0 for d in diffs),
         )
-    return Comparison(query_count=len(base), metrics=metrics)
+    return Comparison(
+        query_count=len(base),
+        metrics=metrics,
+        base_ms=_percentiles(base_run.millis),
+        head_ms=_percentiles(head_run.millis),
+        index_seconds=index_seconds,
+    )
 
 
-def _scores(directory: Path, base: str, head: str) -> tuple[Scores, Scores]:
+def _runs(directory: Path, base: str, head: str) -> tuple[Run, Run, float]:
     docs, queries, qrels = _dataset(directory)
     names = _names(docs)
     with tempfile.TemporaryDirectory() as scratch:
         db = open_writable(Path(scratch) / "bench.db")
         try:
+            started = time.perf_counter()
             _populate(db, docs, names)
+            index_seconds = time.perf_counter() - started
             by_name = dict(zip(names, (doc["_id"] for doc in docs), strict=True))
-            return _score(db, by_name, queries, qrels, base), _score(db, by_name, queries, qrels, head)
+            return _score(db, by_name, queries, qrels, base), _score(db, by_name, queries, qrels, head), index_seconds
         finally:
             db.connection.close()
 
 
 def compare(directory: Path, base: str, head: str) -> Comparison:
-    """Score one BEIR-format dataset under the ``base`` and ``head`` bm25 weight strings."""
-    return _paired(*_scores(directory, base, head))
+    """Score one BEIR-format dataset under the ``base`` and ``head`` ranker specs."""
+    return _paired(*_runs(directory, ranker_weights(base), ranker_weights(head)))
 
 
 def _download(name: str, cache: Path) -> Path:
@@ -157,6 +198,8 @@ def _line(label: str, result: Comparison) -> str:
         f"{metric} {m.base:.4f}->{m.head:.4f} 95%CI[{m.low:+.4f},{m.high:+.4f}] w/l {m.wins}/{m.losses}"
         for metric, m in result.metrics.items()
     ]
+    millis = [f"{ms[0]:.1f}/{ms[1]:.1f}" for ms in (result.base_ms, result.head_ms)]
+    parts.append(f"ms p50/p95 {millis[0]}->{millis[1]} | index {result.index_seconds:.1f}s")
     return f"{label:9} q={result.query_count:5} | " + " | ".join(parts)
 
 
@@ -164,22 +207,28 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     current = _WEIGHTS.search(reads._SEARCH_SQL)
     parser.add_argument(
-        "--base", required=True, help="bm25 weights for name,entity_type,observations,project, e.g. 10,1,1,1"
+        "--base",
+        required=True,
+        help="ranker: bm25 weights for name,entity_type,observations,project (e.g. 10,1,1,1), dense[:model] or W+dense",
     )
-    parser.add_argument("--head", default=current.group(1) if current else None, help="default: the current weights")
+    parser.add_argument(
+        "--head", default=current.group(1) if current else None, help="ranker, default: the current weights"
+    )
     parser.add_argument("--cache", type=Path, default=Path.home() / ".cache" / "mcp-memory-beir")
     parser.add_argument("datasets", nargs="*", default=list(_DATASETS))
     args = parser.parse_args(argv)
-    base_weights, head_weights = (", ".join(w.replace(",", " ").split()) for w in (args.base, args.head))
-    pooled_base: Scores = {}
-    pooled_head: Scores = {}
+    base_weights, head_weights = ranker_weights(args.base), ranker_weights(args.head)
+    pooled_base, pooled_head = Run({}, []), Run({}, [])
+    pooled_index = 0.0
     for name in args.datasets:
-        base, head = _scores(_download(name, args.cache), base_weights, head_weights)
-        print(_line(name, _paired(base, head)), flush=True)
-        pooled_base |= {f"{name}:{q}": v for q, v in base.items()}
-        pooled_head |= {f"{name}:{q}": v for q, v in head.items()}
+        base, head, index_seconds = _runs(_download(name, args.cache), base_weights, head_weights)
+        print(_line(name, _paired(base, head, index_seconds)), flush=True)
+        for pooled, run in ((pooled_base, base), (pooled_head, head)):
+            pooled.scores.update({f"{name}:{q}": v for q, v in run.scores.items()})
+            pooled.millis.extend(run.millis)
+        pooled_index += index_seconds
     if len(args.datasets) > 1:
-        print(_line("pooled", _paired(pooled_base, pooled_head)))
+        print(_line("pooled", _paired(pooled_base, pooled_head, pooled_index)))
 
 
 if __name__ == "__main__":
