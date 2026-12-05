@@ -143,6 +143,14 @@
     const h = Math.floor(m / 60);
     return `${h}h ${m % 60}m`;
   }
+  function settleLayout(sim, budgetMs, now = () => performance.now()) {
+    const end = now() + budgetMs;
+    while (sim.alpha() >= sim.alphaMin()) {
+      if (now() >= end) return false;
+      sim.tick();
+    }
+    return true;
+  }
 
   // frontend/src/activity.ts
   var tally = { read: 0, create: 0, update: 0, delete: 0 };
@@ -441,11 +449,11 @@
   var focusIds = null;
   var lastUserInteract = 0;
   var refitView = true;
-  var refitTicks = 0;
   var FOLLOW_SCALE = 1.5;
   var FOLLOW_COOLDOWN = 2500;
   var FIT_MS = 600;
-  var REFIT_TICKS = 10;
+  var LAYOUT_FRAME_MS = 12;
+  var LAYOUT_HIDDEN_MS = 1500;
   var ZOOM_MIN = 0.2;
   var ZOOM_MAX = 4;
   var ZOOM_FIT_MARGIN = 0.9;
@@ -803,17 +811,19 @@
     nodeSel.select("circle").attr("r", nodeRadius).attr("fill", (d) => TYPE_COLOURS[d.entity_type] || fallbackColour).attr("stroke", (d) => d.status ? statusColours[d.status] || "#30363d" : "#30363d");
     nodeSel.select("text").attr("dx", (d) => 3 + nodeRadius(d)).attr("dy", 4).text((d) => d.name.length > 40 ? d.name.slice(0, 37) + "..." : d.name);
     if (!simulation) {
-      simulation = d3.forceSimulation(nodes).force("link", d3.forceLink(links).id((d) => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH)).force("charge", d3.forceManyBody().strength(-120)).force("center", d3.forceCenter(width() / 2, height() / 2)).force("x", d3.forceX(width() / 2).strength(GRAVITY)).force("y", d3.forceY(height() / 2).strength(GRAVITY)).force("collision", forceCollideApart(COMPONENT_GAP).radius((d) => 5 + nodeRadius(d))).on("tick", ticked).on("end", settled);
+      simulation = d3.forceSimulation(nodes).force("link", d3.forceLink(links).id((d) => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH)).force("charge", d3.forceManyBody().strength(-120)).force("center", d3.forceCenter(width() / 2, height() / 2)).force("x", d3.forceX(width() / 2).strength(GRAVITY)).force("y", d3.forceY(height() / 2).strength(GRAVITY)).force("collision", forceCollideApart(COMPONENT_GAP).radius((d) => 5 + nodeRadius(d))).on("tick", ticked).on("end", settled).stop();
       simulation.force("collision").components(nodes, links);
+      svg.classed("laying-out", true).attr("aria-busy", "true");
+      layoutStart = performance.now();
+      layoutFrameId = requestAnimationFrame(layoutOffscreen);
     } else if (topologyChanged) {
       simulation.nodes(nodes);
       simulation.force("link").links(links);
       simulation.force("collision").radius((d) => 5 + nodeRadius(d)).components(nodes, links);
       simulation.alpha(0.05);
-      if (!tickLoop) simulation.restart();
+      if (!tickLoop && !svg.classed("laying-out")) simulation.restart();
     }
     updateZoomExtent();
-    if (refitView) fitView(nodes, 0);
     labelOrder = nodes.slice().sort((a, b) => (relCount.get(b.id) || 0) - (relCount.get(a.id) || 0));
     updateSvgLabels();
     applySearchRings();
@@ -893,7 +903,6 @@
   var drawGap = 0;
   var drewLastTick = false;
   function ticked() {
-    if (refitView && ++refitTicks % REFIT_TICKS === 0) fitView(nodes, 0);
     const now = performance.now(), useCanvas = nodes.length > LARGE_GRAPH_NODES;
     if (drewLastTick) drawGap = now - lastDrawAt > SLOW_DRAW_MS ? SLOW_DRAW_SKIP * (now - lastDrawAt) : 0;
     drewLastTick = false;
@@ -1059,12 +1068,37 @@
       updateSvgLabels();
     }
   }
+  var layoutFrameId = 0;
+  var layoutStart = 0;
+  function endLayout() {
+    svg.classed("laying-out", false).attr("aria-busy", null);
+  }
+  function layoutOffscreen() {
+    if (!simulation) return;
+    const done = settleLayout(simulation, LAYOUT_FRAME_MS);
+    if (!done && performance.now() - layoutStart < LAYOUT_HIDDEN_MS) {
+      layoutFrameId = requestAnimationFrame(layoutOffscreen);
+      return;
+    }
+    endLayout();
+    setCanvasMode(largeGraph());
+    fitView(nodes, 0);
+    if (done) {
+      refitView = false;
+      settled();
+      return;
+    }
+    if (!largeGraph()) syncSvg();
+    simulation.restart();
+  }
   var tickLoop = false;
   var tickFrameId = 0;
   var tickCost = 0;
   var tickAt = 0;
   function stopTickLoop() {
     cancelAnimationFrame(tickFrameId);
+    cancelAnimationFrame(layoutFrameId);
+    endLayout();
     tickLoop = false;
   }
   function tickFrame() {

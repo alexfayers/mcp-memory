@@ -2832,8 +2832,12 @@ body:not(.detail-open) #graph-canvas {
 #graph-canvas {
   pointer-events: none;
 }
-#map.canvas-mode g {
+#map.canvas-mode g,
+#map.laying-out g {
   visibility: hidden;
+}
+#map.laying-out {
+  pointer-events: none;
 }
 .link {
   stroke-width: var(--link-px, 1px);

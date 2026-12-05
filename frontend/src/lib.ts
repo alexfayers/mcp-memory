@@ -107,3 +107,14 @@ export function formatDuration(seconds: number): string {
   const h = Math.floor(m / 60);
   return `${h}h ${m % 60}m`;
 }
+
+export interface Cooling { tick(): void; alpha(): number; alphaMin(): number }
+// Ticks a stopped force simulation until it cools below alphaMin or budgetMs runs out; true once it has settled.
+export function settleLayout(sim: Cooling, budgetMs: number, now: () => number = () => performance.now()): boolean {
+  const end = now() + budgetMs;
+  while (sim.alpha() >= sim.alphaMin()) {
+    if (now() >= end) return false;
+    sim.tick();
+  }
+  return true;
+}
