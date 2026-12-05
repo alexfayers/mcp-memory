@@ -94,8 +94,8 @@ class Operation(TypedDict):
     hash: NotRequired[str]
 
 
-class PassMetrics(TypedDict, total=False):
-    """Agent usage a pass reported: tokens, turns, cost and agent run time. Empty when unreported."""
+class RunMetrics(TypedDict):
+    """Agent usage a run reported: tokens, turns, cost and agent run time. Each is None when unreported."""
 
     duration_ms: int | None
     num_turns: int | None
@@ -104,6 +104,13 @@ class PassMetrics(TypedDict, total=False):
     output_tokens: int | None
     cache_read_tokens: int | None
     cache_creation_tokens: int | None
+
+
+class NoMetrics(TypedDict):
+    """A pass that reported no agent usage."""
+
+
+type PassMetrics = RunMetrics | NoMetrics
 
 
 class PassRecord(TypedDict):
