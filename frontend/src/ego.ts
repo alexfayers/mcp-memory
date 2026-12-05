@@ -1,10 +1,9 @@
-// Ego graph: one entity and its nearest neighbours, laid out once with a short D3 force run.
-import { forceCollide, forceLink, forceManyBody, forceSimulation } from "d3-force";
+// Ego graph: one entity and its nearest neighbours, laid out once with a short force run.
 import { select } from "d3-selection";
 import { fallbackColour, statusColours, TYPE_COLOURS } from "./colours";
 import { egoGraph, type Entity, type Relation } from "./lib";
 
-const LAYOUT_TICKS = 200, CENTRE_RADIUS = 10, NODE_RADIUS = 6, LABEL_MAX_CHARS = 28;
+const CENTRE_RADIUS = 10, NODE_RADIUS = 6, LABEL_MAX_CHARS = 28;
 
 export interface EgoOptions {
   svg: SVGSVGElement;
@@ -14,20 +13,19 @@ export interface EgoOptions {
   entities: Entity[];
   hops: number;
   onSelect: (name: string) => void;
+  // Writes x and y into the nodes. Resolves false when a newer ego layout replaced this one.
+  layout: (nodes: EgoNode[], links: { source: EgoNode; target: EgoNode }[]) => Promise<boolean>;
 }
+interface EgoNode { name: string; entity?: Entity; centre: boolean; x?: number; y?: number; fx?: number; fy?: number }
 
-export function renderEgo({ svg, caption, entity, relations, entities, hops, onSelect }: EgoOptions): void {
+export async function renderEgo({ svg, caption, entity, relations, entities, hops, onSelect, layout }: EgoOptions): Promise<void> {
   const { nodes: names, links, truncated } = egoGraph(relations, entity.project, entity.name, hops);
   const byName = new Map(entities.filter(e => e.project === entity.project).map(e => [e.name, e]));
   const width = svg.clientWidth || 420, height = svg.clientHeight || 260;
-  const nodes: { name: string; entity?: Entity; centre: boolean; x?: number; y?: number }[] = names.map((name, i) => ({ name, entity: byName.get(name), centre: i === 0, ...(i === 0 ? { fx: 0, fy: 0 } : {}) }));
-  const edges: any[] = links.map(l => ({ source: l.source, target: l.target, type: l.relation_type }));
-  forceSimulation<any>(nodes)
-    .force("link", forceLink<any, any>(edges).id(d => d.name).distance(90))
-    .force("charge", forceManyBody().strength(-220))
-    .force("collide", forceCollide(30))
-    .stop()
-    .tick(LAYOUT_TICKS);
+  const nodes: EgoNode[] = names.map((name, i) => ({ name, entity: byName.get(name), centre: i === 0, ...(i === 0 ? { fx: 0, fy: 0 } : {}) }));
+  const byNode = new Map(nodes.map(d => [d.name, d]));
+  const edges = links.map(l => ({ source: byNode.get(l.source), target: byNode.get(l.target), type: l.relation_type }));
+  if (!(await layout(nodes, edges))) return;
   const xs = nodes.map(d => d.x), ys = nodes.map(d => d.y), pad = 40;
   const minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
   const viewW = Math.max(Math.max(...xs) + pad - minX, width / 2), viewH = Math.max(Math.max(...ys) + pad - minY, height / 2);
