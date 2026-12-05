@@ -11,6 +11,7 @@ from .connection import Connection
 from .operations.maintenance import Maintenance
 from .operations.reads import Reads
 from .operations.transfer import Transfer
+from .repositories.capture import CaptureRepository
 from .repositories.entities import EntityRepository
 from .repositories.observations import ObservationRepository
 from .repositories.projects import ProjectRepository
@@ -28,6 +29,7 @@ class Storage:
         self.relations = RelationRepository(connection)
         self.projects = ProjectRepository(connection, self.entities)
         self.telemetry = TelemetryRepository(connection)
+        self.capture = CaptureRepository(connection)
         self.maintenance = Maintenance(connection, self.entities, self.telemetry)
         self.reads = Reads(connection, self.observations, self.relations)
         self.transfer = Transfer(connection, self.entities, self.observations, self.relations, self.projects)
