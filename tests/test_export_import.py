@@ -94,6 +94,19 @@ class TestProvenanceRoundTrip:
             ("new", "push", "execute_command"),
         ]
 
+    def test_import_rejects_a_link_that_is_not_a_url(self, tmp_path: Path) -> None:
+        db = _make_db(tmp_path / "src.db")
+        out = tmp_path / "export.json"
+        export_database(db, out)
+        db.connection.close()
+        data = json.loads(out.read_text(encoding="utf-8"))
+        data["projects"]["proj"]["entities"][0]["links"] = "see issue 7"
+        out.write_text(json.dumps(data), encoding="utf-8")
+
+        target = open_writable(tmp_path / "dst.db")
+        with pytest.raises(ValueError, match="Links"):
+            import_projects(target, load_export(out), ["proj"], dry_run=False)
+
     def test_importing_a_duplicate_raises_its_provenance(self, tmp_path: Path) -> None:
         db = _make_db(tmp_path / "src.db")
         db.observations.add("proj", "task/t", ["said"], provenance="user")
@@ -207,6 +220,7 @@ class TestRoundTrip:
         db = _make_db(tmp_path / "src.db")
         db.entities.vote("proj", "task/t", 2)
         db.observations.vote("proj", "task/t", 3, content="d")
+        db.entities.set_links("proj", "task/t", ["https://example.com/a", "https://example.com/b"], [])
         src_task = db.reads.get_entity("proj", "task/t")
         with db.connection.transaction():
             db.connection.write("UPDATE observations SET created_at = ? WHERE content = 'd'", (_OLD_TS,))
@@ -239,6 +253,10 @@ class TestRoundTrip:
 
         rels = dest.reads.get_entity_with_relations("proj", "task/t")["relations"]
         assert any(r.source == "task/t" and r.target == "feature/f" and r.relation_type == "implements" for r in rels)
+        assert dest.reads.get_entity_with_relations("proj", "task/t")["entity"].links == [
+            "https://example.com/a",
+            "https://example.com/b",
+        ]
         assert [g for _, g in dest.projects.groups("proj")] == ["tooling"]
         assert dest.projects.paths_for("proj") == []
         dest.connection.close()

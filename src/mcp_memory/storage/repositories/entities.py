@@ -10,6 +10,7 @@ from mcp_memory.config import get_strict_policy_enabled
 from mcp_memory.models import (
     STRUCTURAL_RELATION_TYPES,
     VALID_STATUSES,
+    validate_links,
     validate_provenance,
     validate_vote,
 )
@@ -24,6 +25,7 @@ from mcp_memory.storage.services.ids import (
     get_or_create_project_id,
 )
 from mcp_memory.storage.services.integrity import orphaned_neighbors_if_entity_deleted
+from mcp_memory.storage.services.links import entity_links
 from mcp_memory.storage.services.provenance import raise_provenance
 from mcp_memory.storage.services.triggers import copy_triggers
 
@@ -208,6 +210,20 @@ class EntityRepository:
         assert row is not None
         return int(row["n"])
 
+    def set_links(self, project: str, name: str, add: list[str], remove: list[str]) -> list[str]:
+        """Add and remove an entity's http(s) link URLs, and return its links in the order added."""
+        validate_links(add)
+        project_id = get_or_create_project_id(self._conn, project)
+        entity_id = get_entity_id(self._conn, name, project_id)
+        if entity_id is None:
+            raise entity_not_found(self._conn, name, project, project_id)
+        with self._conn.transaction():
+            for url in remove:
+                self._conn.write("DELETE FROM entity_links WHERE entity_id = ? AND url = ?", (entity_id, url))
+            for url in add:
+                self._conn.write("INSERT OR IGNORE INTO entity_links (entity_id, url) VALUES (?, ?)", (entity_id, url))
+        return entity_links(self._conn, entity_id)
+
     def vote(self, project: str, name: str, vote: int) -> int:
         """Apply a usefulness vote to an entity and return its new net score.
 
@@ -287,6 +303,7 @@ class EntityRepository:
         the foreign key.
         """
         self._conn.write("DELETE FROM observations WHERE entity_id = ?", (entity_id,))
+        self._conn.write("DELETE FROM entity_links WHERE entity_id = ?", (entity_id,))
         self._conn.write("DELETE FROM relations WHERE source_id = ? OR target_id = ?", (entity_id, entity_id))
         self._conn.write(
             "DELETE FROM surfaced_entities WHERE project = ? AND entity_name = ?",
@@ -370,6 +387,11 @@ class EntityRepository:
                         (source_id, target_id),
                     )
                 ],
+            )
+            self._conn.write(
+                "INSERT OR IGNORE INTO entity_links (entity_id, url, created_at) "
+                "SELECT ?, url, created_at FROM entity_links WHERE entity_id = ? ORDER BY rowid",
+                (target_id, source_id),
             )
             outgoing = self._conn.write(
                 "INSERT INTO relations (source_id, target_id, relation_type_id) "

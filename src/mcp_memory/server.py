@@ -312,7 +312,13 @@ RESTORE_OBSERVATIONS_DESC = (
 RESTORE_RELATION_DESC = "Restore a soft-deleted relation between two live entities. Throws if it never existed."
 GET_ENTITY_WITH_RELATIONS_DESC = (
     "Get an entity with all its relations and related entities in a project. "
-    "Optionally filter by entityType and/or relationType." + _TARGET_MAX_OBSERVATION_CHARS_DOC + _RELATIONS_WIRE_DOC
+    "Optionally filter by entityType and/or relationType. The named entity carries its links."
+    + _TARGET_MAX_OBSERVATION_CHARS_DOC
+    + _RELATIONS_WIRE_DOC
+)
+SET_ENTITY_LINKS_DESC = (
+    "Add or remove the http(s) URLs an entity is about, such as a GitHub issue or PR, and return its links. "
+    "Prefer this to a URL in an observation. Other reads than get_entity_with_relations show only link_count."
 )
 ADD_OBSERVATIONS_DESC = (
     "Append observations to an existing entity (throws if missing), skipping duplicates; returns the added "
@@ -508,6 +514,10 @@ def _wire_entity(entity: Entity) -> dict[str, object]:
         wired["updated_at"] = entity.updated_at[:10]
     if entity.vote_score:
         wired["vote_score"] = entity.vote_score
+    if entity.links:
+        wired["links"] = entity.links
+    elif entity.link_count:
+        wired["link_count"] = entity.link_count
     return wired
 
 
@@ -1565,6 +1575,27 @@ def set_entity_status(
                 f"reject it."
             )
         return result
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@mcp.tool(
+    description=SET_ENTITY_LINKS_DESC,
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+    ),
+    title="Set entity links",
+)
+@_track
+def set_entity_links(
+    project: str,
+    name: str,
+    add: list[str] | None = None,
+    remove: list[str] | None = None,
+) -> dict[str, object]:
+    """Add and remove the URLs an entity links to."""
+    try:
+        return {"name": name, "links": _get_db().entities.set_links(project, name, add or [], remove or [])}
     except Exception as e:
         return {"error": str(e)}
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 from typing import Literal, get_args
 
@@ -51,6 +51,16 @@ MAX_TRIGGER_CHARS = 200
 _PATCH_ID = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
 # A quantified group that itself holds a quantifier, such as (a+)+, can backtrack exponentially.
 _NESTED_QUANTIFIER = re.compile(r"\([^()]*[+*}][^()]*\)[+*{]")
+
+
+def validate_links(links: object) -> list[str]:
+    """Return links as a list of http(s) URLs without spaces, raising ValueError otherwise."""
+    if not isinstance(links, list) or any(
+        not isinstance(url, str) or not url.startswith(("https://", "http://")) or any(c.isspace() for c in url)
+        for url in links
+    ):
+        raise ValueError(f"Links must be a list of http(s) URLs without spaces: {links!r}")
+    return links
 
 
 def validate_triggers(triggers: list[dict[str, str]]) -> list[tuple[str, str, str, str]]:
@@ -177,6 +187,8 @@ class Entity:
     project_name: str | None = None
     vote_score: int = 0
     observations_omitted: int = 0
+    link_count: int = 0
+    links: list[str] = field(default_factory=list)
 
 
 @dataclass

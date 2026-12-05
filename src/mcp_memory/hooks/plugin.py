@@ -160,6 +160,7 @@ _ENTITY_NAME_KEYS = {
     "add_observations": "entityName",
     "edit_observation": "entityName",
     "set_entity_status": "name",
+    "set_entity_links": "name",
 }
 
 
