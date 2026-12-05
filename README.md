@@ -114,7 +114,7 @@
 | tests/test\_nudge\_count.py                          |       12 |        0 |    100% |           |
 | tests/test\_path\_resolver.py                        |       41 |        2 |     95% |     56-57 |
 | tests/test\_payload.py                               |       68 |        0 |    100% |           |
-| tests/test\_plan\_apply.py                           |      361 |        0 |    100% |           |
+| tests/test\_plan\_apply.py                           |      360 |        0 |    100% |           |
 | tests/test\_provenance\_backfill.py                  |       39 |        0 |    100% |           |
 | tests/test\_recall.py                                |       52 |        0 |    100% |           |
 | tests/test\_relocate.py                              |      172 |        0 |    100% |           |
@@ -129,7 +129,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      696 |        0 |    100% |           |
-| **TOTAL**                                            | **20098** |  **465** | **98%** |           |
+| **TOTAL**                                            | **20097** |  **465** | **98%** |           |
 
 
 ## Setup coverage badge
