@@ -257,60 +257,25 @@ class TestVisualisePage:
         assert {"/api/graph", "/api/dream", "/api/dream/trigger", "/api/merge-observation"} <= called <= routes
 
     @pytest.mark.anyio
-    async def test_looks_up_only_elements_in_the_markup(self, client: httpx.AsyncClient) -> None:
-        page = await _get_page(client)
-        looked_up = set(re.findall(r'getElementById\("([\w-]+)"\)', page.scripts))
-        assert looked_up <= page.classes_by_id.keys()
-
-    @pytest.mark.anyio
-    async def test_has_the_sidebar_panel_and_cards(self, client: httpx.AsyncClient) -> None:
-        page = await _get_page(client)
-        assert {
-            "search",
-            "entity-list",
-            "status",
-            "feed",
-            "panel",
-            "p-obs",
-            "vote-size",
-            "dream",
-            "dream-run-light",
-            "dream-run-heavy",
-        } <= page.classes_by_id.keys()
-
-    @pytest.mark.anyio
-    async def test_opens_on_a_search_box_with_facets(self, client: httpx.AsyncClient) -> None:
+    async def test_opens_on_a_search_box_beside_the_facets(self, client: httpx.AsyncClient) -> None:
         page = await _get_page(client)
         assert "autofocus" in page.attrs_by_id["search"]
-        for facet in ("project-chips", "type-chips", "status-chips", "provenance-chips"):
-            assert "facets" in page.ancestors_by_id[facet]
-            assert page.attrs_by_id[facet]["aria-label"]
-
-    @pytest.mark.anyio
-    async def test_shows_an_ego_graph_in_the_entity_pane(self, client: httpx.AsyncClient) -> None:
-        page = await _get_page(client)
-        assert {"panel", "detail"} <= set(page.ancestors_by_id["ego"])
-        assert "ego-hops" in page.classes_by_id
+        assert {"facets", "results", "panel", "detail", "status", "feed"} <= page.classes_by_id.keys()
 
     @pytest.mark.anyio
     async def test_moves_the_activity_feed_and_agent_cards_into_a_drawer(self, client: httpx.AsyncClient) -> None:
         page = await _get_page(client)
         toggle = page.attrs_by_id["drawer-toggle"]
         assert (toggle["aria-controls"], toggle["aria-expanded"]) == ("drawer", "false")
-        assert all("drawer" in page.ancestors_by_id[part] for part in ("feed", "usage-trend", "eval", "dream"))
-        assert 'e.key === "a"' in page.scripts
+        assert all("drawer" in page.ancestors_by_id[part] for part in ("feed", "agent-panels"))
+        assert re.search(r'\w+\.key === "a"', page.scripts)
 
     @pytest.mark.anyio
     async def test_keeps_the_full_map_in_its_own_view(self, client: httpx.AsyncClient) -> None:
         page = await _get_page(client)
         assert "hidden" in page.attrs_by_id["map-view"]
         assert all("map-view" in page.ancestors_by_id[part] for part in ("map", "graph-canvas", "legend", "follow"))
-        assert 'e.key === "m"' in page.scripts
-
-    @pytest.mark.anyio
-    async def test_collapses_the_usage_trend_eval_and_dream_cards_by_default(self, client: httpx.AsyncClient) -> None:
-        page = await _get_page(client)
-        assert all("collapsed" in page.classes_by_id[card] for card in ("usage-trend", "eval", "dream"))
+        assert re.search(r'\w+\.key === "m"', page.scripts)
 
     @pytest.mark.anyio
     async def test_passes_the_statuses_and_max_vote_magnitude_as_config(self, client: httpx.AsyncClient) -> None:
@@ -323,7 +288,7 @@ class TestVisualisePage:
         page = await _get_page(client)
         assert ":focus-visible" in page.styles
         assert "@media (max-width: 767px)" in page.styles
-        assert 'e.key === "/"' in page.scripts
+        assert re.search(r'\w+\.key === "/"', page.scripts)
 
     @pytest.mark.anyio
     async def test_dream_buttons_include_enable_tooltips(self, client: httpx.AsyncClient) -> None:
@@ -336,10 +301,10 @@ class TestVisualisePage:
     @pytest.mark.anyio
     async def test_ignores_stale_observation_responses(self, client: httpx.AsyncClient) -> None:
         app = (await client.get("/visualise/app.js")).text
-        assert "if (d.obsVersion !== version) return;" in app
-        assert app.count("touchObservations(d)") == 3
-        assert app.count("const d = panelDatum, { project, name } = d;") == 2
-        assert "if (panelDatum === d) renderObservations(d);" in app
+        assert re.search(r"if \((\w+)\.obsVersion !== version\) return;", app)
+        assert len(re.findall(r"touchObservations\(\w+\)", app)) == 3
+        assert len(re.findall(r"const (\w+) = panelDatum, \{ project, name \} = \1;", app)) == 3
+        assert re.search(r"if \(panelDatum === \w+\) renderDetail\(\);", app)
 
     @pytest.mark.anyio
     async def test_includes_observation_merge_ui(self, client: httpx.AsyncClient) -> None:
@@ -352,7 +317,7 @@ class TestVisualisePage:
     async def test_dream_card_renders_both_tiers_and_merge_ops(self, client: httpx.AsyncClient) -> None:
         app = (await client.get("/visualise/app.js")).text
         assert "tierLine" in app  # per-tier status line helper
-        assert "d.tiers" in app  # renderDream reads the per-tier configs
+        assert re.search(r"\w+\.tiers", app)  # renderDream reads the per-tier configs
         assert '"merge": { label: "merged"' in app  # merge vs demote glyph branch
 
     @pytest.mark.anyio

@@ -5,15 +5,17 @@ import { quadtree } from "d3-quadtree";
 import { pointer, select } from "d3-selection";
 import "d3-transition";
 import { zoom as zoomBehavior, zoomIdentity, zoomTransform } from "d3-zoom";
-import { collapsibleCard } from "./card";
+import { h, render as renderInto } from "preact";
+import { AgentCards } from "./Card";
 import { fallbackColour, KIND_COLOURS, MUTED_COLOUR, statusColours, TYPE_COLOURS } from "./colours";
 import { initActivity } from "./activity";
-import { fetchDream, initDream } from "./dream";
-import { fetchEval } from "./eval";
+import { initDream } from "./dream";
 import { getJson, postJson } from "./http";
 import { renderEgo } from "./ego";
+import { DetailPanel } from "./DetailPanel";
+import { type FacetKey, Facets } from "./Facets";
+import { Results } from "./Results";
 import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, eventMatchesNode, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, settleLayout, targetProject } from "./lib";
-import { fetchUsageTrend } from "./usage-trend";
 
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
 const MAX_VOTE_MAGNITUDE = CONFIG.maxVoteMagnitude;
@@ -80,63 +82,45 @@ const connectedIds = relations => new Set(relations.flatMap(r => [nodeKey(r.proj
 
 let mapView = false;
 const routeTo = (project: string, name = "") => formatRoute({ project, name, map: mapView });
-document.getElementById("panel-close").onclick = () => { location.hash = routeTo(shownProject); };
-
 async function castVote(vote) {
   if (!panelDatum) return;
-  const { project, name } = panelDatum;
-  const up = document.getElementById("vote-up") as HTMLButtonElement, down = document.getElementById("vote-down") as HTMLButtonElement;
-  up.disabled = down.disabled = true;
+  const d = panelDatum, { project, name } = d;
   try {
     const { ok, body: data } = await postJson("/api/vote", { project, name, vote });
     if (!ok) return;
-    panelDatum.vote_score = data.vote_score;
+    d.vote_score = data.vote_score;
     const live = nodes.find(n => n.id === nodeKey(project, name));
     if (live) live.vote_score = data.vote_score;
-    renderVotes(data.vote_score);
+    if (panelDatum === d) renderDetail();
   } catch { /* transient; leave display unchanged */ }
-  finally { up.disabled = down.disabled = false; }
 }
-const voteSizeSelect = document.getElementById("vote-size") as HTMLSelectElement;
-const voteSize = () => Number(voteSizeSelect.value);
-for (let size = 1; size <= MAX_VOTE_MAGNITUDE; size++) voteSizeSelect.add(new Option(String(size)));
-function labelVoteButtons() {
-  document.getElementById("vote-up").textContent = `+${voteSize()}`;
-  document.getElementById("vote-down").textContent = `-${voteSize()}`;
-}
-voteSizeSelect.onchange = () => { labelVoteButtons(); if (panelDatum) renderObservations(panelDatum); };
-document.getElementById("vote-up").onclick = () => castVote(voteSize());
-document.getElementById("vote-down").onclick = () => castVote(-voteSize());
+let voteSize = 1;
 
 const touchObservations = d => d.obsVersion = (d.obsVersion || 0) + 1;
 
-async function castObservationVote(hash, vote, btns) {
+async function castObservationVote(hash, vote) {
   if (!panelDatum) return;
   const d = panelDatum, { project, name } = d;
-  for (const b of btns) b.disabled = true;
   try {
     const { ok, body: data } = await postJson("/api/vote-observation", { project, name, observationHash: hash, vote });
     if (!ok) return;
     touchObservations(d);
     (d.observations || []).forEach(o => { if (o.content_hash === hash) o.vote_score = data.vote_score; });
-    if (panelDatum === d) renderObservations(d);
+    if (panelDatum === d) renderDetail();
   } catch { /* transient; leave display unchanged */ }
-  finally { for (const b of btns) b.disabled = false; }
 }
 
-async function castObservationMerge(targetHash, btns) {
+async function castObservationMerge(targetHash) {
   if (!panelDatum || !mergeSource) return;
   const d = panelDatum, { project, name } = d;
   const sourceHash = mergeSource;
-  for (const b of btns) b.disabled = true;
   try {
     const { ok } = await postJson("/api/merge-observation", { project, name, sourceHash, targetHash });
     if (!ok) return;
     touchObservations(d);
     d.observations = (d.observations || []).filter(o => o.content_hash !== sourceHash);
-    if (panelDatum === d) { mergeSource = null; renderObservations(d); }
+    if (panelDatum === d) { mergeSource = null; renderDetail(); }
   } catch { /* transient; leave display unchanged */ }
-  finally { for (const b of btns) b.disabled = false; }
 }
 
 let pathsByProject = {};
@@ -397,13 +381,6 @@ function drawEgo(d) {
     onSelect: name => { location.hash = routeTo(d.project, name); },
   });
 }
-document.getElementById("ego-hops").onclick = e => {
-  const chip = (e.target as Element).closest<HTMLElement>(".chip");
-  if (!chip) return;
-  egoHops = Number(chip.dataset.hops);
-  for (const c of document.querySelectorAll("#ego-hops .chip")) c.setAttribute("aria-pressed", String(c === chip));
-  if (panelDatum) drawEgo(panelDatum);
-};
 
 function closePanel() {
   document.body.classList.remove("detail-open");
@@ -630,33 +607,31 @@ function dragEnd(e) {
 }
 svg.call(drag<SVGSVGElement, unknown>().container(g.node()).subject(e => nodeAt(e.x, e.y)).on("start", dragStart).on("drag", dragged).on("end", dragEnd));
 
-function renderVotes(score) {
-  const v = score || 0;
-  const colour = v > 0 ? '#3fb950' : v < 0 ? '#f85149' : '#8b949e';
-  document.getElementById("p-votes").innerHTML = `Votes: <span style="color:${colour}">${v > 0 ? "+" : ""}${v}</span>`;
+const detailSection = document.getElementById("detail");
+function renderDetail() {
+  const d = panelDatum;
+  renderInto(h(DetailPanel, {
+    entity: d,
+    relations: currentData ? neighbourhood(currentData.relations, d.project, d.name) : [],
+    paths: pathsByProject[d.project] || [],
+    voteSize, maxVoteSize: MAX_VOTE_MAGNITUDE, egoHops, mergeSource, routeTo,
+    onClose: () => { location.hash = routeTo(shownProject); },
+    onVoteSize: size => { voteSize = size; renderDetail(); },
+    onHops: hops => { egoHops = hops; renderDetail(); drawEgo(d); },
+    onVote: castVote,
+    onObservationVote: castObservationVote,
+    onArmMerge: hash => { mergeSource = hash; renderDetail(); },
+    onMerge: castObservationMerge,
+  }), detailSection);
 }
 
 function showPanel(d) {
   panelDatum = d;
   mergeSource = null;
-  document.getElementById("p-name").textContent = d.name;
-  document.getElementById("p-type").textContent = d.entity_type;
-  const sb = document.getElementById("p-status");
-  sb.innerHTML = d.status ? `<span class="status-badge" style="border:1px solid ${statusColours[d.status] || '#30363d'}">${escapeHtml(d.status)}</span>` : "";
-  document.getElementById("p-created").textContent = d.created_at ? `Created: ${new Date(d.created_at + "Z").toLocaleString()}` + (d.updated_at && d.updated_at !== d.created_at ? ` | Updated: ${new Date(d.updated_at + "Z").toLocaleString()}` : "") : "";
-  renderVotes(d.vote_score);
-  const entityLink = (project, name) => `<a href="${escapeHtml(routeTo(project, name))}">${escapeHtml(name || project)}</a>`;
-  document.getElementById("p-project").innerHTML = `in ${entityLink(d.project, "")}`;
-  const relations = currentData ? neighbourhood(currentData.relations, d.project, d.name) : [];
-  document.getElementById("p-relations").innerHTML = relations.map(g =>
-    `<h4>${escapeHtml(g.type)} (${g.direction === "out" ? "to" : "from"})</h4>` + g.names.map(n => entityLink(n.project, n.name)).join("")).join("");
-  const paths = pathsByProject[d.project] || [], pathBox = document.getElementById("p-paths");
-  pathBox.hidden = !paths.length;
-  pathBox.innerHTML = `<summary>On disk (${paths.length})</summary>` + paths.map(p => `<div class="path">${escapeHtml(p)}</div>`).join("");
-  renderObservations(d);
+  renderDetail();
   loadObservations(d);
   document.getElementById("home").hidden = true;
-  document.getElementById("detail").hidden = false;
+  detailSection.hidden = false;
   document.body.classList.add("detail-open");
   drawEgo(d);
 }
@@ -667,65 +642,8 @@ async function loadObservations(d) {
     const { observations } = await getJson(`/api/entity?project=${encodeURIComponent(d.project)}&name=${encodeURIComponent(d.name)}`);
     if (d.obsVersion !== version) return;
     d.observations = observations;
-    if (panelDatum === d) renderObservations(d);
+    if (panelDatum === d) renderDetail();
   } catch { /* transient; keep what is shown */ }
-}
-
-function renderObservations(d) {
-  const container = document.getElementById("p-obs");
-  container.innerHTML = "";
-  const obs = d.observations || [];
-  obs.forEach(o => {
-    const score = o.vote_score || 0;
-    const colour = score > 0 ? '#3fb950' : score < 0 ? '#f85149' : '#8b949e';
-    const row = document.createElement("div");
-    row.className = "obs" + (o.content_hash === mergeSource ? " armed" : "");
-    const text = document.createElement("span");
-    text.className = "obs-text";
-    text.textContent = o.content;
-    const hash = document.createElement("span");
-    hash.className = "obs-hash";
-    hash.textContent = o.content_hash;
-    const from = document.createElement("span");
-    from.className = "obs-from " + o.provenance;
-    from.textContent = o.provenance;
-    const date = document.createElement("span");
-    date.className = "obs-date";
-    date.textContent = o.created_at ? new Date(o.created_at + "Z").toLocaleString() : "";
-    const controls = document.createElement("span");
-    controls.className = "obs-vote";
-    const scoreEl = document.createElement("span");
-    scoreEl.className = "obs-score";
-    scoreEl.style.color = colour;
-    scoreEl.textContent = score > 0 ? `+${score}` : `${score}`;
-    const up = document.createElement("button");
-    up.className = "obs-btn";
-    up.textContent = `+${voteSize()}`;
-    const down = document.createElement("button");
-    down.className = "obs-btn";
-    down.textContent = `-${voteSize()}`;
-    up.onclick = () => castObservationVote(o.content_hash, voteSize(), [up, down]);
-    down.onclick = () => castObservationVote(o.content_hash, -voteSize(), [up, down]);
-    const merge = document.createElement("button");
-    merge.className = "obs-btn obs-merge-btn";
-    if (o.content_hash === mergeSource) {
-      merge.classList.add("armed");
-      merge.textContent = "cancel";
-      merge.onclick = () => { mergeSource = null; renderObservations(panelDatum); };
-    } else if (mergeSource) {
-      merge.textContent = "merge into";
-      merge.onclick = () => castObservationMerge(o.content_hash, [up, down, merge]);
-    } else {
-      merge.textContent = "merge";
-      merge.onclick = () => { mergeSource = o.content_hash; renderObservations(panelDatum); };
-    }
-    controls.append(scoreEl, up, down, merge);
-    const meta = document.createElement("span");
-    meta.className = "obs-meta";
-    meta.append(hash, ...(o.provenance ? [from] : []), date, controls);
-    row.append(meta, text);
-    container.append(row);
-  });
 }
 
 function updateSelection() {
@@ -854,76 +772,60 @@ function applyDemotedRings() {
 
 const STATUSES = CONFIG.statuses;
 const LIST_PAGE = 100, SEARCH_DEBOUNCE_MS = 200;
-let listLimit = LIST_PAGE, listRows = [], searchSeq = 0, searchTimer = 0;
+let listLimit = LIST_PAGE, searchSeq = 0, searchTimer = 0;
+const pressedChips: Record<FacetKey, Set<string>> = { type: new Set(), status: new Set(), provenance: new Set() };
 const searchText = () => (document.getElementById("search") as HTMLInputElement).value.trim();
-const chipValues = (id: string) => new Set([...document.querySelectorAll<HTMLElement>(`#${id} .chip[aria-pressed="true"]`)].map(c => c.dataset.value));
+const openRoute = (project: string, name = "") => { location.hash = routeTo(project, name); };
+document.querySelector<HTMLElement>(".skip").onclick = e => { e.preventDefault(); document.getElementById("search").focus(); };
 
-function buildChips(id: string, entries: [string, number][], isPressed: (value: string) => boolean = (pressed => (v: string) => pressed.has(v))(chipValues(id))) {
-  document.getElementById(id).replaceChildren(...entries.map(([value, count]) => {
-    const chip = Object.assign(document.createElement("button"), { className: "chip", innerHTML: `${escapeHtml(value)} <span class="n">${count}</span>` });
-    chip.dataset.value = value;
-    chip.setAttribute("aria-pressed", String(isPressed(value)));
-    return chip;
-  }));
-}
+const keepOffered = (values: Set<string>, offered: [string, number][]) => {
+  const names = new Set(offered.map(([value]) => value));
+  values.forEach(value => { if (!names.has(value)) values.delete(value); });
+};
+
 function renderFacets(source: Hit[], searching: boolean) {
   const inProject = shownProject ? source.filter(e => e.project === shownProject) : source;
-  buildChips("project-chips", facetCounts(source, e => [e.project]), value => value === shownProject);
-  buildChips("type-chips", facetCounts(inProject, e => [e.entity_type]));
   const statusCounts = new Map(facetCounts(inProject, e => [e.status]));
-  buildChips("status-chips", STATUSES.map(status => [status, statusCounts.get(status) || 0]));
-  document.getElementById("provenance-facet").hidden = !searching;
-  if (searching) buildChips("provenance-chips", facetCounts(inProject, hitProvenances));
-  document.getElementById("clear-facets").hidden = !shownProject && !document.querySelector('#facets .chip[aria-pressed="true"]');
+  const types = facetCounts(inProject, e => [e.entity_type]), provenances = searching ? facetCounts(inProject, hitProvenances) : null;
+  keepOffered(pressedChips.type, types);
+  if (provenances) keepOffered(pressedChips.provenance, provenances);
+  renderInto(h(Facets, {
+    projects: facetCounts(source, e => [e.project]),
+    types,
+    statuses: STATUSES.map(status => [status, statusCounts.get(status) || 0]),
+    provenances,
+    shownProject, pressed: pressedChips,
+    onProject: project => openRoute(project === shownProject ? "" : project),
+    onToggle: (facet, value) => {
+      const values = pressedChips[facet];
+      if (!values.delete(value)) values.add(value);
+      listLimit = LIST_PAGE;
+      renderList();
+    },
+    onClear: () => {
+      for (const values of Object.values(pressedChips)) values.clear();
+      listLimit = LIST_PAGE;
+      if (shownProject) openRoute(""); else renderList();
+    },
+  }), document.getElementById("facets"));
 }
-for (const id of ["type-chips", "status-chips", "provenance-chips"]) document.getElementById(id).onclick = e => {
-  const chip = (e.target as Element).closest(".chip");
-  if (!chip) return;
-  chip.setAttribute("aria-pressed", String(chip.getAttribute("aria-pressed") !== "true"));
-  listLimit = LIST_PAGE;
-  renderList();
-  document.getElementById(id).querySelector<HTMLElement>(`.chip[data-value="${CSS.escape((chip as HTMLElement).dataset.value)}"]`)?.focus();
-};
-document.querySelector<HTMLElement>(".skip").onclick = e => { e.preventDefault(); document.getElementById("search").focus(); };
-document.getElementById("project-chips").onclick = e => {
-  const chip = (e.target as Element).closest<HTMLElement>(".chip");
-  if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
-};
-document.getElementById("clear-facets").onclick = () => {
-  for (const c of document.querySelectorAll('#facets .chip[aria-pressed="true"]')) c.setAttribute("aria-pressed", "false");
-  listLimit = LIST_PAGE;
-  if (shownProject) location.hash = routeTo(""); else renderList();
-};
 
 function renderList() {
   const searching = !!searchText();
   const source = searching ? searchHits
     : currentData ? currentData.entities.slice().sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "")) : [];
   renderFacets(source, searching);
-  listRows = filterByProvenance(filterEntities(source, { project: shownProject, types: chipValues("type-chips"), statuses: chipValues("status-chips") }),
-    searching ? chipValues("provenance-chips") : new Set());
-  const empty = document.getElementById("list-empty");
-  empty.hidden = listRows.length > 0;
-  empty.textContent = !currentData && !searching ? "Loading memory..."
-    : searching ? `Nothing matches \u201c${searchText()}\u201d${source.length ? " with these filters" : ""}. Try fewer words, or turn off match all terms.`
-    : "No entities match these filters.";
-  document.getElementById("list-summary").textContent = searching
-    ? `${listRows.length} shown, filtered from top ${searchHits.length} matches`
-    : `${listRows.length} entities, newest first`;
-  const route = parseRoute(location.hash);
-  const shown = listRows.slice(0, listLimit), selected = shown.findIndex(h => h.project === route.project && h.name === route.name);
-  document.getElementById("entity-list").innerHTML = shown.map((h, i) => {
-    const snip = searching && h.observations?.[0] ? `<span class="snip">${escapeHtml(h.observations[0].content)}</span>` : "";
-    const sub = [h.entity_type, h.project, h.status].filter(Boolean).join(" \u00b7 ");
-    return `<li role="option" tabindex="${i === Math.max(selected, 0) ? 0 : -1}" aria-selected="${i === selected}" data-project="${escapeHtml(h.project)}" data-name="${escapeHtml(h.name)}">`
-      + (h.rank ? `<span class="rank">${h.rank}</span>` : "")
-      + `<span class="nm">${escapeHtml(h.name)}</span><span class="sub">${escapeHtml(sub)}</span>${snip}</li>`;
-  }).join("");
-  const more = document.getElementById("show-more");
-  more.hidden = listRows.length <= listLimit;
-  more.textContent = `Show more (${listRows.length - listLimit} left)`;
+  const rows = filterByProvenance(filterEntities(source, { project: shownProject, types: pressedChips.type, statuses: pressedChips.status }),
+    searching ? pressedChips.provenance : new Set());
+  renderInto(h(Results, {
+    rows, limit: listLimit, searching, selected: parseRoute(location.hash), onOpen: openRoute,
+    onMore: () => { listLimit += LIST_PAGE; renderList(); },
+    empty: !currentData && !searching ? "Loading memory..."
+      : searching ? `Nothing matches \u201c${searchText()}\u201d${source.length ? " with these filters" : ""}. Try fewer words, or turn off match all terms.`
+      : "No entities match these filters.",
+    summary: searching ? `${rows.length} shown, filtered from top ${searchHits.length} matches` : `${rows.length} entities, newest first`,
+  }), document.getElementById("results"));
 }
-document.getElementById("show-more").onclick = () => { listLimit += LIST_PAGE; renderList(); };
 
 function renderResults(hits) {
   searchHits = hits;
@@ -948,10 +850,6 @@ async function runSearch() {
 
 document.getElementById("search").oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, SEARCH_DEBOUNCE_MS); };
 document.getElementById("search-all").onchange = runSearch;
-document.getElementById("entity-list").onclick = (e) => {
-  const row = (e.target as Element).closest("li");
-  if (row) location.hash = routeTo(row.dataset.project, row.dataset.name);
-};
 
 const findEntity = (project, name) => (mapView && nodes.find(n => n.id === nodeKey(project, name)))
   || (currentData?.entities.find(e => e.project === project && e.name === name));
@@ -1002,18 +900,16 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
     const items = listItems(), next = moveSelection(items.indexOf(target), e.key === "ArrowDown" ? 1 : -1, items.length);
-    if (next >= 0) { for (const [i, item] of items.entries()) item.tabIndex = i === next ? 0 : -1; items[next].focus(); }
+    if (next >= 0) items[next].focus();
   } else if (e.key === "Enter" && target.matches("#entity-list li")) {
     location.hash = routeTo(target.dataset.project, target.dataset.name);
   }
 });
 
+renderInto(h(AgentCards, null), document.getElementById("agent-panels"));
 initDream({
   onPassChanged: fetchGraph,
   onSelect: (project, name) => { location.hash = routeTo(project, name); },
 });
-collapsibleCard("usage-trend", fetchUsageTrend);
-collapsibleCard("eval", fetchEval);
-collapsibleCard("dream", fetchDream);
 
 loadProjects().catch(e => { document.getElementById("status").textContent = "error: " + (e as Error).message; });

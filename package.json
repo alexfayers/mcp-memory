@@ -4,7 +4,7 @@
   "packageManager": "pnpm@12.26.0",
   "type": "module",
   "scripts": {
-    "bundle": "esbuild frontend/src/main.ts --bundle --format=iife --target=es2022 --charset=utf8 --legal-comments=none",
+    "bundle": "esbuild frontend/src/main.ts --bundle --format=iife --target=es2022 --charset=utf8 --legal-comments=none --jsx=automatic --jsx-import-source=preact",
     "bundle-css": "esbuild frontend/src/style.css --bundle --charset=utf8 --legal-comments=none",
     "build": "pnpm --silent bundle --outfile=src/mcp_memory/static/visualise.js && pnpm --silent bundle-css --outfile=src/mcp_memory/static/visualise.css",
     "type-check": "tsc -p tsconfig.json"
@@ -31,6 +31,7 @@
     "d3-transition": "^3.0.2",
     "d3-zoom": "^3.0.1",
     "esbuild": "^0.28.2",
+    "preact": "^11.2.0",
     "typescript": "^7.0.2"
   }
 }

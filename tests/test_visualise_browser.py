@@ -1,9 +1,10 @@
-"""Browser tests for the visualiser map: layout states, zoom stability, entity open and cards."""
+"""Browser tests for the visualiser map: layout states, zoom stability, entity open, cards and filters."""
 
 from __future__ import annotations
 
 import math
 import os
+import re
 import socket
 import threading
 import time
@@ -20,6 +21,7 @@ import uvicorn
 from mcp_memory.models import Relation
 from mcp_memory.server import build_http_app
 from mcp_memory.visualise import register_visualise_routes
+from tests.test_visualise import _Page
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -214,3 +216,73 @@ def test_clicking_a_card_head_expands_it(page: Page) -> None:
     page.click("#usage-trend-head")
     assert "collapsed" not in (page.get_attribute("#usage-trend", "class") or "")
     assert page.get_attribute("#usage-trend-head", "aria-expanded") == "true"
+
+
+def test_a_type_chip_filters_the_entity_list(page: Page, store: Storage) -> None:
+    store.entities.create(PROJECT, [{"name": "t1", "entityType": "task", "observations": ["t1 note"]}])
+    page.goto("")
+    all_rows = len(FOCUS_CLUSTER + OTHER_CLUSTER) + 1
+    page.wait_for_function(f"document.querySelectorAll('#entity-list li').length === {all_rows}")
+    page.click('#type-chips .chip[data-value="task"]')
+    page.wait_for_function("document.querySelectorAll('#entity-list li').length === 1")
+    assert page.text_content("#entity-list li .nm") == "t1"
+    assert page.text_content("#list-summary") == "1 entities, newest first"
+    assert page.get_attribute('#type-chips .chip[data-value="task"]', "aria-pressed") == "true"
+
+
+def test_switching_project_drops_a_type_filter_it_does_not_offer(page: Page, store: Storage) -> None:
+    store.entities.create(PROJECT, [{"name": "t1", "entityType": "task", "observations": ["t1 note"]}])
+    store.entities.create("other", [{"name": "o1", "entityType": "pattern", "observations": ["o1 note"]}])
+    page.goto("")
+    page.click('#type-chips .chip[data-value="task"]')
+    page.wait_for_function("document.querySelectorAll('#entity-list li').length === 1")
+    page.click('#project-chips .chip[data-value="other"]')
+    page.wait_for_function("document.querySelector('#entity-list li .nm')?.textContent === 'o1'")
+    assert page.locator('#type-chips .chip[aria-pressed="true"]').count() == 0
+
+
+def test_one_result_stays_tabbable_after_a_filter_drops_the_focused_row(page: Page, store: Storage) -> None:
+    store.entities.set_status(PROJECT, FOCUS_CLUSTER[0], "resolved")
+    page.goto("")
+    all_rows = len(FOCUS_CLUSTER + OTHER_CLUSTER)
+    page.wait_for_function(f"document.querySelectorAll('#entity-list li').length === {all_rows}")
+    assert page.text_content("#entity-list li .nm") == FOCUS_CLUSTER[0]
+    page.focus("#entity-list li")
+    page.keyboard.press("ArrowDown")
+    page.click('#status-chips .chip[data-value="resolved"]')
+    page.wait_for_function("document.querySelectorAll('#entity-list li').length === 1")
+    assert page.eval_on_selector_all("#entity-list li", "items => items.map(li => li.tabIndex)") == [0]
+
+
+def _rendered(page: Page) -> _Page:
+    """The live page, with the drawer cards, facets and an entity's detail panel rendered."""
+    page.goto(f"#{PROJECT}/{FOCUS_CLUSTER[0]}")
+    page.wait_for_selector("#detail:not([hidden]) #p-name")
+    rendered = _Page(page.content())
+    rendered.scripts += page.evaluate("fetch('/visualise/app.js').then(r => r.text())")
+    return rendered
+
+
+def test_looks_up_only_elements_on_the_page(page: Page) -> None:
+    rendered = _rendered(page)
+    looked_up = set(re.findall(r'getElementById\("([\w-]+)"\)', rendered.scripts))
+    assert looked_up <= rendered.classes_by_id.keys()
+
+
+def test_renders_the_facets_panel_and_cards(page: Page) -> None:
+    rendered = _rendered(page)
+    for facet in ("project-chips", "type-chips", "status-chips", "provenance-chips"):
+        assert "facets" in rendered.ancestors_by_id[facet]
+        assert rendered.attrs_by_id[facet]["aria-label"]
+    assert {
+        "entity-list",
+        "p-obs",
+        "vote-size",
+        "ego-hops",
+        "dream-run-light",
+        "dream-run-heavy",
+    } <= rendered.classes_by_id.keys()
+    assert {"panel", "detail"} <= set(rendered.ancestors_by_id["ego"])
+    for card in ("usage-trend", "eval", "dream"):
+        assert "drawer" in rendered.ancestors_by_id[card]
+        assert "collapsed" in rendered.classes_by_id[card]

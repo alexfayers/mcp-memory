@@ -16,7 +16,7 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 
 ## Visualiser
 
-- The page's TypeScript lives in `frontend/src/`. esbuild bundles it into the committed `src/mcp_memory/static/visualise.js`, served at `/visualise/app.js`. The markup and CSS stay in `src/mcp_memory/templates/visualise.html`.
+- The page's TypeScript lives in `frontend/src/`. esbuild bundles it into the committed `src/mcp_memory/static/visualise.js`, served at `/visualise/app.js`. The page shell stays in `src/mcp_memory/templates/visualise.html`, the panels are Preact components in `frontend/src/*.tsx`, and the CSS is in `frontend/src/style.css`.
 - Developing it needs Node and pnpm, at the versions in `.node-version` and `package.json`. After editing `frontend/src/`, run `just js-build` and commit the bundle. `just` fails when the bundle is stale.
 - `tests/test_visualise_browser.py` drives the page in headless Chromium. Install it once with `uv run playwright install chromium`. Without it the tests skip locally, and they fail when `CI=true`.
 
