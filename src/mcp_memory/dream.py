@@ -70,7 +70,7 @@ if TYPE_CHECKING:
     from .storage.repositories.capture import CapturedTurn
 
 
-class SpawnResult(dream_status.PassMetrics):
+class SpawnResult(dream_status.RunMetrics):
     """The outcome of an isolated agent spawn: findings plus the reported metrics.
 
     ``ok`` distinguishes a real result from a handled failure (whose message is
