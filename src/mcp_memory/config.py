@@ -37,6 +37,7 @@ _DEFAULT_PORT = "8000"
 _DEFAULT_DREAM_MODEL = "claude-sonnet-5-5"
 _DEFAULT_DREAM_HEAVY_MODEL = "claude-opus-5-5"
 _DREAM_AGENT_NAME = "dream-agent"
+DREAM_SESSION_ENV = "MCP_MEMORY_DREAM_SESSION"
 LOG_NAME = "mcp-memory.log"
 
 
