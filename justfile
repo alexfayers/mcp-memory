@@ -5,7 +5,7 @@ uv_run := low + " " + if sibling_llm_prompts == "" { "uv run" } else { "uv run -
 @_default: lint ci
 
 [parallel]
-ci: lint-check naming-check type-check (test "-vv" "--cov=.") js-test js-check
+ci: lint-check dead-code-check duplicate-check naming-check type-check (test "-vv" "--cov=.") js-test js-check
 
 lint:
     {{uv_run}} ruff check --fix src/ tests/ scripts/
@@ -13,6 +13,13 @@ lint:
 
 lint-check:
     {{uv_run}} ruff check src/ tests/ scripts/
+
+dead-code-check:
+    {{uv_run}} vulture
+
+# schema.py is frozen migration history that repeats the models on purpose.
+duplicate-check:
+    {{uv_run}} pylint --persistent=n --disable=all --enable=duplicate-code --ignore=schema.py src/
 
 type-check:
     {{uv_run}} mypy src/

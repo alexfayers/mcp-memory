@@ -504,9 +504,12 @@ def _status_line(state: dict[str, object], elapsed: float) -> str:
     return line[: shutil.get_terminal_size().columns - 1]
 
 
+_THOUSAND = 1000
+
+
 def _thousands(tokens: int) -> str:
     """Format a token count in thousands from 1000 up, e.g. 123k."""
-    return f"{round(tokens / 1000)}k" if tokens >= 1000 else str(tokens)
+    return f"{round(tokens / _THOUSAND)}k" if tokens >= _THOUSAND else str(tokens)
 
 
 def _pass_summary(last_pass: object) -> str:
@@ -1496,29 +1499,21 @@ def main() -> None:
     """CLI entry point: no args = serve, setup-service = install as service."""
     parser = _build_parser()
     args = parser.parse_args()
-
-    if args.command == "setup-service":
-        _cmd_setup_service(args)
-    elif args.command == "restart":
-        _cmd_restart()
-    elif args.command == "dream":
-        _cmd_dream(args)
-    elif args.command == "utils":
-        _cmd_utils(args)
-    elif args.command == "settings":
-        print(json.dumps(settings_export()["schema"], indent=2))
-    elif args.command == "export":
-        _cmd_export(args)
-    elif args.command == "embed":
-        _cmd_embed(args)
-    elif args.command == "import":
-        _cmd_import(args)
-    elif args.command == "install":
-        _cmd_install(args, parser)
-    elif args.command == "teardown":
-        _cmd_teardown(args)
-    elif args.command == "uninstall":
-        _cmd_uninstall_copilot(args)
+    handlers: dict[str, Callable[[argparse.Namespace], None]] = {
+        "setup-service": _cmd_setup_service,
+        "restart": lambda _: _cmd_restart(),
+        "dream": _cmd_dream,
+        "utils": _cmd_utils,
+        "settings": lambda _: print(json.dumps(settings_export()["schema"], indent=2)),
+        "export": _cmd_export,
+        "embed": _cmd_embed,
+        "import": _cmd_import,
+        "install": lambda a: _cmd_install(a, parser),
+        "teardown": _cmd_teardown,
+        "uninstall": _cmd_uninstall_copilot,
+    }
+    if handler := handlers.get(args.command):
+        handler(args)
     else:
         from .server import main as serve
 

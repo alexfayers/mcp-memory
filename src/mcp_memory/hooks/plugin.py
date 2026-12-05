@@ -706,6 +706,7 @@ _SHOUT_CAPS_WORD = re.compile(r"\b[A-Z]{2,}\b")
 _SHOUT_MIN_ALPHA = 10
 _SHOUT_UPPER_RATIO = 0.7
 _SHOUT_MIN_WORD_LEN = 2
+_SHOUT_MIN_CAPS_WORDS = 2
 _SHOUT_TRAILING_PUNCT = "?!.,"
 _SHOUT_REPEAT_PUNCT = re.compile(r"[?!]{2,}")
 
@@ -731,7 +732,15 @@ def _is_caps_shouting(message: str) -> bool:
         upper = sum(1 for char in letters if char.isupper())
         if upper / len(letters) > _SHOUT_UPPER_RATIO:
             return True
-    return len(_SHOUT_CAPS_WORD.findall(message)) >= 2
+    return len(_SHOUT_CAPS_WORD.findall(message)) >= _SHOUT_MIN_CAPS_WORDS
+
+
+def _record_memory_write(task_id: str, scope: str, tool_name: str, parameters: dict[str, object]) -> None:
+    """Reset the reminder counter after a successful memory write, flagging a task write."""
+    if _writes_task(scope, tool_name, parameters):
+        mark_flag(task_id, _WROTE_TASK, per_session=True)
+    reset(task_id)
+    record_write()
 
 
 def _frustration_tier(weight: int) -> tuple[str, int]:
@@ -1023,10 +1032,7 @@ class MemoryPlugin(HooksPlugin):
 
         if _is_memory_write(tool_name, parameters):
             if not _is_error_result(kwargs.get("tool_result")):
-                if _writes_task(_task_scope(task_id, workspace_roots), tool_name, parameters):
-                    mark_flag(task_id, _WROTE_TASK, per_session=True)
-                reset(task_id)
-                record_write()
+                _record_memory_write(task_id, _task_scope(task_id, workspace_roots), tool_name, parameters)
             return None
 
         if (

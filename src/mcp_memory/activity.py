@@ -168,10 +168,10 @@ def _extract(tool_name: str, kind: Kind, kwargs: dict[str, Any], result: Any) ->
     if kind == "read":
         return _names_from_read_result(result), kwargs.get("project")
     project = kwargs.get("source") if tool_name == "move_project_entities" else kwargs.get("project")
-    return _names_from_write_kwargs(tool_name, kwargs), project
+    return names_from_write_kwargs(tool_name, kwargs), project
 
 
-def _names_from_write_kwargs(tool_name: str, kwargs: dict[str, Any]) -> list[str]:
+def names_from_write_kwargs(tool_name: str, kwargs: dict[str, Any]) -> list[str]:
     """Pull the entity names a write tool affects out of its arguments."""
     names: list[str] = []
     if tool_name == "create_entities":

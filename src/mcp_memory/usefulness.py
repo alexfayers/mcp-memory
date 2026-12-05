@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 import uuid
 
+from .activity import names_from_write_kwargs
 from .config import get_auto_vote_max_per_day, get_auto_vote_window_seconds
 from .models import VALID_STATUSES
 from .tool_names import SEARCH_TOOLS
@@ -96,26 +97,25 @@ def _surfaced_hits(result: Any) -> list[tuple[str, str, int]]:
     return hits
 
 
+_USED_WRITE_TOOLS = frozenset({
+    "create_entities",
+    "add_observations",
+    "edit_observation",
+    "set_entity_status",
+    "set_entity_links",
+    "create_relations",
+})
+
+
 def _used_targets(tool_name: str, kwargs: dict[str, Any]) -> list[tuple[str, str]]:
     """Extract the ``(project, entity_name)`` pairs a write tool affected."""
     project = kwargs.get("project")
     if not isinstance(project, str) or not project:
         return []
 
-    names: list[str] = []
-    if tool_name == "create_entities":
-        for entity in kwargs.get("entities", []) or []:
-            if isinstance(entity, dict) and entity.get("name"):
-                names.append(str(entity["name"]))
-    elif tool_name in {"add_observations", "edit_observation"} and kwargs.get("entityName"):
-        names.append(str(kwargs["entityName"]))
-    elif tool_name in {"set_entity_status", "set_entity_links"} and kwargs.get("name"):
-        names.append(str(kwargs["name"]))
-    elif tool_name == "create_relations":
-        for relation in kwargs.get("relations", []) or []:
-            if isinstance(relation, dict):
-                names.extend(str(relation[k]) for k in ("source", "target") if relation.get(k))
-    return [(project, name) for name in dict.fromkeys(names)]
+    if tool_name not in _USED_WRITE_TOOLS:
+        return []
+    return [(project, name) for name in names_from_write_kwargs(tool_name, kwargs)]
 
 
 def _strip_status(entry: str) -> str:

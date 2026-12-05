@@ -37,13 +37,13 @@ line-length = 120
 extend = ".venv/.fayers-configs/ruff/pyproject.toml"
 
 [tool.ruff.lint]
+extend-select = ["C901"]
 extend-ignore = [
     "D",                                         # pydocstyle - we use Google docstrings selectively
     "ANN",                                       # flake8-annotations - we use type hints but not on every function
     "missing-trailing-comma",                    # trailing comma - conflicts with ruff format
     "single-line-implicit-string-concatenation", # single line implicit string concat - conflicts with ruff format
     "assert",                                    # assert - used in tests
-    "magic-value-comparison",                    # magic value comparison - too noisy
     "too-many-arguments",                        # too many arguments - some functions need them
     "EM",                                        # exception message style - f-strings in exceptions are fine
     "raise-vanilla-args",                        # long exception messages - descriptive errors are good
@@ -128,4 +128,20 @@ cline-hooks = { git = "https://github.com/fayers-ai/hooks" }
 llm-prompts = { git = "https://github.com/fayers-ai/prompts" }
 
 [dependency-groups]
-dev = ["numpy", "ruff>=0.11", "mypy>=1.15", "pytest>=8", "pytest-cov>=6.1", "fayers-configs", "cline-hooks", "llm-prompts"]
+dev = [
+    "numpy",
+    "ruff>=0.11",
+    "mypy>=1.15",
+    "pytest>=8",
+    "pytest-cov>=6.1",
+    "fayers-configs",
+    "cline-hooks",
+    "llm-prompts",
+    "vulture>=2.16",
+    "pylint>=4.1.5",
+]
+
+[tool.vulture]
+paths = ["src/"]
+min_confidence = 80
+ignore_names = ["env_settings", "dotenv_settings", "file_secret_settings"]
