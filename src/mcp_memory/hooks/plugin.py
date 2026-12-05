@@ -53,6 +53,8 @@ from mcp_memory.hooks.tracker import (
     set_scope,
     should_block,
     should_warn,
+    stash_prompt,
+    take_prompt,
     tick_turn,
 )
 from mcp_memory.nudge_count import NudgeKind
@@ -826,7 +828,30 @@ class MemoryPlugin(HooksPlugin):
         return _AUTO_REGISTERED_NOTE.format(project=project, anchor=anchor)
 
     def _on_stop(self, **kwargs: object) -> HookResult | None:
+        self._capture_turn(**kwargs)
         return _with_recalled(self._gate_stop(**kwargs), kwargs, "mention")
+
+    def _capture_turn(self, **kwargs: object) -> None:
+        """Queue the finished turn's prompt and reply on the server, when capture is on."""
+        task_id = str(kwargs.get("task_id", ""))
+        prompt = take_prompt(task_id).strip()
+        transcript_path = kwargs.get("transcript_path")
+        if (
+            not prompt
+            or not isinstance(transcript_path, str)
+            or _is_exempt_agent(str(kwargs.get("agent_type", "")))
+            or is_subagent(kwargs)
+        ):
+            return
+        reply = get_protocol().transcript.turn_assistant_text(transcript_path).strip()
+        if reply:
+            args = {
+                "project": _task_scope(task_id, _str_list(kwargs.get("workspace_roots", []))),
+                "prompt": prompt,
+                "reply": reply,
+            }
+            with contextlib.suppress(api_client.ApiError):
+                api_client.call("capture-turn", args, timeout=_LIVENESS_TIMEOUT_SECONDS)
 
     def _gate_stop(self, **kwargs: object) -> HookResult | None:
         """Block finishing wide work once per user prompt, or per stop where no prompt hook runs, without a `task/`."""
@@ -858,6 +883,8 @@ class MemoryPlugin(HooksPlugin):
         message = str(kwargs.get("message", ""))
         if message.strip():
             reset_work(task_id, (_WIDE_WORK, _WROTE_TASK, _STOP_BLOCKED))
+            if load_settings().capture_enabled:
+                stash_prompt(task_id, message)
         notes: list[str] = []
         scope = _task_scope(task_id, _str_list(kwargs.get("workspace_roots", [])))
         surfaced = surface(task_id, message, [scope, "global"])
