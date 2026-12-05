@@ -24,7 +24,8 @@ jobs:
       - uses: fayers-ai/ci/.github/actions/setup@main
       - name: Read the Playwright version
         id: playwright
-        run: echo "version=$(uv pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(uv pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
