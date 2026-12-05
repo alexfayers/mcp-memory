@@ -1,5 +1,59 @@
 # Changelog
 
+## [0.11.0](https://github.com/fayers-ai/memory/compare/v0.10.0...v0.11.0) (2026-12-05)
+
+
+### ⚠ BREAKING CHANGES
+
+* **relations:** link entities across project scopes ([#374](https://github.com/fayers-ai/memory/issues/374))
+* **dream:** ask about stale planned tasks instead of archiving them ([#371](https://github.com/fayers-ai/memory/issues/371))
+* remove the old-path fallbacks ([#366](https://github.com/fayers-ai/memory/issues/366))
+
+### Features
+
+* **capture:** distill queued turns into observations in an idle dream tier ([#387](https://github.com/fayers-ai/memory/issues/387)) ([9a3a61d](https://github.com/fayers-ai/memory/commit/9a3a61df89d5cf19b80d3ca3206d49961a56fa56))
+* **capture:** queue finished conversation turns on the server ([#383](https://github.com/fayers-ai/memory/issues/383)) ([ac4391a](https://github.com/fayers-ai/memory/commit/ac4391a4230a26d825cf84a87d6a51dedd0c2cd0))
+* **capture:** send each finished turn to the capture queue from the Stop hook ([#385](https://github.com/fayers-ai/memory/issues/385)) ([5ac4375](https://github.com/fayers-ai/memory/commit/5ac4375729e47ee767a1934fbe377234f5feef5e))
+* **dream:** ask about stale planned tasks instead of archiving them ([#371](https://github.com/fayers-ai/memory/issues/371)) ([932bff8](https://github.com/fayers-ai/memory/commit/932bff80648998239e8de77a2499616929fc8eeb))
+* **dream:** run a heavy dream on a terminal as an interactive agent session ([#362](https://github.com/fayers-ai/memory/issues/362)) ([da4e005](https://github.com/fayers-ai/memory/commit/da4e0050e4a7520cd6d2fb0e5aedf3eb43f2a757))
+* **eval:** compare bm25 column weights on public BEIR datasets ([#382](https://github.com/fayers-ai/memory/issues/382)) ([9449e69](https://github.com/fayers-ai/memory/commit/9449e6986eb63c8f0e49b74491618d04bbd03a56))
+* **eval:** take ranker specs and report search latency in the BEIR bench ([#388](https://github.com/fayers-ai/memory/issues/388)) ([da82f41](https://github.com/fayers-ai/memory/commit/da82f41754bbf8e1c09ba7d1a6673d9d360821d7))
+* **hooks:** note when a tool call's path belongs to another registered project ([#378](https://github.com/fayers-ai/memory/issues/378)) ([81c8ac7](https://github.com/fayers-ai/memory/commit/81c8ac7200a99ef4417e44c5d41bd52bf463d745))
+* let entities link to issues and PRs ([#372](https://github.com/fayers-ai/memory/issues/372)) ([fd775df](https://github.com/fayers-ai/memory/commit/fd775dfac259d268249957f83d161ae2b389bda8))
+* **relations:** link entities across project scopes ([#374](https://github.com/fayers-ai/memory/issues/374)) ([436f066](https://github.com/fayers-ai/memory/commit/436f06652d55fd0224790512a3dcc92877440254))
+* **search:** decay entities that name a path, URL, flag or env var faster ([#373](https://github.com/fayers-ai/memory/issues/373)) ([d27b9e5](https://github.com/fayers-ai/memory/commit/d27b9e5d23703e3e826556f3067f4f955a20c392))
+* **semantic:** blend dense ranking into search ([#392](https://github.com/fayers-ai/memory/issues/392)) ([255997b](https://github.com/fayers-ai/memory/commit/255997beeff4d1ffa2f73d86251ac5cb111dcd50))
+* **semantic:** embed entities locally and add a dense bench ranker ([#391](https://github.com/fayers-ai/memory/issues/391)) ([f91d92d](https://github.com/fayers-ai/memory/commit/f91d92dd5c2e777656e0d672f93de8f05c8d01b8))
+* **startup:** list next task links and skip waiting links in the stale review ([#377](https://github.com/fayers-ai/memory/issues/377)) ([ef89843](https://github.com/fayers-ai/memory/commit/ef898439be82dc3914b126d7f96f2340b43ffd11))
+* **visualise:** bundle d3 from npm ([#396](https://github.com/fayers-ai/memory/issues/396)) ([6eba772](https://github.com/fayers-ai/memory/commit/6eba7726b63c8a3a365cb3b35e703c79bc932ccb))
+* **visualise:** redesign the page around search, facets and an ego graph ([#376](https://github.com/fayers-ai/memory/issues/376)) ([bdf1a87](https://github.com/fayers-ai/memory/commit/bdf1a8768f9fd7737d9081e84d31073c5e63010c))
+
+
+### Bug Fixes
+
+* **cli:** stop restart waiting on a sudo password prompt ([#361](https://github.com/fayers-ai/memory/issues/361)) ([993c261](https://github.com/fayers-ai/memory/commit/993c261d4b337cb3ce90c79bc560f3150613c5b3))
+* **dream:** ask before changing memory and handle bad release tokens and old servers ([#367](https://github.com/fayers-ai/memory/issues/367)) ([0115ece](https://github.com/fayers-ai/memory/commit/0115ece0fb02fc8ffcfc30891a4e458ad5ea3417))
+* **dream:** keep spawn metric keys required ([#403](https://github.com/fayers-ai/memory/issues/403)) ([8330bac](https://github.com/fayers-ai/memory/commit/8330bacdde59dd0d5f606a7644c716afa87f7341))
+* **visualise:** keep the search icon clear of the placeholder ([#394](https://github.com/fayers-ai/memory/issues/394)) ([c858796](https://github.com/fayers-ai/memory/commit/c85879670660268d1fe34a4d4dfd172d530c8636))
+* **visualise:** lay out the map unseen so its zoom stops jumping on load ([#393](https://github.com/fayers-ai/memory/issues/393)) ([c6141e8](https://github.com/fayers-ai/memory/commit/c6141e895fcbce72c78b289973c9bde27ac5d035))
+
+
+### Performance Improvements
+
+* **just:** run checks at low priority ([#380](https://github.com/fayers-ai/memory/issues/380)) ([41ebcf0](https://github.com/fayers-ai/memory/commit/41ebcf0a3abaa4b7ab1d2c27d0a778c2551aa67f))
+
+
+### Miscellaneous Chores
+
+* add biome lint, ascii-code and file-length checks ([#404](https://github.com/fayers-ai/memory/issues/404)) ([58659bc](https://github.com/fayers-ai/memory/commit/58659bcef9f4b3e170e0a3e8ccada578463690ad))
+* add dead-code, duplicate, complexity and unused-code checks ([#402](https://github.com/fayers-ai/memory/issues/402)) ([46a3b2f](https://github.com/fayers-ai/memory/commit/46a3b2fe5f38cc4937ec6c0a7284478149babc83))
+* **deps:** update all non-major dependencies ([#386](https://github.com/fayers-ai/memory/issues/386)) ([805e2cf](https://github.com/fayers-ai/memory/commit/805e2cf4996fb79905549ecef585b084c14d29c4))
+
+
+### Code Refactoring
+
+* remove the old-path fallbacks ([#366](https://github.com/fayers-ai/memory/issues/366)) ([3df36d9](https://github.com/fayers-ai/memory/commit/3df36d9ecfe9dd3aab9971bfcc6e794488020a8f))
+
 ## [0.10.0](https://github.com/fayers-ai/memory/compare/v0.9.1...v0.10.0) (2026-12-04)
 
 
