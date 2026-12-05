@@ -21,7 +21,7 @@ input:not([type="checkbox"], [type="radio"]) { margin-bottom: 0; }
 .chips[role="group"]:has(.chip:focus-visible) { box-shadow: none; }
 .chips .chip[aria-pressed="true"] { --pico-background-color: var(--pico-primary-background); --pico-border-color: var(--accent); --pico-color: #f0f6fc; }
 #project { width: 220px; height: auto; }
-#search { width: 100%; height: auto; font-size: 17px; padding: 12px 16px; border-radius: 8px; }
+#search { width: 100%; height: auto; font-size: 17px; padding-block: 12px; padding-inline-end: 16px; border-radius: 8px; }
 #entity-list li { list-style: none; }
 body > main#browse, body > header#topbar { padding-block: 0; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
