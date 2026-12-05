@@ -1,7 +1,5 @@
 import { drag } from "d3-drag";
 import { easeCubicOut } from "d3-ease";
-import { forceCenter, forceLink, forceManyBody, forceSimulation, forceX, forceY } from "d3-force";
-import { quadtree } from "d3-quadtree";
 import { pointer, select } from "d3-selection";
 import "d3-transition";
 import { zoom as zoomBehavior, zoomIdentity, zoomTransform } from "d3-zoom";
@@ -11,8 +9,9 @@ import { initActivity } from "./activity";
 import { fetchDream, initDream } from "./dream";
 import { fetchEval } from "./eval";
 import { getJson, postJson } from "./http";
+import { createLayoutClient } from "./layout-client";
 import { renderEgo } from "./ego";
-import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, eventMatchesNode, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, settleLayout, targetProject } from "./lib";
+import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, targetProject } from "./lib";
 import { fetchUsageTrend } from "./usage-trend";
 
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
@@ -27,11 +26,11 @@ const labelLayer = g.append("g");
 const nodeLayer = g.append("g");
 
 let focusIds = null, lastUserInteract = 0, refitView = true;
-const FOLLOW_SCALE = 1.5, FOLLOW_COOLDOWN = 2500, FIT_MS = 600, LAYOUT_FRAME_MS = 12, LAYOUT_HIDDEN_MS = 1500, ZOOM_MIN = 0.2, ZOOM_MAX = 4, ZOOM_FIT_MARGIN = 0.9, ZOOM_FLOOR = 0.01;
+const FOLLOW_SCALE = 1.5, FOLLOW_COOLDOWN = 2500, FIT_MS = 600, LAYOUT_HIDDEN_MS = 1500, ZOOM_MIN = 0.2, ZOOM_MAX = 4, ZOOM_FIT_MARGIN = 0.9, ZOOM_FLOOR = 0.01;
 const LARGE_GRAPH_NODES = 500, LINK_LABEL_MIN_ZOOM = FOLLOW_SCALE, NODE_LABELS_MIN = 12, NODE_LABELS_MAX = 300, NODE_LABELS_HARD_MAX = 1000, PROJECT_LABELS_MAX = 60, LABEL_ALL_ZOOM = 2.5, LABEL_CELL_WIDTHS = 16, LABEL_CELL_HEIGHTS = 1.4, LABEL_CHAR_EM = 0.56;
 const SEARCH_DIM = 0.25, LINK_COLOUR = "#6e7681", LINK_HIGHLIGHT = "#58a6ff", LINK_OPACITY = 0.55, LINK_SCREEN_PX = 1.25;
 const touchesSelection = l => l.source.id === selectedNode || l.target.id === selectedNode;
-const DRAG_TICK_SHARE = 0.6, HIT_SLACK_PX = 4, NODE_RADIUS_MAX = 30;
+const HIT_SLACK_PX = 4, NODE_RADIUS_MAX = 30;
 const canvas = document.getElementById("graph-canvas") as HTMLCanvasElement, ctx = canvas.getContext("2d");
 let canvasMode = false, zoomMin = ZOOM_MIN, viewTransform = zoomIdentity;
 const linkPx = () => LINK_SCREEN_PX / viewTransform.k;
@@ -41,9 +40,9 @@ const linkLabelsHidden = () => largeGraph() && viewTransform.k < LINK_LABEL_MIN_
 let labelOrder = [], labelledIds = new Set(), heldLabels = new Set();
 const nodeClass = d => "node" + (orphans.has(d.id) ? " orphan" : "") + (d.id === selectedNode ? " selected" : "") + (d.entity_type === "project" ? " project-node" : "") + (labelledIds.has(d.id) ? " labelled" : "");
 const nodeAt = (x, y) => {
-  if (!simulation) return null;
-  const slack = HIT_SLACK_PX / viewTransform.k, d = simulation.find(x, y, NODE_RADIUS_MAX + slack);
-  return d && Math.hypot(d.x - x, d.y - y) <= nodeRadius(d) + slack ? d : null;
+  let d = null, best = Infinity;
+  for (const n of nodes) { const dist = Math.hypot(n.x - x, n.y - y); if (dist < best) { d = n; best = dist; } }
+  return d && best <= nodeRadius(d) + HIT_SLACK_PX / viewTransform.k ? d : null;
 };
 const nodeUnder = e => nodeAt(...(pointer(e.changedTouches ? e.changedTouches[0] : e, g.node()) as [number, number]));
 const onNodeGestureStart = e => (e.type === "mousedown" || e.type === "touchstart") && nodeUnder(e);
@@ -60,7 +59,7 @@ updateLinkPx();
 function updateZoomExtent() {
   const placed = nodes.filter(d => Number.isFinite(d.x) && Number.isFinite(d.y));
   if (!placed.length) return;
-  if (simulation && simulation.alpha() > simulation.alphaMin()) zoomMin = ZOOM_FLOOR;
+  if (mapLayout.running()) zoomMin = ZOOM_FLOOR;
   else {
     const xs = placed.map(d => d.x), ys = placed.map(d => d.y), pad = 2 * (Math.max(...placed.map(nodeRadius)) + 40);
     const fit = Math.min(width() / (Math.max(...xs) - Math.min(...xs) + pad), height() / (Math.max(...ys) - Math.min(...ys) + pad));
@@ -70,9 +69,8 @@ function updateZoomExtent() {
   if (zoomTransform(svg.node()).k < zoomMin) svg.call(zoom.scaleTo, zoomMin);
 }
 
-const LINK_DISTANCE = 80, LINK_STRENGTH = 1, GRAVITY = 0.005;
-const COMPONENT_GAP = 40;
-let simulation = null, linkSel: any, nodeSel: any, labelSel: any, currentData = null, selectedNode = null, panelDatum = null, orphans = new Set();
+const mapLayout = createLayoutClient<any>(new Worker("/visualise/worker.js"));
+let layoutActive = false, linkSel: any, nodeSel: any, labelSel: any, currentData = null, selectedNode = null, panelDatum = null, orphans = new Set();
 let mergeSource = null;
 let nodes = [], links = [], relCount = new Map();
 const nodeKey = (project, name) => project + "\u0000" + name;
@@ -218,60 +216,6 @@ function showGraph() {
 
 const nodeRadius = d => 5 + Math.min((relCount.get(d.id) || 0) * 2, NODE_RADIUS_MAX - 5);
 
-// Collision force that also keeps unconnected components COMPONENT_GAP apart (not while dragging): those pairs push the whole component.
-function forceCollideApart(componentGap) {
-  let nodes: any[], radius: (d: any) => number, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
-  const prepare = q => {
-    q.r = q.data ? radii[q.data.index] : 0;
-    for (let i = 0; i < 4; ++i) if (q[i] && q[i].r > q.r) q.r = q[i].r;
-  };
-  function force() {
-    const gap = simulation.alphaTarget() ? 0 : componentGap;
-    radii = Float64Array.from(nodes, radius);
-    const tree = quadtree<any>(nodes, d => d.x + d.vx, d => d.y + d.vy).visitAfter(prepare);
-    push.fill(0);
-    for (const node of nodes) {
-      const ri = radii[node.index], xi = node.x + node.vx, yi = node.y + node.vy;
-      tree.visit((q: any, x0, y0, x1, y1) => {
-        const r = ri + q.r + gap;
-        if (!q.data) return x0 > xi + r || x1 < xi - r || y0 > yi + r || y1 < yi - r;
-        for (let d = q; d; d = d.next) {
-          const other = d.data;
-          if (other.index <= node.index) continue;
-          const apart = gap > 0 && other.component !== node.component, rj = radii[other.index], reach = ri + rj + (apart ? gap : 0);
-          let dx = xi - other.x - other.vx || 1e-6, dy = yi - other.y - other.vy, dist = dx * dx + dy * dy;
-          if (dist >= reach * reach) continue;
-          dist = Math.sqrt(dist);
-          dx *= (reach - dist) / dist; dy *= (reach - dist) / dist;
-          if (apart) {
-            push[2 * node.component] += dx; push[2 * node.component + 1] += dy;
-            push[2 * other.component] -= dx; push[2 * other.component + 1] -= dy;
-          } else {
-            const weight = rj * rj / (ri * ri + rj * rj);
-            node.vx += dx * weight; node.vy += dy * weight; other.vx -= dx * (1 - weight); other.vy -= dy * (1 - weight);
-          }
-        }
-        return true;
-      });
-    }
-    for (const node of nodes) { node.vx += push[2 * node.component] / size[node.component]; node.vy += push[2 * node.component + 1] / size[node.component]; }
-  }
-  force.initialize = n => { nodes = n; };
-  // biome-ignore lint/complexity/noCommaOperator lint/suspicious/noAssignInExpressions: d3 setters assign and return the force
-  force.radius = f => (radius = f, force);
-  force.components = (ns, ls) => {
-    const index = new Map(ns.map((d, i) => [d.id, i])), parent = ns.map((_, i) => i);
-    const root = i => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-    ls.forEach(l => { parent[root(index.get(l.source.id ?? l.source))] = root(index.get(l.target.id ?? l.target)); });
-    const ids = new Map();
-    ns.forEach((d, i) => { const r = root(i); if (!ids.has(r)) ids.set(r, ids.size); d.component = ids.get(r); });
-    size = new Float64Array(ids.size); for (const d of ns) size[d.component]++;
-    push = new Float64Array(2 * ids.size);
-    return force;
-  };
-  return force;
-}
-
 function render(data) {
   const incoming = data.entities.map(e => ({ ...e, id: nodeKey(e.project, e.name) }));
   const nodeSet = new Set(incoming.map(n => n.id));
@@ -302,12 +246,10 @@ function render(data) {
     if (old) { Object.assign(old, { name: n.name, entity_type: n.entity_type, status: n.status, vote_score: n.vote_score }); return old; }
     return n;
   });
-  // Only swap in the freshly-built (unresolved source/target string) link array when topology
-  // changed or the simulation restarted - it only gets resolved into real node object refs once
-  // handed to the force simulation below. Reusing it on a no-topology-change render (e.g. a vote/observation update)
-  // would rebind linkSel/labelSel to unresolved links, making d.source.x/d.target.x undefined -
-  // NaN link-label positions and vanished lines.
-  if (topologyChanged || !simulation) links = newLinks;
+  if (topologyChanged || !layoutActive) {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    links = newLinks.map(l => ({ ...l, source: byId.get(l.source), target: byId.get(l.target) }));
+  }
 
   linkSel = linkLayer.selectAll(".link").data<any>(links, d => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type)
     .join("line").attr("class", "link").attr("stroke", LINK_COLOUR).attr("stroke-opacity", LINK_OPACITY);
@@ -338,27 +280,11 @@ function render(data) {
   nodeSel.select("text").attr("dx", d => 3 + nodeRadius(d)).attr("dy", 4)
     .text(d => d.name.length > 40 ? d.name.slice(0, 37) + "..." : d.name);
 
-  if (!simulation) {
-    simulation = forceSimulation<any>(nodes)
-      .force("link", forceLink<any, any>(links).id(d => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH))
-      .force("charge", forceManyBody().strength(-120))
-      .force("center", forceCenter(width() / 2, height() / 2))
-      .force("x", forceX(width() / 2).strength(GRAVITY))
-      .force("y", forceY(height() / 2).strength(GRAVITY))
-      .force("collision", forceCollideApart(COMPONENT_GAP).radius(d => 5 + nodeRadius(d)))
-      .on("tick", ticked)
-      .on("end", settled)
-      .stop();
-    simulation.force("collision").components(nodes, links);
+  if (!layoutActive) {
+    layoutActive = true;
     setLayoutState("laying-out");
-    layoutStart = performance.now(); layoutFrameId = requestAnimationFrame(layoutOffscreen);
-  } else if (topologyChanged) {
-    simulation.nodes(nodes);
-    simulation.force("link").links(links);
-    simulation.force("collision").radius(d => 5 + nodeRadius(d)).components(nodes, links);
-    simulation.alpha(0.05);
-    if (!tickLoop && svg.attr("data-layout") !== "laying-out") simulation.restart();
-  }
+    mapLayout.start(nodes, links, { radius: nodeRadius, width: width(), height: height(), hiddenMs: LAYOUT_HIDDEN_MS, onLaidOut: reveal, onFrame: ticked, onSettled: settled });
+  } else if (topologyChanged) mapLayout.update(nodes, links);
 
   updateZoomExtent();
   labelOrder = nodes.slice().sort((a, b) => (relCount.get(b.id) || 0) - (relCount.get(a.id) || 0));
@@ -372,7 +298,7 @@ function openEntity(d) {
   selectedNode = nodeKey(d.project, d.name); showPanel(d); updateSelection();
   const near = new Set([selectedNode, ...links.filter(touchesSelection).flatMap(l => [l.source.id, l.target.id])]);
   refitView = false;
-  if (simulation && simulation.alpha() > simulation.alphaMin()) focusIds = near;
+  if (mapLayout.running()) focusIds = near;
   else fitView(nodes.filter(n => near.has(n.id)), FIT_MS);
 }
 function setView(map: boolean) {
@@ -384,7 +310,7 @@ function setView(map: boolean) {
   for (const [id, on] of [["nav-map", map], ["nav-browse", !map]] as const) {
     if (on) document.getElementById(id).setAttribute("aria-current", "page"); else document.getElementById(id).removeAttribute("aria-current");
   }
-  refitView = true; stopTickLoop(); canvasPulses = []; if (simulation) { simulation.stop(); simulation = null; } setCanvasMode(false);
+  refitView = true; stopLayout(); canvasPulses = []; setCanvasMode(false);
   if (map && currentData) showGraph();
 }
 
@@ -394,7 +320,7 @@ function drawEgo(d) {
   renderEgo({
     svg: document.getElementById("ego") as unknown as SVGSVGElement, caption: document.getElementById("ego-caption"),
     entity: d, relations: currentData.relations, entities: currentData.entities, hops: egoHops,
-    onSelect: name => { location.hash = routeTo(d.project, name); },
+    onSelect: name => { location.hash = routeTo(d.project, name); }, layout: mapLayout.ego,
   });
 }
 document.getElementById("ego-hops").onclick = e => {
@@ -565,67 +491,43 @@ function syncSvg() {
 
 function settled() {
   updateZoomExtent();
-  let fit = null; const gen = layoutGen;
+  let fit = null;
   if (refitView) { refitView = false; fit = fitView(nodes, FIT_MS); }
   else if (focusIds) { fit = fitView(nodes.filter(n => focusIds.has(n.id)), FIT_MS); focusIds = null; }
-  if (fit) fit.on("end.layout interrupt.layout cancel.layout", () => { if (gen === layoutGen) setLayoutState("settled"); }); else setLayoutState("settled");
+  const gen = layoutGen;
+  if (fit) fit.on("end.layout interrupt.layout cancel.layout", () => { if (gen === layoutGen) setLayoutState("settled"); });
+  else setLayoutState("settled");
   if (largeGraph()) drawCanvas();
   else { syncSvg(); updateSvgLabels(); }
 }
 
-// Lays out a new graph unseen, then shows it fitted once. A graph still cooling after LAYOUT_HIDDEN_MS settles in view, refitted once more at the end.
-let layoutFrameId = 0, layoutStart = 0, layoutGen = 0;
-// Sets data-layout: laying-out (hidden), revealed (shown, fitting or cooling), then settled. layoutGen stops a stale fit marking a newer layout settled.
+// A new graph is laid out unseen, then shown fitted once. A graph still cooling after LAYOUT_HIDDEN_MS settles in view, refitted once more at the end.
+let layoutGen = 0;
+// The map's data-layout attribute: laying-out (hidden), revealed (shown, still fitting or cooling), then settled.
+// layoutGen counts new and cleared layouts, so a stale fit transition cannot mark a newer layout settled.
 function setLayoutState(state: "laying-out" | "revealed" | "settled" | null) {
   if (state === "laying-out" || state === null) layoutGen++;
   svg.attr("data-layout", state).attr("aria-busy", state === "laying-out" ? "true" : null);
 }
-function layoutOffscreen() {
-  if (!simulation) return;
-  const done = settleLayout(simulation, LAYOUT_FRAME_MS);
-  if (!done && performance.now() - layoutStart < LAYOUT_HIDDEN_MS) { layoutFrameId = requestAnimationFrame(layoutOffscreen); return; }
+function reveal(done: boolean) {
   setLayoutState("revealed");
   setCanvasMode(largeGraph());
   fitView(nodes, 0);
   if (done) { refitView = false; settled(); return; }
   if (!largeGraph()) syncSvg();
-  simulation.restart();
 }
+function stopLayout() { mapLayout.stop(); layoutActive = false; setLayoutState(null); }
 
-let tickLoop = false, tickFrameId = 0, tickCost = 0, tickAt = 0;
-function stopTickLoop() { cancelAnimationFrame(tickFrameId); cancelAnimationFrame(layoutFrameId); setLayoutState(null); tickLoop = false; }
-function tickFrame() {
-  if (!simulation) return;
-  const start = performance.now();
-  if (start - tickAt >= tickCost / DRAG_TICK_SHARE) {
-    simulation.tick();
-    tickAt = start; tickCost = performance.now() - start;
-  }
-  if (simulation.alpha() < simulation.alphaMin()) { tickLoop = false; settled(); return; }
-  drawCanvas();
-  tickFrameId = requestAnimationFrame(tickFrame);
-}
-let dragHeated = false;
-function heatDrag() {
-  dragHeated = true;
-  simulation.alphaTarget(0.3);
-  if (!largeGraph()) simulation.restart();
-  else if (!tickLoop) { simulation.stop(); tickLoop = true; tickFrameId = requestAnimationFrame(tickFrame); }
-}
 function dragStart(e) {
   refitView = false; svg.interrupt();
-  dragHeated = false;
   e.subject.fx = e.subject.x; e.subject.fy = e.subject.y;
 }
 function dragged(e) {
-  if (!dragHeated) heatDrag();
   e.subject.fx = e.subject.x = e.x; e.subject.fy = e.subject.y = e.y;
+  mapLayout.drag(e.subject, e.x, e.y);
 }
 function dragEnd(e) {
-  if (!e.active && simulation && dragHeated) {
-    simulation.alphaTarget(0);
-    if (!tickLoop) simulation.restart();
-  }
+  mapLayout.release(e.subject);
   e.subject.fx = null; e.subject.fy = null;
 }
 svg.call(drag<SVGSVGElement, unknown>().container(g.node()).subject(e => nodeAt(e.x, e.y)).on("start", dragStart).on("drag", dragged).on("end", dragEnd));
@@ -739,7 +641,7 @@ function setProject(project) {
   (document.getElementById("project") as HTMLInputElement).value = project;
   if (project === shownProject) return;
   shownProject = project;
-  refitView = true; stopTickLoop(); canvasPulses = []; if (simulation) { simulation.stop(); simulation = null; } setCanvasMode(false); updateControlsPath();
+  refitView = true; stopLayout(); canvasPulses = []; setCanvasMode(false); updateControlsPath();
   if (currentData) showGraph();
   renderHome();
   runSearch();
@@ -751,6 +653,12 @@ document.getElementById("project").onchange = () => {
 };
 document.getElementById("refresh").onclick = fetchGraph;
 
+
+function eventMatchesNode(d, ev, name) {
+  if (d.name !== name) return false;
+  if (ev.project && d.project) return d.project === ev.project;
+  return true;
+}
 
 const PULSE_MS = 1500, RIPPLE_GROW_PX = 55;
 let canvasPulses = [], pulseFrameId = 0;
@@ -814,7 +722,8 @@ function fitView(ds, duration) {
   const k = Math.max(zoomMin, Math.min(FOLLOW_SCALE, fit));
   const t = zoomIdentity.translate(width() / 2, height() / 2).scale(k).translate(-cx, -cy);
   if (duration) return svg.transition().duration(duration).ease(easeCubicOut).call(zoom.transform, t);
-  svg.call(zoom.transform, t); return null;
+  svg.call(zoom.transform, t);
+  return null;
 }
 
 initActivity({ onWrite: fetchGraph, onEntity: pulseNode, onEvents: focusOn });

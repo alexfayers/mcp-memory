@@ -30,9 +30,6 @@ _VISUALISE_HTML = (
     .read_text(encoding="utf-8")
     .replace("{{CONFIG}}", json.dumps({"statuses": VALID_STATUSES, "maxVoteMagnitude": MAX_VOTE_MAGNITUDE}))
 )
-_STATIC = importlib.resources.files("mcp_memory").joinpath("static")
-_VISUALISE_APP_JS = _STATIC.joinpath("visualise.js").read_text(encoding="utf-8")
-_VISUALISE_APP_CSS = _STATIC.joinpath("visualise.css").read_text(encoding="utf-8")
 # Linux PID_MAX_LIMIT, the largest PID any supported platform hands out.
 _MAX_PID = 4_194_304
 
@@ -397,10 +394,13 @@ def register_visualise_routes(mcp: MCPServer, get_db: Callable[[], Storage]) -> 
     async def visualise_page(request: Request) -> HTMLResponse:
         return HTMLResponse(_VISUALISE_HTML)
 
-    @mcp.custom_route("/visualise/app.js", methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
-    async def visualise_app(request: Request) -> Response:
-        return Response(_VISUALISE_APP_JS, media_type="text/javascript")
+    def _static_route(path: str, filename: str, media_type: str) -> None:
+        body = importlib.resources.files("mcp_memory").joinpath("static", filename).read_text(encoding="utf-8")
 
-    @mcp.custom_route("/visualise/app.css", methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
-    async def visualise_styles(request: Request) -> Response:
-        return Response(_VISUALISE_APP_CSS, media_type="text/css")
+        @mcp.custom_route(path, methods=["GET"], include_in_schema=False)  # type: ignore[untyped-decorator]
+        async def static_file(request: Request) -> Response:
+            return Response(body, media_type=media_type)
+
+    _static_route("/visualise/app.js", "visualise.js", "text/javascript")
+    _static_route("/visualise/app.css", "visualise.css", "text/css")
+    _static_route("/visualise/worker.js", "visualise-worker.js", "text/javascript")

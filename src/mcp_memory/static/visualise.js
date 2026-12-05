@@ -52,9 +52,9 @@
     }
   };
   function get(type, name) {
-    for (var i = 0, n = type.length, c2; i < n; ++i) {
-      if ((c2 = type[i]).name === name) {
-        return c2.value;
+    for (var i = 0, n = type.length, c; i < n; ++i) {
+      if ((c = type[i]).name === name) {
+        return c.value;
       }
     }
   }
@@ -107,7 +107,7 @@
   }
   function selection_select(select2) {
     if (typeof select2 !== "function") select2 = selector(select2);
-    for (var groups = this._groups, m2 = groups.length, subgroups = new Array(m2), j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, subgroups = new Array(m), j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, subgroup = subgroups[j] = new Array(n), node, subnode, i = 0; i < n; ++i) {
         if ((node = group[i]) && (subnode = select2.call(node, node.__data__, i, group))) {
           if ("__data__" in node) subnode.__data__ = node.__data__;
@@ -117,8 +117,8 @@
     }
     return new Selection(subgroups, this._parents);
   }
-  function array(x3) {
-    return x3 == null ? [] : Array.isArray(x3) ? x3 : Array.from(x3);
+  function array(x2) {
+    return x2 == null ? [] : Array.isArray(x2) ? x2 : Array.from(x2);
   }
   function empty() {
     return [];
@@ -136,7 +136,7 @@
   function selection_selectAll(select2) {
     if (typeof select2 === "function") select2 = arrayAll(select2);
     else select2 = selectorAll(select2);
-    for (var groups = this._groups, m2 = groups.length, subgroups = [], parents = [], j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, subgroups = [], parents = [], j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, node, i = 0; i < n; ++i) {
         if (node = group[i]) {
           subgroups.push(select2.call(node, node.__data__, i, group));
@@ -182,7 +182,7 @@
   }
   function selection_filter(match) {
     if (typeof match !== "function") match = matcher(match);
-    for (var groups = this._groups, m2 = groups.length, subgroups = new Array(m2), j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, subgroups = new Array(m), j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, subgroup = subgroups[j] = [], node, i = 0; i < n; ++i) {
         if ((node = group[i]) && match.call(node, node.__data__, i, group)) {
           subgroup.push(node);
@@ -219,9 +219,9 @@
       return this._parent.querySelectorAll(selector2);
     }
   };
-  function constant(x3) {
+  function constant(x2) {
     return function() {
-      return x3;
+      return x2;
     };
   }
   function bindIndex(parent, group, enter, update, exit, data) {
@@ -275,7 +275,7 @@
     if (!arguments.length) return Array.from(this, datum);
     var bind = key ? bindKey : bindIndex, parents = this._parents, groups = this._groups;
     if (typeof value2 !== "function") value2 = constant(value2);
-    for (var m2 = groups.length, update = new Array(m2), enter = new Array(m2), exit = new Array(m2), j = 0; j < m2; ++j) {
+    for (var m = groups.length, update = new Array(m), enter = new Array(m), exit = new Array(m), j = 0; j < m; ++j) {
       var parent = parents[j], group = groups[j], groupLength = group.length, data = arraylike(value2.call(parent, parent && parent.__data__, j, parents)), dataLength = data.length, enterGroup = enter[j] = new Array(dataLength), updateGroup = update[j] = new Array(dataLength), exitGroup = exit[j] = new Array(groupLength);
       bind(parent, group, enterGroup, updateGroup, exitGroup, data, key);
       for (var i0 = 0, i1 = 0, previous, next; i0 < dataLength; ++i0) {
@@ -315,7 +315,7 @@
   }
   function selection_merge(context) {
     var selection2 = context.selection ? context.selection() : context;
-    for (var groups0 = this._groups, groups1 = selection2._groups, m0 = groups0.length, m1 = groups1.length, m2 = Math.min(m0, m1), merges = new Array(m0), j = 0; j < m2; ++j) {
+    for (var groups0 = this._groups, groups1 = selection2._groups, m0 = groups0.length, m1 = groups1.length, m = Math.min(m0, m1), merges = new Array(m0), j = 0; j < m; ++j) {
       for (var group0 = groups0[j], group1 = groups1[j], n = group0.length, merge = merges[j] = new Array(n), node, i = 0; i < n; ++i) {
         if (node = group0[i] || group1[i]) {
           merge[i] = node;
@@ -328,7 +328,7 @@
     return new Selection(merges, this._parents);
   }
   function selection_order() {
-    for (var groups = this._groups, j = -1, m2 = groups.length; ++j < m2; ) {
+    for (var groups = this._groups, j = -1, m = groups.length; ++j < m; ) {
       for (var group = groups[j], i = group.length - 1, next = group[i], node; --i >= 0; ) {
         if (node = group[i]) {
           if (next && node.compareDocumentPosition(next) ^ 4) next.parentNode.insertBefore(node, next);
@@ -340,10 +340,10 @@
   }
   function selection_sort(compare) {
     if (!compare) compare = ascending;
-    function compareNode(a3, b) {
-      return a3 && b ? compare(a3.__data__, b.__data__) : !a3 - !b;
+    function compareNode(a2, b) {
+      return a2 && b ? compare(a2.__data__, b.__data__) : !a2 - !b;
     }
-    for (var groups = this._groups, m2 = groups.length, sortgroups = new Array(m2), j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, sortgroups = new Array(m), j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, sortgroup = sortgroups[j] = new Array(n), node, i = 0; i < n; ++i) {
         if (node = group[i]) {
           sortgroup[i] = node;
@@ -353,8 +353,8 @@
     }
     return new Selection(sortgroups, this._parents).order();
   }
-  function ascending(a3, b) {
-    return a3 < b ? -1 : a3 > b ? 1 : a3 >= b ? 0 : NaN;
+  function ascending(a2, b) {
+    return a2 < b ? -1 : a2 > b ? 1 : a2 >= b ? 0 : NaN;
   }
   function selection_call() {
     var callback = arguments[0];
@@ -366,7 +366,7 @@
     return Array.from(this);
   }
   function selection_node() {
-    for (var groups = this._groups, j = 0, m2 = groups.length; j < m2; ++j) {
+    for (var groups = this._groups, j = 0, m = groups.length; j < m; ++j) {
       for (var group = groups[j], i = 0, n = group.length; i < n; ++i) {
         var node = group[i];
         if (node) return node;
@@ -383,7 +383,7 @@
     return !this.node();
   }
   function selection_each(callback) {
-    for (var groups = this._groups, j = 0, m2 = groups.length; j < m2; ++j) {
+    for (var groups = this._groups, j = 0, m = groups.length; j < m; ++j) {
       for (var group = groups[j], i = 0, n = group.length, node; i < n; ++i) {
         if (node = group[i]) callback.call(node, node.__data__, i, group);
       }
@@ -637,7 +637,7 @@
     return function() {
       var on = this.__on;
       if (!on) return;
-      for (var j = 0, i = -1, m2 = on.length, o; j < m2; ++j) {
+      for (var j = 0, i = -1, m = on.length, o; j < m; ++j) {
         if (o = on[j], (!typename.type || o.type === typename.type) && o.name === typename.name) {
           this.removeEventListener(o.type, o.listener, o.options);
         } else {
@@ -651,7 +651,7 @@
   function onAdd(typename, value2, options) {
     return function() {
       var on = this.__on, o, listener = contextListener(value2);
-      if (on) for (var j = 0, m2 = on.length; j < m2; ++j) {
+      if (on) for (var j = 0, m = on.length; j < m; ++j) {
         if ((o = on[j]).type === typename.type && o.name === typename.name) {
           this.removeEventListener(o.type, o.listener, o.options);
           this.addEventListener(o.type, o.listener = listener, o.options = options);
@@ -669,7 +669,7 @@
     var typenames = parseTypenames2(typename + ""), i, n = typenames.length, t;
     if (arguments.length < 2) {
       var on = this.node().__on;
-      if (on) for (var j = 0, m2 = on.length, o; j < m2; ++j) {
+      if (on) for (var j = 0, m = on.length, o; j < m; ++j) {
         for (i = 0, o = on[j]; i < n; ++i) {
           if ((t = typenames[i]).type === o.type && t.name === o.name) {
             return o.value;
@@ -707,7 +707,7 @@
     return this.each((typeof params === "function" ? dispatchFunction : dispatchConstant)(type, params));
   }
   function* selection_iterator() {
-    for (var groups = this._groups, j = 0, m2 = groups.length; j < m2; ++j) {
+    for (var groups = this._groups, j = 0, m = groups.length; j < m; ++j) {
       for (var group = groups[j], i = 0, n = group.length, node; i < n; ++i) {
         if (node = group[i]) yield node;
       }
@@ -847,15 +847,15 @@
       delete root2.__noselect;
     }
   }
-  var constant2 = (x3) => () => x3;
+  var constant2 = (x2) => () => x2;
   function DragEvent(type, {
     sourceEvent: sourceEvent2,
     subject,
     target,
     identifier,
     active,
-    x: x3,
-    y: y3,
+    x: x2,
+    y: y2,
     dx,
     dy,
     dispatch: dispatch2
@@ -867,8 +867,8 @@
       target: { value: target, enumerable: true, configurable: true },
       identifier: { value: identifier, enumerable: true, configurable: true },
       active: { value: active, enumerable: true, configurable: true },
-      x: { value: x3, enumerable: true, configurable: true },
-      y: { value: y3, enumerable: true, configurable: true },
+      x: { value: x2, enumerable: true, configurable: true },
+      y: { value: y2, enumerable: true, configurable: true },
       dx: { value: dx, enumerable: true, configurable: true },
       dy: { value: dy, enumerable: true, configurable: true },
       _: { value: dispatch2 }
@@ -923,9 +923,9 @@
     }
     function touchstarted(event, d) {
       if (!filter2.call(this, event, d)) return;
-      var touches = event.changedTouches, c2 = container.call(this, event, d), n = touches.length, i, gesture;
+      var touches = event.changedTouches, c = container.call(this, event, d), n = touches.length, i, gesture;
       for (i = 0; i < n; ++i) {
-        if (gesture = beforestart(this, c2, event, d, touches[i].identifier, touches[i])) {
+        if (gesture = beforestart(this, c, event, d, touches[i].identifier, touches[i])) {
           nopropagation(event);
           gesture("start", event, touches[i]);
         }
@@ -1056,8 +1056,8 @@
   })(exponent);
   var pi = Math.PI;
   var halfPi = pi / 2;
-  function tpmt(x3) {
-    return (Math.pow(2, -10 * x3) - 9765625e-10) * 1.0009775171065494;
+  function tpmt(x2) {
+    return (Math.pow(2, -10 * x2) - 9765625e-10) * 1.0009775171065494;
   }
   var b1 = 4 / 11;
   var b2 = 6 / 11;
@@ -1097,321 +1097,45 @@
   var tau = 2 * Math.PI;
   var amplitude = 1;
   var period = 0.3;
-  var elasticIn = (function custom7(a3, p) {
-    var s2 = Math.asin(1 / (a3 = Math.max(1, a3))) * (p /= tau);
+  var elasticIn = (function custom7(a2, p) {
+    var s2 = Math.asin(1 / (a2 = Math.max(1, a2))) * (p /= tau);
     function elasticIn2(t) {
-      return a3 * tpmt(- --t) * Math.sin((s2 - t) / p);
+      return a2 * tpmt(- --t) * Math.sin((s2 - t) / p);
     }
-    elasticIn2.amplitude = function(a4) {
-      return custom7(a4, p * tau);
+    elasticIn2.amplitude = function(a3) {
+      return custom7(a3, p * tau);
     };
     elasticIn2.period = function(p2) {
-      return custom7(a3, p2);
+      return custom7(a2, p2);
     };
     return elasticIn2;
   })(amplitude, period);
-  var elasticOut = (function custom8(a3, p) {
-    var s2 = Math.asin(1 / (a3 = Math.max(1, a3))) * (p /= tau);
+  var elasticOut = (function custom8(a2, p) {
+    var s2 = Math.asin(1 / (a2 = Math.max(1, a2))) * (p /= tau);
     function elasticOut2(t) {
-      return 1 - a3 * tpmt(t = +t) * Math.sin((t + s2) / p);
+      return 1 - a2 * tpmt(t = +t) * Math.sin((t + s2) / p);
     }
-    elasticOut2.amplitude = function(a4) {
-      return custom8(a4, p * tau);
+    elasticOut2.amplitude = function(a3) {
+      return custom8(a3, p * tau);
     };
     elasticOut2.period = function(p2) {
-      return custom8(a3, p2);
+      return custom8(a2, p2);
     };
     return elasticOut2;
   })(amplitude, period);
-  var elasticInOut = (function custom9(a3, p) {
-    var s2 = Math.asin(1 / (a3 = Math.max(1, a3))) * (p /= tau);
+  var elasticInOut = (function custom9(a2, p) {
+    var s2 = Math.asin(1 / (a2 = Math.max(1, a2))) * (p /= tau);
     function elasticInOut2(t) {
-      return ((t = t * 2 - 1) < 0 ? a3 * tpmt(-t) * Math.sin((s2 - t) / p) : 2 - a3 * tpmt(t) * Math.sin((s2 + t) / p)) / 2;
+      return ((t = t * 2 - 1) < 0 ? a2 * tpmt(-t) * Math.sin((s2 - t) / p) : 2 - a2 * tpmt(t) * Math.sin((s2 + t) / p)) / 2;
     }
-    elasticInOut2.amplitude = function(a4) {
-      return custom9(a4, p * tau);
+    elasticInOut2.amplitude = function(a3) {
+      return custom9(a3, p * tau);
     };
     elasticInOut2.period = function(p2) {
-      return custom9(a3, p2);
+      return custom9(a2, p2);
     };
     return elasticInOut2;
   })(amplitude, period);
-
-  // node_modules/.pnpm/d3-quadtree@3.0.2/node_modules/d3-quadtree/dist/d3-quadtree.mjs
-  function tree_add(d) {
-    const x3 = +this._x.call(null, d), y3 = +this._y.call(null, d);
-    return add(this.cover(x3, y3), x3, y3, d);
-  }
-  function add(tree, x3, y3, d) {
-    if (isNaN(x3) || isNaN(y3)) return tree;
-    var parent, node = tree._root, leaf = { data: d }, x0 = tree._x0, y0 = tree._y0, x1 = tree._x1, y1 = tree._y1, xm, ym, xp, yp, right, bottom, i, j;
-    if (!node) return tree._root = leaf, tree;
-    while (node.length) {
-      if (right = x3 >= (xm = (x0 + x1) / 2)) x0 = xm;
-      else x1 = xm;
-      if (bottom = y3 >= (ym = (y0 + y1) / 2)) y0 = ym;
-      else y1 = ym;
-      if (parent = node, !(node = node[i = bottom << 1 | right])) return parent[i] = leaf, tree;
-    }
-    xp = +tree._x.call(null, node.data);
-    yp = +tree._y.call(null, node.data);
-    if (x3 === xp && y3 === yp) return leaf.next = node, parent ? parent[i] = leaf : tree._root = leaf, tree;
-    do {
-      parent = parent ? parent[i] = new Array(4) : tree._root = new Array(4);
-      if (right = x3 >= (xm = (x0 + x1) / 2)) x0 = xm;
-      else x1 = xm;
-      if (bottom = y3 >= (ym = (y0 + y1) / 2)) y0 = ym;
-      else y1 = ym;
-    } while ((i = bottom << 1 | right) === (j = (yp >= ym) << 1 | xp >= xm));
-    return parent[j] = node, parent[i] = leaf, tree;
-  }
-  function addAll(data) {
-    if (!Array.isArray(data)) data = Array.from(data);
-    const n = data.length;
-    const xz = new Float64Array(n);
-    const yz = new Float64Array(n);
-    let x0 = Infinity, y0 = x0, x1 = -x0, y1 = x1;
-    for (let i = 0, d, x3, y3; i < n; ++i) {
-      if (isNaN(x3 = +this._x.call(null, d = data[i])) || isNaN(y3 = +this._y.call(null, d))) {
-        xz[i] = NaN;
-        continue;
-      }
-      xz[i] = x3;
-      yz[i] = y3;
-      if (x3 < x0) x0 = x3;
-      if (x3 > x1) x1 = x3;
-      if (y3 < y0) y0 = y3;
-      if (y3 > y1) y1 = y3;
-    }
-    if (x0 > x1 || y0 > y1) return this;
-    this.cover(x0, y0).cover(x1, y1);
-    for (let i = 0; i < n; ++i) {
-      add(this, xz[i], yz[i], data[i]);
-    }
-    return this;
-  }
-  function tree_cover(x3, y3) {
-    if (isNaN(x3 = +x3) || isNaN(y3 = +y3)) return this;
-    var x0 = this._x0, y0 = this._y0, x1 = this._x1, y1 = this._y1;
-    if (isNaN(x0)) {
-      x1 = (x0 = Math.floor(x3)) + 1;
-      y1 = (y0 = Math.floor(y3)) + 1;
-    } else {
-      var z = x1 - x0 || 1, node = this._root, parent, i;
-      while (x0 > x3 || x3 >= x1 || y0 > y3 || y3 >= y1) {
-        i = (y3 < y0) << 1 | x3 < x0;
-        parent = new Array(4), parent[i] = node, node = parent, z *= 2;
-        switch (i) {
-          case 0:
-            x1 = x0 + z, y1 = y0 + z;
-            break;
-          case 1:
-            x0 = x1 - z, y1 = y0 + z;
-            break;
-          case 2:
-            x1 = x0 + z, y0 = y1 - z;
-            break;
-          case 3:
-            x0 = x1 - z, y0 = y1 - z;
-            break;
-        }
-      }
-      if (this._root && this._root.length) this._root = node;
-    }
-    this._x0 = x0;
-    this._y0 = y0;
-    this._x1 = x1;
-    this._y1 = y1;
-    return this;
-  }
-  function tree_data() {
-    var data = [];
-    this.visit(function(node) {
-      if (!node.length) do
-        data.push(node.data);
-      while (node = node.next);
-    });
-    return data;
-  }
-  function tree_extent(_) {
-    return arguments.length ? this.cover(+_[0][0], +_[0][1]).cover(+_[1][0], +_[1][1]) : isNaN(this._x0) ? void 0 : [[this._x0, this._y0], [this._x1, this._y1]];
-  }
-  function Quad(node, x0, y0, x1, y1) {
-    this.node = node;
-    this.x0 = x0;
-    this.y0 = y0;
-    this.x1 = x1;
-    this.y1 = y1;
-  }
-  function tree_find(x3, y3, radius) {
-    var data, x0 = this._x0, y0 = this._y0, x1, y1, x22, y22, x32 = this._x1, y32 = this._y1, quads = [], node = this._root, q, i;
-    if (node) quads.push(new Quad(node, x0, y0, x32, y32));
-    if (radius == null) radius = Infinity;
-    else {
-      x0 = x3 - radius, y0 = y3 - radius;
-      x32 = x3 + radius, y32 = y3 + radius;
-      radius *= radius;
-    }
-    while (q = quads.pop()) {
-      if (!(node = q.node) || (x1 = q.x0) > x32 || (y1 = q.y0) > y32 || (x22 = q.x1) < x0 || (y22 = q.y1) < y0) continue;
-      if (node.length) {
-        var xm = (x1 + x22) / 2, ym = (y1 + y22) / 2;
-        quads.push(
-          new Quad(node[3], xm, ym, x22, y22),
-          new Quad(node[2], x1, ym, xm, y22),
-          new Quad(node[1], xm, y1, x22, ym),
-          new Quad(node[0], x1, y1, xm, ym)
-        );
-        if (i = (y3 >= ym) << 1 | x3 >= xm) {
-          q = quads[quads.length - 1];
-          quads[quads.length - 1] = quads[quads.length - 1 - i];
-          quads[quads.length - 1 - i] = q;
-        }
-      } else {
-        var dx = x3 - +this._x.call(null, node.data), dy = y3 - +this._y.call(null, node.data), d2 = dx * dx + dy * dy;
-        if (d2 < radius) {
-          var d = Math.sqrt(radius = d2);
-          x0 = x3 - d, y0 = y3 - d;
-          x32 = x3 + d, y32 = y3 + d;
-          data = node.data;
-        }
-      }
-    }
-    return data;
-  }
-  function tree_remove(d) {
-    if (isNaN(x3 = +this._x.call(null, d)) || isNaN(y3 = +this._y.call(null, d))) return this;
-    var parent, node = this._root, retainer, previous, next, x0 = this._x0, y0 = this._y0, x1 = this._x1, y1 = this._y1, x3, y3, xm, ym, right, bottom, i, j;
-    if (!node) return this;
-    if (node.length) while (true) {
-      if (right = x3 >= (xm = (x0 + x1) / 2)) x0 = xm;
-      else x1 = xm;
-      if (bottom = y3 >= (ym = (y0 + y1) / 2)) y0 = ym;
-      else y1 = ym;
-      if (!(parent = node, node = node[i = bottom << 1 | right])) return this;
-      if (!node.length) break;
-      if (parent[i + 1 & 3] || parent[i + 2 & 3] || parent[i + 3 & 3]) retainer = parent, j = i;
-    }
-    while (node.data !== d) if (!(previous = node, node = node.next)) return this;
-    if (next = node.next) delete node.next;
-    if (previous) return next ? previous.next = next : delete previous.next, this;
-    if (!parent) return this._root = next, this;
-    next ? parent[i] = next : delete parent[i];
-    if ((node = parent[0] || parent[1] || parent[2] || parent[3]) && node === (parent[3] || parent[2] || parent[1] || parent[0]) && !node.length) {
-      if (retainer) retainer[j] = node;
-      else this._root = node;
-    }
-    return this;
-  }
-  function removeAll(data) {
-    for (var i = 0, n = data.length; i < n; ++i) this.remove(data[i]);
-    return this;
-  }
-  function tree_root() {
-    return this._root;
-  }
-  function tree_size() {
-    var size = 0;
-    this.visit(function(node) {
-      if (!node.length) do
-        ++size;
-      while (node = node.next);
-    });
-    return size;
-  }
-  function tree_visit(callback) {
-    var quads = [], q, node = this._root, child, x0, y0, x1, y1;
-    if (node) quads.push(new Quad(node, this._x0, this._y0, this._x1, this._y1));
-    while (q = quads.pop()) {
-      if (!callback(node = q.node, x0 = q.x0, y0 = q.y0, x1 = q.x1, y1 = q.y1) && node.length) {
-        var xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
-        if (child = node[3]) quads.push(new Quad(child, xm, ym, x1, y1));
-        if (child = node[2]) quads.push(new Quad(child, x0, ym, xm, y1));
-        if (child = node[1]) quads.push(new Quad(child, xm, y0, x1, ym));
-        if (child = node[0]) quads.push(new Quad(child, x0, y0, xm, ym));
-      }
-    }
-    return this;
-  }
-  function tree_visitAfter(callback) {
-    var quads = [], next = [], q;
-    if (this._root) quads.push(new Quad(this._root, this._x0, this._y0, this._x1, this._y1));
-    while (q = quads.pop()) {
-      var node = q.node;
-      if (node.length) {
-        var child, x0 = q.x0, y0 = q.y0, x1 = q.x1, y1 = q.y1, xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
-        if (child = node[0]) quads.push(new Quad(child, x0, y0, xm, ym));
-        if (child = node[1]) quads.push(new Quad(child, xm, y0, x1, ym));
-        if (child = node[2]) quads.push(new Quad(child, x0, ym, xm, y1));
-        if (child = node[3]) quads.push(new Quad(child, xm, ym, x1, y1));
-      }
-      next.push(q);
-    }
-    while (q = next.pop()) {
-      callback(q.node, q.x0, q.y0, q.x1, q.y1);
-    }
-    return this;
-  }
-  function defaultX(d) {
-    return d[0];
-  }
-  function tree_x(_) {
-    return arguments.length ? (this._x = _, this) : this._x;
-  }
-  function defaultY(d) {
-    return d[1];
-  }
-  function tree_y(_) {
-    return arguments.length ? (this._y = _, this) : this._y;
-  }
-  function quadtree(nodes2, x3, y3) {
-    var tree = new Quadtree(x3 == null ? defaultX : x3, y3 == null ? defaultY : y3, NaN, NaN, NaN, NaN);
-    return nodes2 == null ? tree : tree.addAll(nodes2);
-  }
-  function Quadtree(x3, y3, x0, y0, x1, y1) {
-    this._x = x3;
-    this._y = y3;
-    this._x0 = x0;
-    this._y0 = y0;
-    this._x1 = x1;
-    this._y1 = y1;
-    this._root = void 0;
-  }
-  function leaf_copy(leaf) {
-    var copy = { data: leaf.data }, next = copy;
-    while (leaf = leaf.next) next = next.next = { data: leaf.data };
-    return copy;
-  }
-  var treeProto = quadtree.prototype = Quadtree.prototype;
-  treeProto.copy = function() {
-    var copy = new Quadtree(this._x, this._y, this._x0, this._y0, this._x1, this._y1), node = this._root, nodes2, child;
-    if (!node) return copy;
-    if (!node.length) return copy._root = leaf_copy(node), copy;
-    nodes2 = [{ source: node, target: copy._root = new Array(4) }];
-    while (node = nodes2.pop()) {
-      for (var i = 0; i < 4; ++i) {
-        if (child = node.source[i]) {
-          if (child.length) nodes2.push({ source: child, target: node.target[i] = new Array(4) });
-          else node.target[i] = leaf_copy(child);
-        }
-      }
-    }
-    return copy;
-  };
-  treeProto.add = tree_add;
-  treeProto.addAll = addAll;
-  treeProto.cover = tree_cover;
-  treeProto.data = tree_data;
-  treeProto.extent = tree_extent;
-  treeProto.find = tree_find;
-  treeProto.remove = tree_remove;
-  treeProto.removeAll = removeAll;
-  treeProto.root = tree_root;
-  treeProto.size = tree_size;
-  treeProto.visit = tree_visit;
-  treeProto.visitAfter = tree_visitAfter;
-  treeProto.x = tree_x;
-  treeProto.y = tree_y;
 
   // node_modules/.pnpm/d3-timer@3.0.2/node_modules/d3-timer/dist/d3-timer.mjs
   var frame = 0;
@@ -1522,443 +1246,6 @@
       callback(elapsed + delay);
     }, delay, time);
     return t;
-  }
-
-  // node_modules/.pnpm/d3-force@3.0.1/node_modules/d3-force/dist/d3-force.mjs
-  function center(x3, y3) {
-    var nodes2, strength = 1;
-    if (x3 == null) x3 = 0;
-    if (y3 == null) y3 = 0;
-    function force() {
-      var i, n = nodes2.length, node, sx = 0, sy = 0;
-      for (i = 0; i < n; ++i) {
-        node = nodes2[i], sx += node.x, sy += node.y;
-      }
-      for (sx = (sx / n - x3) * strength, sy = (sy / n - y3) * strength, i = 0; i < n; ++i) {
-        node = nodes2[i], node.x -= sx, node.y -= sy;
-      }
-    }
-    force.initialize = function(_) {
-      nodes2 = _;
-    };
-    force.x = function(_) {
-      return arguments.length ? (x3 = +_, force) : x3;
-    };
-    force.y = function(_) {
-      return arguments.length ? (y3 = +_, force) : y3;
-    };
-    force.strength = function(_) {
-      return arguments.length ? (strength = +_, force) : strength;
-    };
-    return force;
-  }
-  function constant3(x3) {
-    return function() {
-      return x3;
-    };
-  }
-  function jiggle(random) {
-    return (random() - 0.5) * 1e-6;
-  }
-  function x$2(d) {
-    return d.x + d.vx;
-  }
-  function y$2(d) {
-    return d.y + d.vy;
-  }
-  function collide(radius) {
-    var nodes2, radii, random, strength = 1, iterations = 1;
-    if (typeof radius !== "function") radius = constant3(radius == null ? 1 : +radius);
-    function force() {
-      var i, n = nodes2.length, tree, node, xi, yi, ri, ri2;
-      for (var k2 = 0; k2 < iterations; ++k2) {
-        tree = quadtree(nodes2, x$2, y$2).visitAfter(prepare);
-        for (i = 0; i < n; ++i) {
-          node = nodes2[i];
-          ri = radii[node.index], ri2 = ri * ri;
-          xi = node.x + node.vx;
-          yi = node.y + node.vy;
-          tree.visit(apply);
-        }
-      }
-      function apply(quad, x0, y0, x1, y1) {
-        var data = quad.data, rj = quad.r, r = ri + rj;
-        if (data) {
-          if (data.index > node.index) {
-            var x3 = xi - data.x - data.vx, y3 = yi - data.y - data.vy, l = x3 * x3 + y3 * y3;
-            if (l < r * r) {
-              if (x3 === 0) x3 = jiggle(random), l += x3 * x3;
-              if (y3 === 0) y3 = jiggle(random), l += y3 * y3;
-              l = (r - (l = Math.sqrt(l))) / l * strength;
-              node.vx += (x3 *= l) * (r = (rj *= rj) / (ri2 + rj));
-              node.vy += (y3 *= l) * r;
-              data.vx -= x3 * (r = 1 - r);
-              data.vy -= y3 * r;
-            }
-          }
-          return;
-        }
-        return x0 > xi + r || x1 < xi - r || y0 > yi + r || y1 < yi - r;
-      }
-    }
-    function prepare(quad) {
-      if (quad.data) return quad.r = radii[quad.data.index];
-      for (var i = quad.r = 0; i < 4; ++i) {
-        if (quad[i] && quad[i].r > quad.r) {
-          quad.r = quad[i].r;
-        }
-      }
-    }
-    function initialize() {
-      if (!nodes2) return;
-      var i, n = nodes2.length, node;
-      radii = new Array(n);
-      for (i = 0; i < n; ++i) node = nodes2[i], radii[node.index] = +radius(node, i, nodes2);
-    }
-    force.initialize = function(_nodes, _random) {
-      nodes2 = _nodes;
-      random = _random;
-      initialize();
-    };
-    force.iterations = function(_) {
-      return arguments.length ? (iterations = +_, force) : iterations;
-    };
-    force.strength = function(_) {
-      return arguments.length ? (strength = +_, force) : strength;
-    };
-    force.radius = function(_) {
-      return arguments.length ? (radius = typeof _ === "function" ? _ : constant3(+_), initialize(), force) : radius;
-    };
-    return force;
-  }
-  function index(d) {
-    return d.index;
-  }
-  function find2(nodeById, nodeId) {
-    var node = nodeById.get(nodeId);
-    if (!node) throw new Error("node not found: " + nodeId);
-    return node;
-  }
-  function link(links2) {
-    var id2 = index, strength = defaultStrength, strengths, distance = constant3(30), distances, nodes2, count, bias, random, iterations = 1;
-    if (links2 == null) links2 = [];
-    function defaultStrength(link2) {
-      return 1 / Math.min(count[link2.source.index], count[link2.target.index]);
-    }
-    function force(alpha) {
-      for (var k2 = 0, n = links2.length; k2 < iterations; ++k2) {
-        for (var i = 0, link2, source, target, x3, y3, l, b; i < n; ++i) {
-          link2 = links2[i], source = link2.source, target = link2.target;
-          x3 = target.x + target.vx - source.x - source.vx || jiggle(random);
-          y3 = target.y + target.vy - source.y - source.vy || jiggle(random);
-          l = Math.sqrt(x3 * x3 + y3 * y3);
-          l = (l - distances[i]) / l * alpha * strengths[i];
-          x3 *= l, y3 *= l;
-          target.vx -= x3 * (b = bias[i]);
-          target.vy -= y3 * b;
-          source.vx += x3 * (b = 1 - b);
-          source.vy += y3 * b;
-        }
-      }
-    }
-    function initialize() {
-      if (!nodes2) return;
-      var i, n = nodes2.length, m2 = links2.length, nodeById = new Map(nodes2.map((d, i2) => [id2(d, i2, nodes2), d])), link2;
-      for (i = 0, count = new Array(n); i < m2; ++i) {
-        link2 = links2[i], link2.index = i;
-        if (typeof link2.source !== "object") link2.source = find2(nodeById, link2.source);
-        if (typeof link2.target !== "object") link2.target = find2(nodeById, link2.target);
-        count[link2.source.index] = (count[link2.source.index] || 0) + 1;
-        count[link2.target.index] = (count[link2.target.index] || 0) + 1;
-      }
-      for (i = 0, bias = new Array(m2); i < m2; ++i) {
-        link2 = links2[i], bias[i] = count[link2.source.index] / (count[link2.source.index] + count[link2.target.index]);
-      }
-      strengths = new Array(m2), initializeStrength();
-      distances = new Array(m2), initializeDistance();
-    }
-    function initializeStrength() {
-      if (!nodes2) return;
-      for (var i = 0, n = links2.length; i < n; ++i) {
-        strengths[i] = +strength(links2[i], i, links2);
-      }
-    }
-    function initializeDistance() {
-      if (!nodes2) return;
-      for (var i = 0, n = links2.length; i < n; ++i) {
-        distances[i] = +distance(links2[i], i, links2);
-      }
-    }
-    force.initialize = function(_nodes, _random) {
-      nodes2 = _nodes;
-      random = _random;
-      initialize();
-    };
-    force.links = function(_) {
-      return arguments.length ? (links2 = _, initialize(), force) : links2;
-    };
-    force.id = function(_) {
-      return arguments.length ? (id2 = _, force) : id2;
-    };
-    force.iterations = function(_) {
-      return arguments.length ? (iterations = +_, force) : iterations;
-    };
-    force.strength = function(_) {
-      return arguments.length ? (strength = typeof _ === "function" ? _ : constant3(+_), initializeStrength(), force) : strength;
-    };
-    force.distance = function(_) {
-      return arguments.length ? (distance = typeof _ === "function" ? _ : constant3(+_), initializeDistance(), force) : distance;
-    };
-    return force;
-  }
-  var a = 1664525;
-  var c = 1013904223;
-  var m = 4294967296;
-  function lcg() {
-    let s2 = 1;
-    return () => (s2 = (a * s2 + c) % m) / m;
-  }
-  function x$1(d) {
-    return d.x;
-  }
-  function y$1(d) {
-    return d.y;
-  }
-  var initialRadius = 10;
-  var initialAngle = Math.PI * (3 - Math.sqrt(5));
-  function simulation(nodes2) {
-    var simulation3, alpha = 1, alphaMin = 1e-3, alphaDecay = 1 - Math.pow(alphaMin, 1 / 300), alphaTarget = 0, velocityDecay = 0.6, forces = /* @__PURE__ */ new Map(), stepper = timer(step), event = dispatch("tick", "end"), random = lcg();
-    if (nodes2 == null) nodes2 = [];
-    function step() {
-      tick();
-      event.call("tick", simulation3);
-      if (alpha < alphaMin) {
-        stepper.stop();
-        event.call("end", simulation3);
-      }
-    }
-    function tick(iterations) {
-      var i, n = nodes2.length, node;
-      if (iterations === void 0) iterations = 1;
-      for (var k2 = 0; k2 < iterations; ++k2) {
-        alpha += (alphaTarget - alpha) * alphaDecay;
-        forces.forEach(function(force) {
-          force(alpha);
-        });
-        for (i = 0; i < n; ++i) {
-          node = nodes2[i];
-          if (node.fx == null) node.x += node.vx *= velocityDecay;
-          else node.x = node.fx, node.vx = 0;
-          if (node.fy == null) node.y += node.vy *= velocityDecay;
-          else node.y = node.fy, node.vy = 0;
-        }
-      }
-      return simulation3;
-    }
-    function initializeNodes() {
-      for (var i = 0, n = nodes2.length, node; i < n; ++i) {
-        node = nodes2[i], node.index = i;
-        if (node.fx != null) node.x = node.fx;
-        if (node.fy != null) node.y = node.fy;
-        if (isNaN(node.x) || isNaN(node.y)) {
-          var radius = initialRadius * Math.sqrt(0.5 + i), angle = i * initialAngle;
-          node.x = radius * Math.cos(angle);
-          node.y = radius * Math.sin(angle);
-        }
-        if (isNaN(node.vx) || isNaN(node.vy)) {
-          node.vx = node.vy = 0;
-        }
-      }
-    }
-    function initializeForce(force) {
-      if (force.initialize) force.initialize(nodes2, random);
-      return force;
-    }
-    initializeNodes();
-    return simulation3 = {
-      tick,
-      restart: function() {
-        return stepper.restart(step), simulation3;
-      },
-      stop: function() {
-        return stepper.stop(), simulation3;
-      },
-      nodes: function(_) {
-        return arguments.length ? (nodes2 = _, initializeNodes(), forces.forEach(initializeForce), simulation3) : nodes2;
-      },
-      alpha: function(_) {
-        return arguments.length ? (alpha = +_, simulation3) : alpha;
-      },
-      alphaMin: function(_) {
-        return arguments.length ? (alphaMin = +_, simulation3) : alphaMin;
-      },
-      alphaDecay: function(_) {
-        return arguments.length ? (alphaDecay = +_, simulation3) : +alphaDecay;
-      },
-      alphaTarget: function(_) {
-        return arguments.length ? (alphaTarget = +_, simulation3) : alphaTarget;
-      },
-      velocityDecay: function(_) {
-        return arguments.length ? (velocityDecay = 1 - _, simulation3) : 1 - velocityDecay;
-      },
-      randomSource: function(_) {
-        return arguments.length ? (random = _, forces.forEach(initializeForce), simulation3) : random;
-      },
-      force: function(name, _) {
-        return arguments.length > 1 ? (_ == null ? forces.delete(name) : forces.set(name, initializeForce(_)), simulation3) : forces.get(name);
-      },
-      find: function(x3, y3, radius) {
-        var i = 0, n = nodes2.length, dx, dy, d2, node, closest;
-        if (radius == null) radius = Infinity;
-        else radius *= radius;
-        for (i = 0; i < n; ++i) {
-          node = nodes2[i];
-          dx = x3 - node.x;
-          dy = y3 - node.y;
-          d2 = dx * dx + dy * dy;
-          if (d2 < radius) closest = node, radius = d2;
-        }
-        return closest;
-      },
-      on: function(name, _) {
-        return arguments.length > 1 ? (event.on(name, _), simulation3) : event.on(name);
-      }
-    };
-  }
-  function manyBody() {
-    var nodes2, node, random, alpha, strength = constant3(-30), strengths, distanceMin2 = 1, distanceMax2 = Infinity, theta2 = 0.81;
-    function force(_) {
-      var i, n = nodes2.length, tree = quadtree(nodes2, x$1, y$1).visitAfter(accumulate);
-      for (alpha = _, i = 0; i < n; ++i) node = nodes2[i], tree.visit(apply);
-    }
-    function initialize() {
-      if (!nodes2) return;
-      var i, n = nodes2.length, node2;
-      strengths = new Array(n);
-      for (i = 0; i < n; ++i) node2 = nodes2[i], strengths[node2.index] = +strength(node2, i, nodes2);
-    }
-    function accumulate(quad) {
-      var strength2 = 0, q, c2, weight = 0, x3, y3, i;
-      if (quad.length) {
-        for (x3 = y3 = i = 0; i < 4; ++i) {
-          if ((q = quad[i]) && (c2 = Math.abs(q.value))) {
-            strength2 += q.value, weight += c2, x3 += c2 * q.x, y3 += c2 * q.y;
-          }
-        }
-        quad.x = x3 / weight;
-        quad.y = y3 / weight;
-      } else {
-        q = quad;
-        q.x = q.data.x;
-        q.y = q.data.y;
-        do
-          strength2 += strengths[q.data.index];
-        while (q = q.next);
-      }
-      quad.value = strength2;
-    }
-    function apply(quad, x1, _, x22) {
-      if (!quad.value) return true;
-      var x3 = quad.x - node.x, y3 = quad.y - node.y, w = x22 - x1, l = x3 * x3 + y3 * y3;
-      if (w * w / theta2 < l) {
-        if (l < distanceMax2) {
-          if (x3 === 0) x3 = jiggle(random), l += x3 * x3;
-          if (y3 === 0) y3 = jiggle(random), l += y3 * y3;
-          if (l < distanceMin2) l = Math.sqrt(distanceMin2 * l);
-          node.vx += x3 * quad.value * alpha / l;
-          node.vy += y3 * quad.value * alpha / l;
-        }
-        return true;
-      } else if (quad.length || l >= distanceMax2) return;
-      if (quad.data !== node || quad.next) {
-        if (x3 === 0) x3 = jiggle(random), l += x3 * x3;
-        if (y3 === 0) y3 = jiggle(random), l += y3 * y3;
-        if (l < distanceMin2) l = Math.sqrt(distanceMin2 * l);
-      }
-      do
-        if (quad.data !== node) {
-          w = strengths[quad.data.index] * alpha / l;
-          node.vx += x3 * w;
-          node.vy += y3 * w;
-        }
-      while (quad = quad.next);
-    }
-    force.initialize = function(_nodes, _random) {
-      nodes2 = _nodes;
-      random = _random;
-      initialize();
-    };
-    force.strength = function(_) {
-      return arguments.length ? (strength = typeof _ === "function" ? _ : constant3(+_), initialize(), force) : strength;
-    };
-    force.distanceMin = function(_) {
-      return arguments.length ? (distanceMin2 = _ * _, force) : Math.sqrt(distanceMin2);
-    };
-    force.distanceMax = function(_) {
-      return arguments.length ? (distanceMax2 = _ * _, force) : Math.sqrt(distanceMax2);
-    };
-    force.theta = function(_) {
-      return arguments.length ? (theta2 = _ * _, force) : Math.sqrt(theta2);
-    };
-    return force;
-  }
-  function x(x3) {
-    var strength = constant3(0.1), nodes2, strengths, xz;
-    if (typeof x3 !== "function") x3 = constant3(x3 == null ? 0 : +x3);
-    function force(alpha) {
-      for (var i = 0, n = nodes2.length, node; i < n; ++i) {
-        node = nodes2[i], node.vx += (xz[i] - node.x) * strengths[i] * alpha;
-      }
-    }
-    function initialize() {
-      if (!nodes2) return;
-      var i, n = nodes2.length;
-      strengths = new Array(n);
-      xz = new Array(n);
-      for (i = 0; i < n; ++i) {
-        strengths[i] = isNaN(xz[i] = +x3(nodes2[i], i, nodes2)) ? 0 : +strength(nodes2[i], i, nodes2);
-      }
-    }
-    force.initialize = function(_) {
-      nodes2 = _;
-      initialize();
-    };
-    force.strength = function(_) {
-      return arguments.length ? (strength = typeof _ === "function" ? _ : constant3(+_), initialize(), force) : strength;
-    };
-    force.x = function(_) {
-      return arguments.length ? (x3 = typeof _ === "function" ? _ : constant3(+_), initialize(), force) : x3;
-    };
-    return force;
-  }
-  function y(y3) {
-    var strength = constant3(0.1), nodes2, strengths, yz;
-    if (typeof y3 !== "function") y3 = constant3(y3 == null ? 0 : +y3);
-    function force(alpha) {
-      for (var i = 0, n = nodes2.length, node; i < n; ++i) {
-        node = nodes2[i], node.vy += (yz[i] - node.y) * strengths[i] * alpha;
-      }
-    }
-    function initialize() {
-      if (!nodes2) return;
-      var i, n = nodes2.length;
-      strengths = new Array(n);
-      yz = new Array(n);
-      for (i = 0; i < n; ++i) {
-        strengths[i] = isNaN(yz[i] = +y3(nodes2[i], i, nodes2)) ? 0 : +strength(nodes2[i], i, nodes2);
-      }
-    }
-    force.initialize = function(_) {
-      nodes2 = _;
-      initialize();
-    };
-    force.strength = function(_) {
-      return arguments.length ? (strength = typeof _ === "function" ? _ : constant3(+_), initialize(), force) : strength;
-    };
-    force.y = function(_) {
-      return arguments.length ? (y3 = typeof _ === "function" ? _ : constant3(+_), initialize(), force) : y3;
-    };
-    return force;
   }
 
   // node_modules/.pnpm/d3-color@3.1.1/node_modules/d3-color/dist/d3-color.mjs
@@ -2163,16 +1450,16 @@
     return this.rgb().formatRgb();
   }
   function color(format2) {
-    var m2, l;
+    var m, l;
     format2 = (format2 + "").trim().toLowerCase();
-    return (m2 = reHex.exec(format2)) ? (l = m2[1].length, m2 = parseInt(m2[1], 16), l === 6 ? rgbn(m2) : l === 3 ? new Rgb(m2 >> 8 & 15 | m2 >> 4 & 240, m2 >> 4 & 15 | m2 & 240, (m2 & 15) << 4 | m2 & 15, 1) : l === 8 ? rgba(m2 >> 24 & 255, m2 >> 16 & 255, m2 >> 8 & 255, (m2 & 255) / 255) : l === 4 ? rgba(m2 >> 12 & 15 | m2 >> 8 & 240, m2 >> 8 & 15 | m2 >> 4 & 240, m2 >> 4 & 15 | m2 & 240, ((m2 & 15) << 4 | m2 & 15) / 255) : null) : (m2 = reRgbInteger.exec(format2)) ? new Rgb(m2[1], m2[2], m2[3], 1) : (m2 = reRgbPercent.exec(format2)) ? new Rgb(m2[1] * 255 / 100, m2[2] * 255 / 100, m2[3] * 255 / 100, 1) : (m2 = reRgbaInteger.exec(format2)) ? rgba(m2[1], m2[2], m2[3], m2[4]) : (m2 = reRgbaPercent.exec(format2)) ? rgba(m2[1] * 255 / 100, m2[2] * 255 / 100, m2[3] * 255 / 100, m2[4]) : (m2 = reHslPercent.exec(format2)) ? hsla(m2[1], m2[2] / 100, m2[3] / 100, 1) : (m2 = reHslaPercent.exec(format2)) ? hsla(m2[1], m2[2] / 100, m2[3] / 100, m2[4]) : named.hasOwnProperty(format2) ? rgbn(named[format2]) : format2 === "transparent" ? new Rgb(NaN, NaN, NaN, 0) : null;
+    return (m = reHex.exec(format2)) ? (l = m[1].length, m = parseInt(m[1], 16), l === 6 ? rgbn(m) : l === 3 ? new Rgb(m >> 8 & 15 | m >> 4 & 240, m >> 4 & 15 | m & 240, (m & 15) << 4 | m & 15, 1) : l === 8 ? rgba(m >> 24 & 255, m >> 16 & 255, m >> 8 & 255, (m & 255) / 255) : l === 4 ? rgba(m >> 12 & 15 | m >> 8 & 240, m >> 8 & 15 | m >> 4 & 240, m >> 4 & 15 | m & 240, ((m & 15) << 4 | m & 15) / 255) : null) : (m = reRgbInteger.exec(format2)) ? new Rgb(m[1], m[2], m[3], 1) : (m = reRgbPercent.exec(format2)) ? new Rgb(m[1] * 255 / 100, m[2] * 255 / 100, m[3] * 255 / 100, 1) : (m = reRgbaInteger.exec(format2)) ? rgba(m[1], m[2], m[3], m[4]) : (m = reRgbaPercent.exec(format2)) ? rgba(m[1] * 255 / 100, m[2] * 255 / 100, m[3] * 255 / 100, m[4]) : (m = reHslPercent.exec(format2)) ? hsla(m[1], m[2] / 100, m[3] / 100, 1) : (m = reHslaPercent.exec(format2)) ? hsla(m[1], m[2] / 100, m[3] / 100, m[4]) : named.hasOwnProperty(format2) ? rgbn(named[format2]) : format2 === "transparent" ? new Rgb(NaN, NaN, NaN, 0) : null;
   }
   function rgbn(n) {
     return new Rgb(n >> 16 & 255, n >> 8 & 255, n & 255, 1);
   }
-  function rgba(r, g2, b, a3) {
-    if (a3 <= 0) r = g2 = b = NaN;
-    return new Rgb(r, g2, b, a3);
+  function rgba(r, g2, b, a2) {
+    if (a2 <= 0) r = g2 = b = NaN;
+    return new Rgb(r, g2, b, a2);
   }
   function rgbConvert(o) {
     if (!(o instanceof Color)) o = color(o);
@@ -2221,8 +1508,8 @@
     return `#${hex(this.r)}${hex(this.g)}${hex(this.b)}${hex((isNaN(this.opacity) ? 1 : this.opacity) * 255)}`;
   }
   function rgb_formatRgb() {
-    const a3 = clampa(this.opacity);
-    return `${a3 === 1 ? "rgb(" : "rgba("}${clampi(this.r)}, ${clampi(this.g)}, ${clampi(this.b)}${a3 === 1 ? ")" : `, ${a3})`}`;
+    const a2 = clampa(this.opacity);
+    return `${a2 === 1 ? "rgb(" : "rgba("}${clampi(this.r)}, ${clampi(this.g)}, ${clampi(this.b)}${a2 === 1 ? ")" : `, ${a2})`}`;
   }
   function clampa(opacity) {
     return isNaN(opacity) ? 1 : Math.max(0, Math.min(1, opacity));
@@ -2234,11 +1521,11 @@
     value2 = clampi(value2);
     return (value2 < 16 ? "0" : "") + value2.toString(16);
   }
-  function hsla(h, s2, l, a3) {
-    if (a3 <= 0) h = s2 = l = NaN;
+  function hsla(h, s2, l, a2) {
+    if (a2 <= 0) h = s2 = l = NaN;
     else if (l <= 0 || l >= 1) h = s2 = NaN;
     else if (s2 <= 0) h = NaN;
-    return new Hsl(h, s2, l, a3);
+    return new Hsl(h, s2, l, a2);
   }
   function hslConvert(o) {
     if (o instanceof Hsl) return new Hsl(o.h, o.s, o.l, o.opacity);
@@ -2292,8 +1579,8 @@
       return (0 <= this.s && this.s <= 1 || isNaN(this.s)) && (0 <= this.l && this.l <= 1) && (0 <= this.opacity && this.opacity <= 1);
     },
     formatHsl() {
-      const a3 = clampa(this.opacity);
-      return `${a3 === 1 ? "hsl(" : "hsla("}${clamph(this.h)}, ${clampt(this.s) * 100}%, ${clampt(this.l) * 100}%${a3 === 1 ? ")" : `, ${a3})`}`;
+      const a2 = clampa(this.opacity);
+      return `${a2 === 1 ? "hsl(" : "hsla("}${clamph(this.h)}, ${clampt(this.s) * 100}%, ${clampt(this.l) * 100}%${a2 === 1 ? ")" : `, ${a2})`}`;
     }
   }));
   function clamph(value2) {
@@ -2320,20 +1607,20 @@
     if (o instanceof Lab) return new Lab(o.l, o.a, o.b, o.opacity);
     if (o instanceof Hcl) return hcl2lab(o);
     if (!(o instanceof Rgb)) o = rgbConvert(o);
-    var r = rgb2lrgb(o.r), g2 = rgb2lrgb(o.g), b = rgb2lrgb(o.b), y3 = xyz2lab((0.2225045 * r + 0.7168786 * g2 + 0.0606169 * b) / Yn), x3, z;
-    if (r === g2 && g2 === b) x3 = z = y3;
+    var r = rgb2lrgb(o.r), g2 = rgb2lrgb(o.g), b = rgb2lrgb(o.b), y2 = xyz2lab((0.2225045 * r + 0.7168786 * g2 + 0.0606169 * b) / Yn), x2, z;
+    if (r === g2 && g2 === b) x2 = z = y2;
     else {
-      x3 = xyz2lab((0.4360747 * r + 0.3850649 * g2 + 0.1430804 * b) / Xn);
+      x2 = xyz2lab((0.4360747 * r + 0.3850649 * g2 + 0.1430804 * b) / Xn);
       z = xyz2lab((0.0139322 * r + 0.0971045 * g2 + 0.7141733 * b) / Zn);
     }
-    return new Lab(116 * y3 - 16, 500 * (x3 - y3), 200 * (y3 - z), o.opacity);
+    return new Lab(116 * y2 - 16, 500 * (x2 - y2), 200 * (y2 - z), o.opacity);
   }
-  function lab(l, a3, b, opacity) {
-    return arguments.length === 1 ? labConvert(l) : new Lab(l, a3, b, opacity == null ? 1 : opacity);
+  function lab(l, a2, b, opacity) {
+    return arguments.length === 1 ? labConvert(l) : new Lab(l, a2, b, opacity == null ? 1 : opacity);
   }
-  function Lab(l, a3, b, opacity) {
+  function Lab(l, a2, b, opacity) {
     this.l = +l;
-    this.a = +a3;
+    this.a = +a2;
     this.b = +b;
     this.opacity = +opacity;
   }
@@ -2345,14 +1632,14 @@
       return new Lab(this.l - K * (k2 == null ? 1 : k2), this.a, this.b, this.opacity);
     },
     rgb() {
-      var y3 = (this.l + 16) / 116, x3 = isNaN(this.a) ? y3 : y3 + this.a / 500, z = isNaN(this.b) ? y3 : y3 - this.b / 200;
-      x3 = Xn * lab2xyz(x3);
-      y3 = Yn * lab2xyz(y3);
+      var y2 = (this.l + 16) / 116, x2 = isNaN(this.a) ? y2 : y2 + this.a / 500, z = isNaN(this.b) ? y2 : y2 - this.b / 200;
+      x2 = Xn * lab2xyz(x2);
+      y2 = Yn * lab2xyz(y2);
       z = Zn * lab2xyz(z);
       return new Rgb(
-        lrgb2rgb(3.1338561 * x3 - 1.6168667 * y3 - 0.4906146 * z),
-        lrgb2rgb(-0.9787684 * x3 + 1.9161415 * y3 + 0.033454 * z),
-        lrgb2rgb(0.0719453 * x3 - 0.2289914 * y3 + 1.4052427 * z),
+        lrgb2rgb(3.1338561 * x2 - 1.6168667 * y2 - 0.4906146 * z),
+        lrgb2rgb(-0.9787684 * x2 + 1.9161415 * y2 + 0.033454 * z),
+        lrgb2rgb(0.0719453 * x2 - 0.2289914 * y2 + 1.4052427 * z),
         this.opacity
       );
     }
@@ -2363,11 +1650,11 @@
   function lab2xyz(t) {
     return t > t1 ? t * t * t : t2 * (t - t0);
   }
-  function lrgb2rgb(x3) {
-    return 255 * (x3 <= 31308e-7 ? 12.92 * x3 : 1.055 * Math.pow(x3, 1 / 2.4) - 0.055);
+  function lrgb2rgb(x2) {
+    return 255 * (x2 <= 31308e-7 ? 12.92 * x2 : 1.055 * Math.pow(x2, 1 / 2.4) - 0.055);
   }
-  function rgb2lrgb(x3) {
-    return (x3 /= 255) <= 0.04045 ? x3 / 12.92 : Math.pow((x3 + 0.055) / 1.055, 2.4);
+  function rgb2lrgb(x2) {
+    return (x2 /= 255) <= 0.04045 ? x2 / 12.92 : Math.pow((x2 + 0.055) / 1.055, 2.4);
   }
   function hclConvert(o) {
     if (o instanceof Hcl) return new Hcl(o.h, o.c, o.l, o.opacity);
@@ -2376,12 +1663,12 @@
     var h = Math.atan2(o.b, o.a) * degrees;
     return new Hcl(h < 0 ? h + 360 : h, Math.sqrt(o.a * o.a + o.b * o.b), o.l, o.opacity);
   }
-  function hcl(h, c2, l, opacity) {
-    return arguments.length === 1 ? hclConvert(h) : new Hcl(h, c2, l, opacity == null ? 1 : opacity);
+  function hcl(h, c, l, opacity) {
+    return arguments.length === 1 ? hclConvert(h) : new Hcl(h, c, l, opacity == null ? 1 : opacity);
   }
-  function Hcl(h, c2, l, opacity) {
+  function Hcl(h, c, l, opacity) {
     this.h = +h;
-    this.c = +c2;
+    this.c = +c;
     this.l = +l;
     this.opacity = +opacity;
   }
@@ -2434,11 +1721,11 @@
       return new Cubehelix(this.h, this.s, this.l * k2, this.opacity);
     },
     rgb() {
-      var h = isNaN(this.h) ? 0 : (this.h + 120) * radians, l = +this.l, a3 = isNaN(this.s) ? 0 : this.s * l * (1 - l), cosh2 = Math.cos(h), sinh2 = Math.sin(h);
+      var h = isNaN(this.h) ? 0 : (this.h + 120) * radians, l = +this.l, a2 = isNaN(this.s) ? 0 : this.s * l * (1 - l), cosh2 = Math.cos(h), sinh2 = Math.sin(h);
       return new Rgb(
-        255 * (l + a3 * (A * cosh2 + B * sinh2)),
-        255 * (l + a3 * (C * cosh2 + D * sinh2)),
-        255 * (l + a3 * (E * cosh2)),
+        255 * (l + a2 * (A * cosh2 + B * sinh2)),
+        255 * (l + a2 * (C * cosh2 + D * sinh2)),
+        255 * (l + a2 * (E * cosh2)),
         this.opacity
       );
     }
@@ -2463,32 +1750,32 @@
       return basis((t - i / n) * n, v0, v1, v2, v3);
     };
   }
-  var constant4 = (x3) => () => x3;
-  function linear(a3, d) {
+  var constant3 = (x2) => () => x2;
+  function linear(a2, d) {
     return function(t) {
-      return a3 + t * d;
+      return a2 + t * d;
     };
   }
-  function exponential(a3, b, y3) {
-    return a3 = Math.pow(a3, y3), b = Math.pow(b, y3) - a3, y3 = 1 / y3, function(t) {
-      return Math.pow(a3 + t * b, y3);
+  function exponential(a2, b, y2) {
+    return a2 = Math.pow(a2, y2), b = Math.pow(b, y2) - a2, y2 = 1 / y2, function(t) {
+      return Math.pow(a2 + t * b, y2);
     };
   }
-  function hue$1(a3, b) {
-    var d = b - a3;
-    return d ? linear(a3, d > 180 || d < -180 ? d - 360 * Math.round(d / 360) : d) : constant4(isNaN(a3) ? b : a3);
+  function hue$1(a2, b) {
+    var d = b - a2;
+    return d ? linear(a2, d > 180 || d < -180 ? d - 360 * Math.round(d / 360) : d) : constant3(isNaN(a2) ? b : a2);
   }
-  function gamma(y3) {
-    return (y3 = +y3) === 1 ? nogamma : function(a3, b) {
-      return b - a3 ? exponential(a3, b, y3) : constant4(isNaN(a3) ? b : a3);
+  function gamma(y2) {
+    return (y2 = +y2) === 1 ? nogamma : function(a2, b) {
+      return b - a2 ? exponential(a2, b, y2) : constant3(isNaN(a2) ? b : a2);
     };
   }
-  function nogamma(a3, b) {
-    var d = b - a3;
-    return d ? linear(a3, d) : constant4(isNaN(a3) ? b : a3);
+  function nogamma(a2, b) {
+    var d = b - a2;
+    return d ? linear(a2, d) : constant3(isNaN(a2) ? b : a2);
   }
-  var rgb2 = (function rgbGamma(y3) {
-    var color2 = gamma(y3);
+  var rgb2 = (function rgbGamma(y2) {
+    var color2 = gamma(y2);
     function rgb3(start2, end) {
       var r = color2((start2 = rgb(start2)).r, (end = rgb(end)).r), g2 = color2(start2.g, end.g), b = color2(start2.b, end.b), opacity = nogamma(start2.opacity, end.opacity);
       return function(t) {
@@ -2525,51 +1812,51 @@
   }
   var rgbBasis = rgbSpline(basis$1);
   var rgbBasisClosed = rgbSpline(basisClosed);
-  function numberArray(a3, b) {
+  function numberArray(a2, b) {
     if (!b) b = [];
-    var n = a3 ? Math.min(b.length, a3.length) : 0, c2 = b.slice(), i;
+    var n = a2 ? Math.min(b.length, a2.length) : 0, c = b.slice(), i;
     return function(t) {
-      for (i = 0; i < n; ++i) c2[i] = a3[i] * (1 - t) + b[i] * t;
-      return c2;
+      for (i = 0; i < n; ++i) c[i] = a2[i] * (1 - t) + b[i] * t;
+      return c;
     };
   }
-  function isNumberArray(x3) {
-    return ArrayBuffer.isView(x3) && !(x3 instanceof DataView);
+  function isNumberArray(x2) {
+    return ArrayBuffer.isView(x2) && !(x2 instanceof DataView);
   }
-  function genericArray(a3, b) {
-    var nb = b ? b.length : 0, na = a3 ? Math.min(nb, a3.length) : 0, x3 = new Array(na), c2 = new Array(nb), i;
-    for (i = 0; i < na; ++i) x3[i] = value(a3[i], b[i]);
-    for (; i < nb; ++i) c2[i] = b[i];
+  function genericArray(a2, b) {
+    var nb = b ? b.length : 0, na = a2 ? Math.min(nb, a2.length) : 0, x2 = new Array(na), c = new Array(nb), i;
+    for (i = 0; i < na; ++i) x2[i] = value(a2[i], b[i]);
+    for (; i < nb; ++i) c[i] = b[i];
     return function(t) {
-      for (i = 0; i < na; ++i) c2[i] = x3[i](t);
-      return c2;
+      for (i = 0; i < na; ++i) c[i] = x2[i](t);
+      return c;
     };
   }
-  function date(a3, b) {
+  function date(a2, b) {
     var d = /* @__PURE__ */ new Date();
-    return a3 = +a3, b = +b, function(t) {
-      return d.setTime(a3 * (1 - t) + b * t), d;
+    return a2 = +a2, b = +b, function(t) {
+      return d.setTime(a2 * (1 - t) + b * t), d;
     };
   }
-  function number(a3, b) {
-    return a3 = +a3, b = +b, function(t) {
-      return a3 * (1 - t) + b * t;
+  function number(a2, b) {
+    return a2 = +a2, b = +b, function(t) {
+      return a2 * (1 - t) + b * t;
     };
   }
-  function object(a3, b) {
-    var i = {}, c2 = {}, k2;
-    if (a3 === null || typeof a3 !== "object") a3 = {};
+  function object(a2, b) {
+    var i = {}, c = {}, k2;
+    if (a2 === null || typeof a2 !== "object") a2 = {};
     if (b === null || typeof b !== "object") b = {};
     for (k2 in b) {
-      if (k2 in a3) {
-        i[k2] = value(a3[k2], b[k2]);
+      if (k2 in a2) {
+        i[k2] = value(a2[k2], b[k2]);
       } else {
-        c2[k2] = b[k2];
+        c[k2] = b[k2];
       }
     }
     return function(t) {
-      for (k2 in i) c2[k2] = i[k2](t);
-      return c2;
+      for (k2 in i) c[k2] = i[k2](t);
+      return c;
     };
   }
   var reA = /[-+]?(?:\d+\.?\d*|\.?\d+)(?:[eE][-+]?\d+)?/g;
@@ -2584,10 +1871,10 @@
       return b(t) + "";
     };
   }
-  function string(a3, b) {
+  function string(a2, b) {
     var bi = reA.lastIndex = reB.lastIndex = 0, am, bm, bs, i = -1, s2 = [], q = [];
-    a3 = a3 + "", b = b + "";
-    while ((am = reA.exec(a3)) && (bm = reB.exec(b))) {
+    a2 = a2 + "", b = b + "";
+    while ((am = reA.exec(a2)) && (bm = reB.exec(b))) {
       if ((bs = bm.index) > bi) {
         bs = b.slice(bi, bs);
         if (s2[i]) s2[i] += bs;
@@ -2612,13 +1899,13 @@
       return s2.join("");
     });
   }
-  function value(a3, b) {
-    var t = typeof b, c2;
-    return b == null || t === "boolean" ? constant4(b) : (t === "number" ? number : t === "string" ? (c2 = color(b)) ? (b = c2, rgb2) : string : b instanceof color ? rgb2 : b instanceof Date ? date : isNumberArray(b) ? numberArray : Array.isArray(b) ? genericArray : typeof b.valueOf !== "function" && typeof b.toString !== "function" || isNaN(b) ? object : number)(a3, b);
+  function value(a2, b) {
+    var t = typeof b, c;
+    return b == null || t === "boolean" ? constant3(b) : (t === "number" ? number : t === "string" ? (c = color(b)) ? (b = c, rgb2) : string : b instanceof color ? rgb2 : b instanceof Date ? date : isNumberArray(b) ? numberArray : Array.isArray(b) ? genericArray : typeof b.valueOf !== "function" && typeof b.toString !== "function" || isNaN(b) ? object : number)(a2, b);
   }
-  function round(a3, b) {
-    return a3 = +a3, b = +b, function(t) {
-      return Math.round(a3 * (1 - t) + b * t);
+  function round(a2, b) {
+    return a2 = +a2, b = +b, function(t) {
+      return Math.round(a2 * (1 - t) + b * t);
     };
   }
   var degrees2 = 180 / Math.PI;
@@ -2630,16 +1917,16 @@
     scaleX: 1,
     scaleY: 1
   };
-  function decompose(a3, b, c2, d, e, f) {
+  function decompose(a2, b, c, d, e, f) {
     var scaleX, scaleY, skewX;
-    if (scaleX = Math.sqrt(a3 * a3 + b * b)) a3 /= scaleX, b /= scaleX;
-    if (skewX = a3 * c2 + b * d) c2 -= a3 * skewX, d -= b * skewX;
-    if (scaleY = Math.sqrt(c2 * c2 + d * d)) c2 /= scaleY, d /= scaleY, skewX /= scaleY;
-    if (a3 * d < b * c2) a3 = -a3, b = -b, skewX = -skewX, scaleX = -scaleX;
+    if (scaleX = Math.sqrt(a2 * a2 + b * b)) a2 /= scaleX, b /= scaleX;
+    if (skewX = a2 * c + b * d) c -= a2 * skewX, d -= b * skewX;
+    if (scaleY = Math.sqrt(c * c + d * d)) c /= scaleY, d /= scaleY, skewX /= scaleY;
+    if (a2 * d < b * c) a2 = -a2, b = -b, skewX = -skewX, scaleX = -scaleX;
     return {
       translateX: e,
       translateY: f,
-      rotate: Math.atan2(b, a3) * degrees2,
+      rotate: Math.atan2(b, a2) * degrees2,
       skewX: Math.atan(skewX) * degrees2,
       scaleX,
       scaleY
@@ -2647,8 +1934,8 @@
   }
   var svgNode;
   function parseCss(value2) {
-    const m2 = new (typeof DOMMatrix === "function" ? DOMMatrix : WebKitCSSMatrix)(value2 + "");
-    return m2.isIdentity ? identity : decompose(m2.a, m2.b, m2.c, m2.d, m2.e, m2.f);
+    const m = new (typeof DOMMatrix === "function" ? DOMMatrix : WebKitCSSMatrix)(value2 + "");
+    return m.isIdentity ? identity : decompose(m.a, m.b, m.c, m.d, m.e, m.f);
   }
   function parseSvg(value2) {
     if (value2 == null) return identity;
@@ -2670,18 +1957,18 @@
         s2.push("translate(" + xb + pxComma + yb + pxParen);
       }
     }
-    function rotate(a3, b, s2, q) {
-      if (a3 !== b) {
-        if (a3 - b > 180) b += 360;
-        else if (b - a3 > 180) a3 += 360;
-        q.push({ i: s2.push(pop(s2) + "rotate(", null, degParen) - 2, x: number(a3, b) });
+    function rotate(a2, b, s2, q) {
+      if (a2 !== b) {
+        if (a2 - b > 180) b += 360;
+        else if (b - a2 > 180) a2 += 360;
+        q.push({ i: s2.push(pop(s2) + "rotate(", null, degParen) - 2, x: number(a2, b) });
       } else if (b) {
         s2.push(pop(s2) + "rotate(" + b + degParen);
       }
     }
-    function skewX(a3, b, s2, q) {
-      if (a3 !== b) {
-        q.push({ i: s2.push(pop(s2) + "skewX(", null, degParen) - 2, x: number(a3, b) });
+    function skewX(a2, b, s2, q) {
+      if (a2 !== b) {
+        q.push({ i: s2.push(pop(s2) + "skewX(", null, degParen) - 2, x: number(a2, b) });
       } else if (b) {
         s2.push(pop(s2) + "skewX(" + b + degParen);
       }
@@ -2694,14 +1981,14 @@
         s2.push(pop(s2) + "scale(" + xb + "," + yb + ")");
       }
     }
-    return function(a3, b) {
+    return function(a2, b) {
       var s2 = [], q = [];
-      a3 = parse(a3), b = parse(b);
-      translate(a3.translateX, a3.translateY, b.translateX, b.translateY, s2, q);
-      rotate(a3.rotate, b.rotate, s2, q);
-      skewX(a3.skewX, b.skewX, s2, q);
-      scale(a3.scaleX, a3.scaleY, b.scaleX, b.scaleY, s2, q);
-      a3 = b = null;
+      a2 = parse(a2), b = parse(b);
+      translate(a2.translateX, a2.translateY, b.translateX, b.translateY, s2, q);
+      rotate(a2.rotate, b.rotate, s2, q);
+      skewX(a2.skewX, b.skewX, s2, q);
+      scale(a2.scaleX, a2.scaleY, b.scaleX, b.scaleY, s2, q);
+      a2 = b = null;
       return function(t) {
         var i = -1, n = q.length, o;
         while (++i < n) s2[(o = q[i]).i] = o.x(t);
@@ -2712,14 +1999,14 @@
   var interpolateTransformCss = interpolateTransform(parseCss, "px, ", "px)", "deg)");
   var interpolateTransformSvg = interpolateTransform(parseSvg, ", ", ")", ")");
   var epsilon2 = 1e-12;
-  function cosh(x3) {
-    return ((x3 = Math.exp(x3)) + 1 / x3) / 2;
+  function cosh(x2) {
+    return ((x2 = Math.exp(x2)) + 1 / x2) / 2;
   }
-  function sinh(x3) {
-    return ((x3 = Math.exp(x3)) - 1 / x3) / 2;
+  function sinh(x2) {
+    return ((x2 = Math.exp(x2)) - 1 / x2) / 2;
   }
-  function tanh(x3) {
-    return ((x3 = Math.exp(2 * x3)) - 1) / (x3 + 1);
+  function tanh(x2) {
+    return ((x2 = Math.exp(2 * x2)) - 1) / (x2 + 1);
   }
   var zoom = (function zoomRho(rho, rho2, rho4) {
     function zoom4(p0, p1) {
@@ -2770,10 +2057,10 @@
   var hslLong = hsl2(nogamma);
   function hcl2(hue) {
     return function(start2, end) {
-      var h = hue((start2 = hcl(start2)).h, (end = hcl(end)).h), c2 = nogamma(start2.c, end.c), l = nogamma(start2.l, end.l), opacity = nogamma(start2.opacity, end.opacity);
+      var h = hue((start2 = hcl(start2)).h, (end = hcl(end)).h), c = nogamma(start2.c, end.c), l = nogamma(start2.l, end.l), opacity = nogamma(start2.opacity, end.opacity);
       return function(t) {
         start2.h = h(t);
-        start2.c = c2(t);
+        start2.c = c(t);
         start2.l = l(t);
         start2.opacity = opacity(t);
         return start2 + "";
@@ -2783,14 +2070,14 @@
   var hcl_default = hcl2(hue$1);
   var hclLong = hcl2(nogamma);
   function cubehelix2(hue) {
-    return (function cubehelixGamma(y3) {
-      y3 = +y3;
+    return (function cubehelixGamma(y2) {
+      y2 = +y2;
       function cubehelix3(start2, end) {
         var h = hue((start2 = cubehelix(start2)).h, (end = cubehelix(end)).h), s2 = nogamma(start2.s, end.s), l = nogamma(start2.l, end.l), opacity = nogamma(start2.opacity, end.opacity);
         return function(t) {
           start2.h = h(t);
           start2.s = s2(t);
-          start2.l = l(Math.pow(t, y3));
+          start2.l = l(Math.pow(t, y2));
           start2.opacity = opacity(t);
           return start2 + "";
         };
@@ -2812,13 +2099,13 @@
   var RUNNING = 4;
   var ENDING = 5;
   var ENDED = 6;
-  function schedule(node, name, id2, index2, group, timing) {
+  function schedule(node, name, id2, index, group, timing) {
     var schedules = node.__transition;
     if (!schedules) node.__transition = {};
     else if (id2 in schedules) return;
     create(node, id2, {
       name,
-      index: index2,
+      index,
       // For context during callback.
       group,
       // For context during callback.
@@ -2993,9 +2280,9 @@
       return get2(node, id2).value[name];
     };
   }
-  function interpolate(a3, b) {
-    var c2;
-    return (typeof b === "number" ? number : b instanceof color ? rgb2 : (c2 = color(b)) ? (b = c2, rgb2) : string)(a3, b);
+  function interpolate(a2, b) {
+    var c;
+    return (typeof b === "number" ? number : b instanceof color ? rgb2 : (c = color(b)) ? (b = c, rgb2) : string)(a2, b);
   }
   function attrRemove2(name) {
     return function() {
@@ -3134,7 +2421,7 @@
   }
   function transition_filter(match) {
     if (typeof match !== "function") match = matcher(match);
-    for (var groups = this._groups, m2 = groups.length, subgroups = new Array(m2), j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, subgroups = new Array(m), j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, subgroup = subgroups[j] = [], node, i = 0; i < n; ++i) {
         if ((node = group[i]) && match.call(node, node.__data__, i, group)) {
           subgroup.push(node);
@@ -3145,7 +2432,7 @@
   }
   function transition_merge(transition2) {
     if (transition2._id !== this._id) throw new Error();
-    for (var groups0 = this._groups, groups1 = transition2._groups, m0 = groups0.length, m1 = groups1.length, m2 = Math.min(m0, m1), merges = new Array(m0), j = 0; j < m2; ++j) {
+    for (var groups0 = this._groups, groups1 = transition2._groups, m0 = groups0.length, m1 = groups1.length, m = Math.min(m0, m1), merges = new Array(m0), j = 0; j < m; ++j) {
       for (var group0 = groups0[j], group1 = groups1[j], n = group0.length, merge = merges[j] = new Array(n), node, i = 0; i < n; ++i) {
         if (node = group0[i] || group1[i]) {
           merge[i] = node;
@@ -3189,7 +2476,7 @@
   function transition_select(select2) {
     var name = this._name, id2 = this._id;
     if (typeof select2 !== "function") select2 = selector(select2);
-    for (var groups = this._groups, m2 = groups.length, subgroups = new Array(m2), j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, subgroups = new Array(m), j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, subgroup = subgroups[j] = new Array(n), node, subnode, i = 0; i < n; ++i) {
         if ((node = group[i]) && (subnode = select2.call(node, node.__data__, i, group))) {
           if ("__data__" in node) subnode.__data__ = node.__data__;
@@ -3203,7 +2490,7 @@
   function transition_selectAll(select2) {
     var name = this._name, id2 = this._id;
     if (typeof select2 !== "function") select2 = selectorAll(select2);
-    for (var groups = this._groups, m2 = groups.length, subgroups = [], parents = [], j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, subgroups = [], parents = [], j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, node, i = 0; i < n; ++i) {
         if (node = group[i]) {
           for (var children2 = select2.call(node, node.__data__, i, group), child, inherit2 = get2(node, id2), k2 = 0, l = children2.length; k2 < l; ++k2) {
@@ -3321,7 +2608,7 @@
   }
   function transition_transition() {
     var name = this._name, id0 = this._id, id1 = newId();
-    for (var groups = this._groups, m2 = groups.length, j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, node, i = 0; i < n; ++i) {
         if (node = group[i]) {
           var inherit2 = get2(node, id0);
@@ -3424,7 +2711,7 @@
     } else {
       id2 = newId(), (timing = defaultTiming).time = now(), name = name == null ? null : name + "";
     }
-    for (var groups = this._groups, m2 = groups.length, j = 0; j < m2; ++j) {
+    for (var groups = this._groups, m = groups.length, j = 0; j < m; ++j) {
       for (var group = groups[j], n = group.length, node, i = 0; i < n; ++i) {
         if (node = group[i]) {
           schedule(node, name, id2, i, group, timing || inherit(node, id2));
@@ -3437,7 +2724,7 @@
   selection.prototype.transition = selection_transition;
 
   // node_modules/.pnpm/d3-zoom@3.0.1/node_modules/d3-zoom/dist/d3-zoom.mjs
-  var constant5 = (x3) => () => x3;
+  var constant4 = (x2) => () => x2;
   function ZoomEvent(type, {
     sourceEvent: sourceEvent2,
     target,
@@ -3452,42 +2739,42 @@
       _: { value: dispatch2 }
     });
   }
-  function Transform(k2, x3, y3) {
+  function Transform(k2, x2, y2) {
     this.k = k2;
-    this.x = x3;
-    this.y = y3;
+    this.x = x2;
+    this.y = y2;
   }
   Transform.prototype = {
     constructor: Transform,
     scale: function(k2) {
       return k2 === 1 ? this : new Transform(this.k * k2, this.x, this.y);
     },
-    translate: function(x3, y3) {
-      return x3 === 0 & y3 === 0 ? this : new Transform(this.k, this.x + this.k * x3, this.y + this.k * y3);
+    translate: function(x2, y2) {
+      return x2 === 0 & y2 === 0 ? this : new Transform(this.k, this.x + this.k * x2, this.y + this.k * y2);
     },
     apply: function(point2) {
       return [point2[0] * this.k + this.x, point2[1] * this.k + this.y];
     },
-    applyX: function(x3) {
-      return x3 * this.k + this.x;
+    applyX: function(x2) {
+      return x2 * this.k + this.x;
     },
-    applyY: function(y3) {
-      return y3 * this.k + this.y;
+    applyY: function(y2) {
+      return y2 * this.k + this.y;
     },
     invert: function(location2) {
       return [(location2[0] - this.x) / this.k, (location2[1] - this.y) / this.k];
     },
-    invertX: function(x3) {
-      return (x3 - this.x) / this.k;
+    invertX: function(x2) {
+      return (x2 - this.x) / this.k;
     },
-    invertY: function(y3) {
-      return (y3 - this.y) / this.k;
+    invertY: function(y2) {
+      return (y2 - this.y) / this.k;
     },
-    rescaleX: function(x3) {
-      return x3.copy().domain(x3.range().map(this.invertX, this).map(x3.invert, x3));
+    rescaleX: function(x2) {
+      return x2.copy().domain(x2.range().map(this.invertX, this).map(x2.invert, x2));
     },
-    rescaleY: function(y3) {
-      return y3.copy().domain(y3.range().map(this.invertY, this).map(y3.invert, y3));
+    rescaleY: function(y2) {
+      return y2.copy().domain(y2.range().map(this.invertY, this).map(y2.invert, y2));
     },
     toString: function() {
       return "translate(" + this.x + "," + this.y + ") scale(" + this.k + ")";
@@ -3565,20 +2852,20 @@
         return constrain(translate(scale(t02, k1), p0, p1), e, translateExtent);
       }, p, event);
     };
-    zoom4.translateBy = function(selection2, x3, y3, event) {
+    zoom4.translateBy = function(selection2, x2, y2, event) {
       zoom4.transform(selection2, function() {
         return constrain(this.__zoom.translate(
-          typeof x3 === "function" ? x3.apply(this, arguments) : x3,
-          typeof y3 === "function" ? y3.apply(this, arguments) : y3
+          typeof x2 === "function" ? x2.apply(this, arguments) : x2,
+          typeof y2 === "function" ? y2.apply(this, arguments) : y2
         ), extent.apply(this, arguments), translateExtent);
       }, null, event);
     };
-    zoom4.translateTo = function(selection2, x3, y3, p, event) {
+    zoom4.translateTo = function(selection2, x2, y2, p, event) {
       zoom4.transform(selection2, function() {
         var e = extent.apply(this, arguments), t = this.__zoom, p0 = p == null ? centroid(e) : typeof p === "function" ? p.apply(this, arguments) : p;
         return constrain(identity2.translate(p0[0], p0[1]).scale(t.k).translate(
-          typeof x3 === "function" ? -x3.apply(this, arguments) : -x3,
-          typeof y3 === "function" ? -y3.apply(this, arguments) : -y3
+          typeof x2 === "function" ? -x2.apply(this, arguments) : -x2,
+          typeof y2 === "function" ? -y2.apply(this, arguments) : -y2
         ), e, translateExtent);
       }, p, event);
     };
@@ -3587,8 +2874,8 @@
       return k2 === transform2.k ? transform2 : new Transform(k2, transform2.x, transform2.y);
     }
     function translate(transform2, p0, p1) {
-      var x3 = p0[0] - p1[0] * transform2.k, y3 = p0[1] - p1[1] * transform2.k;
-      return x3 === transform2.x && y3 === transform2.y ? transform2 : new Transform(transform2.k, x3, y3);
+      var x2 = p0[0] - p1[0] * transform2.k, y2 = p0[1] - p1[1] * transform2.k;
+      return x2 === transform2.x && y2 === transform2.y ? transform2 : new Transform(transform2.k, x2, y2);
     }
     function centroid(extent2) {
       return [(+extent2[0][0] + +extent2[1][0]) / 2, (+extent2[0][1] + +extent2[1][1]) / 2];
@@ -3599,7 +2886,7 @@
       }).on("interrupt.zoom end.zoom", function() {
         gesture(this, arguments).event(event).end();
       }).tween("zoom", function() {
-        var that = this, args = arguments, g2 = gesture(that, args).event(event), e = extent.apply(that, args), p = point2 == null ? centroid(e) : typeof point2 === "function" ? point2.apply(that, args) : point2, w = Math.max(e[1][0] - e[0][0], e[1][1] - e[0][1]), a3 = that.__zoom, b = typeof transform2 === "function" ? transform2.apply(that, args) : transform2, i = interpolate2(a3.invert(p).concat(w / a3.k), b.invert(p).concat(w / b.k));
+        var that = this, args = arguments, g2 = gesture(that, args).event(event), e = extent.apply(that, args), p = point2 == null ? centroid(e) : typeof point2 === "function" ? point2.apply(that, args) : point2, w = Math.max(e[1][0] - e[0][0], e[1][1] - e[0][1]), a2 = that.__zoom, b = typeof transform2 === "function" ? transform2.apply(that, args) : transform2, i = interpolate2(a2.invert(p).concat(w / a2.k), b.invert(p).concat(w / b.k));
         return function(t) {
           if (t === 1) t = b;
           else {
@@ -3780,16 +3067,16 @@
       }
     }
     zoom4.wheelDelta = function(_) {
-      return arguments.length ? (wheelDelta = typeof _ === "function" ? _ : constant5(+_), zoom4) : wheelDelta;
+      return arguments.length ? (wheelDelta = typeof _ === "function" ? _ : constant4(+_), zoom4) : wheelDelta;
     };
     zoom4.filter = function(_) {
-      return arguments.length ? (filter2 = typeof _ === "function" ? _ : constant5(!!_), zoom4) : filter2;
+      return arguments.length ? (filter2 = typeof _ === "function" ? _ : constant4(!!_), zoom4) : filter2;
     };
     zoom4.touchable = function(_) {
-      return arguments.length ? (touchable = typeof _ === "function" ? _ : constant5(!!_), zoom4) : touchable;
+      return arguments.length ? (touchable = typeof _ === "function" ? _ : constant4(!!_), zoom4) : touchable;
     };
     zoom4.extent = function(_) {
-      return arguments.length ? (extent = typeof _ === "function" ? _ : constant5([[+_[0][0], +_[0][1]], [+_[1][0], +_[1][1]]]), zoom4) : extent;
+      return arguments.length ? (extent = typeof _ === "function" ? _ : constant4([[+_[0][0], +_[0][1]], [+_[1][0], +_[1][1]]]), zoom4) : extent;
     };
     zoom4.scaleExtent = function(_) {
       return arguments.length ? (scaleExtent[0] = +_[0], scaleExtent[1] = +_[1], zoom4) : [scaleExtent[0], scaleExtent[1]];
@@ -3882,7 +3169,6 @@
 
   // frontend/src/lib.ts
   var targetProject = (r) => r.target_project ?? r.project;
-  var eventMatchesNode = (d, ev, name) => d.name === name && (!ev.project || !d.project || d.project === ev.project);
   var shouldRefetchGraph = (events, previousPassTs, currentPassTs) => events.some((ev) => ev.kind !== "read") || previousPassTs !== void 0 && previousPassTs !== currentPassTs;
   var filterEntities = (entities, { project = "", types = /* @__PURE__ */ new Set(), statuses = /* @__PURE__ */ new Set() }) => entities.filter((e) => (!project || e.project === project) && (!types.size || types.has(e.entity_type)) && (statuses.size ? statuses.has(e.status) : e.status !== "archived"));
   var MAP_PREFIX = "~map";
@@ -3911,7 +3197,7 @@
       if (!groups.has(key)) groups.set(key, { type: r.relation_type, direction, names: [] });
       groups.get(key).names.push(out ? { project: targetProject(r), name: r.target } : { project: r.project, name: r.source });
     }
-    return [...groups.values()].map((g2) => ({ ...g2, names: g2.names.sort((a3, b) => a3.name.localeCompare(b.name) || a3.project.localeCompare(b.project)) })).sort((a3, b) => a3.type.localeCompare(b.type) || a3.direction.localeCompare(b.direction));
+    return [...groups.values()].map((g2) => ({ ...g2, names: g2.names.sort((a2, b) => a2.name.localeCompare(b.name) || a2.project.localeCompare(b.project)) })).sort((a2, b) => a2.type.localeCompare(b.type) || a2.direction.localeCompare(b.direction));
   };
   var EGO_MAX_NODES = 60;
   var egoGraph = (relations, project, name, hops = 1, max = EGO_MAX_NODES) => {
@@ -3937,39 +3223,31 @@
   var facetCounts = (items, values) => {
     const counts = /* @__PURE__ */ new Map();
     for (const item of items) for (const v of new Set(values(item))) if (v) counts.set(v, (counts.get(v) || 0) + 1);
-    return [...counts].sort((a3, b) => b[1] - a3[1] || a3[0].localeCompare(b[0]));
+    return [...counts].sort((a2, b) => b[1] - a2[1] || a2[0].localeCompare(b[0]));
   };
   var filterByProvenance = (hits, provenances) => provenances.size ? hits.filter((h) => hitProvenances(h).some((p) => provenances.has(p))) : hits;
   var OPEN_STATUSES = /* @__PURE__ */ new Set(["in-progress", "blocked"]);
   var openWork = (entities, project = "") => {
     const groups = /* @__PURE__ */ new Map();
-    entities.filter((e) => OPEN_STATUSES.has(e.status) && (!project || e.project === project)).sort((a3, b) => (a3.updated_at || "").localeCompare(b.updated_at || "")).forEach((e) => {
+    entities.filter((e) => OPEN_STATUSES.has(e.status) && (!project || e.project === project)).sort((a2, b) => (a2.updated_at || "").localeCompare(b.updated_at || "")).forEach((e) => {
       if (!groups.has(e.project)) groups.set(e.project, []);
       groups.get(e.project).push(e);
     });
-    return [...groups].map(([name, list]) => ({ project: name, entities: list })).sort((a3, b) => a3.project.localeCompare(b.project));
+    return [...groups].map(([name, list]) => ({ project: name, entities: list })).sort((a2, b) => a2.project.localeCompare(b.project));
   };
-  var moveSelection = (index2, delta, length) => {
+  var moveSelection = (index, delta, length) => {
     if (!length) return -1;
-    if (index2 < 0) return delta > 0 ? 0 : length - 1;
-    return Math.min(length - 1, Math.max(0, index2 + delta));
+    if (index < 0) return delta > 0 ? 0 : length - 1;
+    return Math.min(length - 1, Math.max(0, index + delta));
   };
   var escapeHtml = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
   function formatDuration(seconds) {
     const s2 = Math.max(0, Math.round(seconds));
     if (s2 < 60) return `${s2}s`;
-    const m2 = Math.round(s2 / 60);
-    if (m2 < 60) return `${m2}m`;
-    const h = Math.floor(m2 / 60);
-    return `${h}h ${m2 % 60}m`;
-  }
-  function settleLayout(sim, budgetMs, now2 = () => performance.now()) {
-    const end = now2() + budgetMs;
-    while (sim.alpha() >= sim.alphaMin()) {
-      if (now2() >= end) return false;
-      sim.tick();
-    }
-    return true;
+    const m = Math.round(s2 / 60);
+    if (m < 60) return `${m}m`;
+    const h = Math.floor(m / 60);
+    return `${h}h ${m % 60}m`;
   }
 
   // frontend/src/activity.ts
@@ -4050,7 +3328,7 @@
   var dreamAction = (op) => DREAM_ACTIONS[op.action] || { label: "demoted", mark: "-1" };
   function renderDream(d) {
     const tiers = d.tiers || {};
-    const anyEnabled = d.available && Object.values(tiers).some((c2) => c2?.enabled);
+    const anyEnabled = d.available && Object.values(tiers).some((c) => c?.enabled);
     const head = document.getElementById("dream-head");
     head.classList.toggle("on", !!anyEnabled);
     head.classList.toggle("running", !!d.running);
@@ -4174,18 +3452,115 @@
     }
   }
 
+  // frontend/src/layout-client.ts
+  var toWire = (nodes2, radius) => nodes2.map((d) => ({ id: d.id, r: radius(d), x: d.x, y: d.y, fx: d.fx ?? void 0, fy: d.fy ?? void 0 }));
+  var indexLinks = (nodes2, links2) => {
+    const index = new Map(nodes2.map((d, i) => [d, i]));
+    return { index, wire: links2.map((l) => [index.get(l.source), index.get(l.target)]) };
+  };
+  var apply = (nodes2, positions) => nodes2.forEach((d, i) => {
+    d.x = positions[2 * i];
+    d.y = positions[2 * i + 1];
+  });
+  function createLayoutClient(worker, nextFrame = (cb) => requestAnimationFrame(cb)) {
+    let gen = 0, egoGen = 0, laidOut = false, running = false, nodes2 = [], index = /* @__PURE__ */ new Map(), opts = null;
+    const dragged2 = /* @__PURE__ */ new Set();
+    let egoNodes = [], egoDone = null;
+    const ackNextFrame = () => {
+      const at = gen;
+      nextFrame(() => {
+        if (at === gen) worker.postMessage({ type: "ack", gen });
+      });
+    };
+    worker.onmessage = ({ data: msg }) => {
+      if (msg.type === "egoLaidOut") {
+        if (msg.egoGen !== egoGen || !egoDone) return;
+        apply(egoNodes, msg.positions);
+        egoDone(true);
+        egoDone = null;
+        return;
+      }
+      if (msg.gen !== gen) return;
+      apply(nodes2, msg.positions);
+      if (msg.type === "laidOut") {
+        laidOut = true;
+        running = !msg.done;
+        opts.onLaidOut(msg.done);
+        if (!msg.done) ackNextFrame();
+      } else if (msg.type === "frame") {
+        running = true;
+        opts.onFrame();
+        ackNextFrame();
+      } else {
+        running = false;
+        opts.onSettled();
+      }
+    };
+    const send = (ns, links2) => {
+      nodes2 = ns;
+      const { index: next, wire } = indexLinks(ns, links2);
+      index = next;
+      gen++;
+      running = true;
+      return { gen, nodes: toWire(ns, opts.radius), links: wire };
+    };
+    const client = {
+      // A new graph: laid out unseen for up to hiddenMs, then onLaidOut, then frames until onSettled.
+      start(ns, links2, options) {
+        opts = options;
+        laidOut = false;
+        const { width: width2, height: height2, hiddenMs } = options;
+        worker.postMessage({ type: "start", ...send(ns, links2), width: width2, height: height2, hiddenMs });
+      },
+      // A topology change keeps current positions and runs frames with no new onLaidOut, unless the first layout is still hidden.
+      update(ns, links2) {
+        if (!laidOut) return client.start(ns, links2, opts);
+        worker.postMessage({ type: "update", ...send(ns, links2) });
+      },
+      drag(d, x2, y2) {
+        if (index.has(d)) {
+          dragged2.add(d);
+          worker.postMessage({ type: "drag", gen, index: index.get(d), x: x2, y: y2 });
+        }
+      },
+      // Unpins a node this client dragged. A node that was never dragged sends nothing.
+      release(d) {
+        if (dragged2.delete(d) && index.has(d)) worker.postMessage({ type: "release", gen, index: index.get(d) });
+      },
+      stop() {
+        gen++;
+        running = false;
+        laidOut = false;
+        worker.postMessage({ type: "stop" });
+      },
+      // True from start until the layout settles, and again while a drag or update moves nodes.
+      running: () => running,
+      // Lays out an ego graph and writes its positions. Resolves false when a newer ego call replaced it.
+      ego(ns, links2) {
+        if (egoDone) egoDone(false);
+        egoNodes = ns;
+        egoGen++;
+        worker.postMessage({ type: "ego", egoGen, nodes: toWire(ns, () => 0), links: indexLinks(ns, links2).wire });
+        return new Promise((resolve) => {
+          egoDone = resolve;
+        });
+      }
+    };
+    return client;
+  }
+
   // frontend/src/ego.ts
-  var LAYOUT_TICKS = 200;
   var CENTRE_RADIUS = 10;
   var NODE_RADIUS = 6;
   var LABEL_MAX_CHARS = 28;
-  function renderEgo({ svg: svg2, caption, entity, relations, entities, hops, onSelect }) {
+  async function renderEgo({ svg: svg2, caption, entity, relations, entities, hops, onSelect, layout }) {
     const { nodes: names, links: links2, truncated } = egoGraph(relations, entity.project, entity.name, hops);
     const byName = new Map(entities.filter((e) => e.project === entity.project).map((e) => [e.name, e]));
     const width2 = svg2.clientWidth || 420, height2 = svg2.clientHeight || 260;
     const nodes2 = names.map((name, i) => ({ name, entity: byName.get(name), centre: i === 0, ...i === 0 ? { fx: 0, fy: 0 } : {} }));
-    const edges = links2.map((l) => ({ source: l.source, target: l.target, type: l.relation_type }));
-    simulation(nodes2).force("link", link(edges).id((d) => d.name).distance(90)).force("charge", manyBody().strength(-220)).force("collide", collide(30)).stop().tick(LAYOUT_TICKS);
+    const byNode = new Map(nodes2.map((d) => [d.name, d]));
+    const edges = links2.map((l) => ({ source: byNode.get(l.source), target: byNode.get(l.target), type: l.relation_type }));
+    if (!await layout(nodes2, edges)) return;
     const xs = nodes2.map((d) => d.x), ys = nodes2.map((d) => d.y), pad = 40;
     const minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
     const viewW = Math.max(Math.max(...xs) + pad - minX, width2 / 2), viewH = Math.max(Math.max(...ys) + pad - minY, height2 / 2);
@@ -4208,56 +3583,56 @@
   }
 
   // node_modules/.pnpm/d3-array@3.2.5/node_modules/d3-array/dist/d3-array.mjs
-  function ascending2(a3, b) {
-    return a3 == null || b == null ? NaN : a3 < b ? -1 : a3 > b ? 1 : a3 >= b ? 0 : NaN;
+  function ascending2(a2, b) {
+    return a2 == null || b == null ? NaN : a2 < b ? -1 : a2 > b ? 1 : a2 >= b ? 0 : NaN;
   }
-  function descending(a3, b) {
-    return a3 == null || b == null ? NaN : b < a3 ? -1 : b > a3 ? 1 : b >= a3 ? 0 : NaN;
+  function descending(a2, b) {
+    return a2 == null || b == null ? NaN : b < a2 ? -1 : b > a2 ? 1 : b >= a2 ? 0 : NaN;
   }
   function bisector(f) {
     let compare1, compare2, delta;
     if (f.length !== 2) {
       compare1 = ascending2;
-      compare2 = (d, x3) => ascending2(f(d), x3);
-      delta = (d, x3) => f(d) - x3;
+      compare2 = (d, x2) => ascending2(f(d), x2);
+      delta = (d, x2) => f(d) - x2;
     } else {
       compare1 = f === ascending2 || f === descending ? f : zero2;
       compare2 = f;
       delta = f;
     }
-    function left(a3, x3, lo = 0, hi = a3.length) {
+    function left(a2, x2, lo = 0, hi = a2.length) {
       if (lo < hi) {
-        if (compare1(x3, x3) !== 0) return hi;
+        if (compare1(x2, x2) !== 0) return hi;
         do {
           const mid = lo + hi >>> 1;
-          if (compare2(a3[mid], x3) < 0) lo = mid + 1;
+          if (compare2(a2[mid], x2) < 0) lo = mid + 1;
           else hi = mid;
         } while (lo < hi);
       }
       return lo;
     }
-    function right(a3, x3, lo = 0, hi = a3.length) {
+    function right(a2, x2, lo = 0, hi = a2.length) {
       if (lo < hi) {
-        if (compare1(x3, x3) !== 0) return hi;
+        if (compare1(x2, x2) !== 0) return hi;
         do {
           const mid = lo + hi >>> 1;
-          if (compare2(a3[mid], x3) <= 0) lo = mid + 1;
+          if (compare2(a2[mid], x2) <= 0) lo = mid + 1;
           else hi = mid;
         } while (lo < hi);
       }
       return lo;
     }
-    function center2(a3, x3, lo = 0, hi = a3.length) {
-      const i = left(a3, x3, lo, hi - 1);
-      return i > lo && delta(a3[i - 1], x3) > -delta(a3[i], x3) ? i - 1 : i;
+    function center(a2, x2, lo = 0, hi = a2.length) {
+      const i = left(a2, x2, lo, hi - 1);
+      return i > lo && delta(a2[i - 1], x2) > -delta(a2[i], x2) ? i - 1 : i;
     }
-    return { left, center: center2, right };
+    return { left, center, right };
   }
   function zero2() {
     return 0;
   }
-  function number2(x3) {
-    return x3 === null ? NaN : +x3;
+  function number2(x2) {
+    return x2 === null ? NaN : +x2;
   }
   var ascendingBisect = bisector(ascending2);
   var bisectRight = ascendingBisect.right;
@@ -4296,13 +3671,13 @@
     };
   }
   function blurh(blur, T, S, w, h) {
-    for (let y3 = 0, n = w * h; y3 < n; ) {
-      blur(T, S, y3, y3 += w, 1);
+    for (let y2 = 0, n = w * h; y2 < n; ) {
+      blur(T, S, y2, y2 += w, 1);
     }
   }
   function blurv(blur, T, S, w, h) {
-    for (let x3 = 0, n = w * h; x3 < w; ++x3) {
-      blur(T, S, x3, x3 + n, w);
+    for (let x2 = 0, n = w * h; x2 < w; ++x2) {
+      blur(T, S, x2, x2 + n, w);
     }
   }
   function blurfImage(radius) {
@@ -4404,10 +3779,10 @@
   var shuffle = shuffler(Math.random);
   function shuffler(random) {
     return function shuffle2(array4, i0 = 0, i1 = array4.length) {
-      let m2 = i1 - (i0 = +i0);
-      while (m2) {
-        const i = random() * m2-- | 0, t = array4[m2 + i0];
-        array4[m2 + i0] = array4[i + i0];
+      let m = i1 - (i0 = +i0);
+      while (m) {
+        const i = random() * m-- | 0, t = array4[m + i0];
+        array4[m + i0] = array4[i + i0];
         array4[i + i0] = t;
       }
       return array4;
@@ -4415,19 +3790,19 @@
   }
 
   // node_modules/.pnpm/d3-format@3.1.3/node_modules/d3-format/dist/d3-format.mjs
-  function formatDecimal(x3) {
-    return Math.abs(x3 = Math.round(x3)) >= 1e21 ? x3.toLocaleString("en").replace(/,/g, "") : x3.toString(10);
+  function formatDecimal(x2) {
+    return Math.abs(x2 = Math.round(x2)) >= 1e21 ? x2.toLocaleString("en").replace(/,/g, "") : x2.toString(10);
   }
-  function formatDecimalParts(x3, p) {
-    if (!isFinite(x3) || x3 === 0) return null;
-    var i = (x3 = p ? x3.toExponential(p - 1) : x3.toExponential()).indexOf("e"), coefficient = x3.slice(0, i);
+  function formatDecimalParts(x2, p) {
+    if (!isFinite(x2) || x2 === 0) return null;
+    var i = (x2 = p ? x2.toExponential(p - 1) : x2.toExponential()).indexOf("e"), coefficient = x2.slice(0, i);
     return [
       coefficient.length > 1 ? coefficient[0] + coefficient.slice(2) : coefficient,
-      +x3.slice(i + 1)
+      +x2.slice(i + 1)
     ];
   }
-  function exponent2(x3) {
-    return x3 = formatDecimalParts(Math.abs(x3)), x3 ? x3[1] : NaN;
+  function exponent2(x2) {
+    return x2 = formatDecimalParts(Math.abs(x2)), x2 ? x2[1] : NaN;
   }
   function formatGroup(grouping, thousands) {
     return function(value2, width2) {
@@ -4500,35 +3875,35 @@
     return i0 > 0 ? s2.slice(0, i0) + s2.slice(i1 + 1) : s2;
   }
   var prefixExponent;
-  function formatPrefixAuto(x3, p) {
-    var d = formatDecimalParts(x3, p);
-    if (!d) return prefixExponent = void 0, x3.toPrecision(p);
+  function formatPrefixAuto(x2, p) {
+    var d = formatDecimalParts(x2, p);
+    if (!d) return prefixExponent = void 0, x2.toPrecision(p);
     var coefficient = d[0], exponent3 = d[1], i = exponent3 - (prefixExponent = Math.max(-8, Math.min(8, Math.floor(exponent3 / 3))) * 3) + 1, n = coefficient.length;
-    return i === n ? coefficient : i > n ? coefficient + new Array(i - n + 1).join("0") : i > 0 ? coefficient.slice(0, i) + "." + coefficient.slice(i) : "0." + new Array(1 - i).join("0") + formatDecimalParts(x3, Math.max(0, p + i - 1))[0];
+    return i === n ? coefficient : i > n ? coefficient + new Array(i - n + 1).join("0") : i > 0 ? coefficient.slice(0, i) + "." + coefficient.slice(i) : "0." + new Array(1 - i).join("0") + formatDecimalParts(x2, Math.max(0, p + i - 1))[0];
   }
-  function formatRounded(x3, p) {
-    var d = formatDecimalParts(x3, p);
-    if (!d) return x3 + "";
+  function formatRounded(x2, p) {
+    var d = formatDecimalParts(x2, p);
+    if (!d) return x2 + "";
     var coefficient = d[0], exponent3 = d[1];
     return exponent3 < 0 ? "0." + new Array(-exponent3).join("0") + coefficient : coefficient.length > exponent3 + 1 ? coefficient.slice(0, exponent3 + 1) + "." + coefficient.slice(exponent3 + 1) : coefficient + new Array(exponent3 - coefficient.length + 2).join("0");
   }
   var formatTypes = {
-    "%": (x3, p) => (x3 * 100).toFixed(p),
-    "b": (x3) => Math.round(x3).toString(2),
-    "c": (x3) => x3 + "",
+    "%": (x2, p) => (x2 * 100).toFixed(p),
+    "b": (x2) => Math.round(x2).toString(2),
+    "c": (x2) => x2 + "",
     "d": formatDecimal,
-    "e": (x3, p) => x3.toExponential(p),
-    "f": (x3, p) => x3.toFixed(p),
-    "g": (x3, p) => x3.toPrecision(p),
-    "o": (x3) => Math.round(x3).toString(8),
-    "p": (x3, p) => formatRounded(x3 * 100, p),
+    "e": (x2, p) => x2.toExponential(p),
+    "f": (x2, p) => x2.toFixed(p),
+    "g": (x2, p) => x2.toPrecision(p),
+    "o": (x2) => Math.round(x2).toString(8),
+    "p": (x2, p) => formatRounded(x2 * 100, p),
     "r": formatRounded,
     "s": formatPrefixAuto,
-    "X": (x3) => Math.round(x3).toString(16).toUpperCase(),
-    "x": (x3) => Math.round(x3).toString(16)
+    "X": (x2) => Math.round(x2).toString(16).toUpperCase(),
+    "x": (x2) => Math.round(x2).toString(16)
   };
-  function identity3(x3) {
-    return x3;
+  function identity3(x2) {
+    return x2;
   }
   var map = Array.prototype.map;
   var prefixes = ["y", "z", "a", "f", "p", "n", "µ", "m", "", "k", "M", "G", "T", "P", "E", "Z", "Y"];
@@ -4544,7 +3919,7 @@
       var formatType = formatTypes[type], maybeSuffix = /[defgprs%]/.test(type);
       precision = precision === void 0 ? 6 : /[gprs]/.test(type) ? Math.max(1, Math.min(21, precision)) : Math.max(0, Math.min(20, precision));
       function format2(value2) {
-        var valuePrefix = prefix, valueSuffix = suffix, i, n, c2;
+        var valuePrefix = prefix, valueSuffix = suffix, i, n, c;
         if (type === "c") {
           valueSuffix = formatType(value2) + valueSuffix;
           value2 = "";
@@ -4559,8 +3934,8 @@
           if (maybeSuffix) {
             i = -1, n = value2.length;
             while (++i < n) {
-              if (c2 = value2.charCodeAt(i), 48 > c2 || c2 > 57) {
-                valueSuffix = (c2 === 46 ? decimal + value2.slice(i + 1) : value2.slice(i)) + valueSuffix;
+              if (c = value2.charCodeAt(i), 48 > c || c > 57) {
+                valueSuffix = (c === 46 ? decimal + value2.slice(i + 1) : value2.slice(i)) + valueSuffix;
                 value2 = value2.slice(0, i);
                 break;
               }
@@ -4641,36 +4016,36 @@
     }
     return this;
   }
-  function constants(x3) {
+  function constants(x2) {
     return function() {
-      return x3;
+      return x2;
     };
   }
-  function number$1(x3) {
-    return +x3;
+  function number$1(x2) {
+    return +x2;
   }
   var unit = [0, 1];
-  function identity$1(x3) {
-    return x3;
+  function identity$1(x2) {
+    return x2;
   }
-  function normalize(a3, b) {
-    return (b -= a3 = +a3) ? function(x3) {
-      return (x3 - a3) / b;
+  function normalize(a2, b) {
+    return (b -= a2 = +a2) ? function(x2) {
+      return (x2 - a2) / b;
     } : constants(isNaN(b) ? NaN : 0.5);
   }
-  function clamper(a3, b) {
+  function clamper(a2, b) {
     var t;
-    if (a3 > b) t = a3, a3 = b, b = t;
-    return function(x3) {
-      return Math.max(a3, Math.min(b, x3));
+    if (a2 > b) t = a2, a2 = b, b = t;
+    return function(x2) {
+      return Math.max(a2, Math.min(b, x2));
     };
   }
   function bimap(domain, range2, interpolate2) {
     var d0 = domain[0], d1 = domain[1], r0 = range2[0], r1 = range2[1];
     if (d1 < d0) d0 = normalize(d1, d0), r0 = interpolate2(r1, r0);
     else d0 = normalize(d0, d1), r0 = interpolate2(r0, r1);
-    return function(x3) {
-      return r0(d0(x3));
+    return function(x2) {
+      return r0(d0(x2));
     };
   }
   function polymap(domain, range2, interpolate2) {
@@ -4683,9 +4058,9 @@
       d[i] = normalize(domain[i], domain[i + 1]);
       r[i] = interpolate2(range2[i], range2[i + 1]);
     }
-    return function(x3) {
-      var i2 = bisectRight(domain, x3, 1, j) - 1;
-      return r[i2](d[i2](x3));
+    return function(x2) {
+      var i2 = bisectRight(domain, x2, 1, j) - 1;
+      return r[i2](d[i2](x2));
     };
   }
   function copy$1(source, target) {
@@ -4700,11 +4075,11 @@
       output = input = null;
       return scale;
     }
-    function scale(x3) {
-      return x3 == null || isNaN(x3 = +x3) ? unknown : (output || (output = piecewise2(domain.map(transform2), range2, interpolate$1)))(transform2(clamp(x3)));
+    function scale(x2) {
+      return x2 == null || isNaN(x2 = +x2) ? unknown : (output || (output = piecewise2(domain.map(transform2), range2, interpolate$1)))(transform2(clamp(x2)));
     }
-    scale.invert = function(y3) {
-      return clamp(untransform((input || (input = piecewise2(range2, domain.map(transform2), number)))(y3)));
+    scale.invert = function(y2) {
+      return clamp(untransform((input || (input = piecewise2(range2, domain.map(transform2), number)))(y2)));
     };
     scale.domain = function(_) {
       return arguments.length ? (domain = Array.from(_, number$1), rescale()) : domain.slice();
@@ -4856,8 +4231,8 @@
       this._append = digits == null ? append : appendRound(digits);
       this._equal = digits == null ? equal : equalRound(digits);
     }
-    moveTo(x3, y3) {
-      this._append`M${this._x0 = this._x1 = +x3},${this._y0 = this._y1 = +y3}`;
+    moveTo(x2, y2) {
+      this._append`M${this._x0 = this._x1 = +x2},${this._y0 = this._y1 = +y2}`;
     }
     closePath() {
       if (this._x1 !== null) {
@@ -4865,36 +4240,36 @@
         this._append`Z`;
       }
     }
-    lineTo(x3, y3) {
-      this._append`L${this._x1 = +x3},${this._y1 = +y3}`;
+    lineTo(x2, y2) {
+      this._append`L${this._x1 = +x2},${this._y1 = +y2}`;
     }
-    quadraticCurveTo(x1, y1, x3, y3) {
-      this._append`Q${+x1},${+y1},${this._x1 = +x3},${this._y1 = +y3}`;
+    quadraticCurveTo(x1, y1, x2, y2) {
+      this._append`Q${+x1},${+y1},${this._x1 = +x2},${this._y1 = +y2}`;
     }
-    bezierCurveTo(x1, y1, x22, y22, x3, y3) {
-      this._append`C${+x1},${+y1},${+x22},${+y22},${this._x1 = +x3},${this._y1 = +y3}`;
+    bezierCurveTo(x1, y1, x2, y2, x3, y3) {
+      this._append`C${+x1},${+y1},${+x2},${+y2},${this._x1 = +x3},${this._y1 = +y3}`;
     }
-    arcTo(x1, y1, x22, y22, r) {
-      x1 = +x1, y1 = +y1, x22 = +x22, y22 = +y22, r = +r;
+    arcTo(x1, y1, x2, y2, r) {
+      x1 = +x1, y1 = +y1, x2 = +x2, y2 = +y2, r = +r;
       if (r < 0) throw new Error(`negative radius: ${r}`);
-      let x0 = this._x1, y0 = this._y1, x21 = x22 - x1, y21 = y22 - y1, x01 = x0 - x1, y01 = y0 - y1, l01_2 = x01 * x01 + y01 * y01;
+      let x0 = this._x1, y0 = this._y1, x21 = x2 - x1, y21 = y2 - y1, x01 = x0 - x1, y01 = y0 - y1, l01_2 = x01 * x01 + y01 * y01;
       if (this._x1 === null) {
         this._append`M${this._x1 = x1},${this._y1 = y1}`;
       } else if (!(l01_2 > epsilon)) ;
       else if (!(Math.abs(y01 * x21 - y21 * x01) > epsilon) || !r) {
         this._append`L${this._x1 = x1},${this._y1 = y1}`;
       } else {
-        let x20 = x22 - x0, y20 = y22 - y0, l21_2 = x21 * x21 + y21 * y21, l20_2 = x20 * x20 + y20 * y20, l21 = Math.sqrt(l21_2), l01 = Math.sqrt(l01_2), l = r * Math.tan((pi2 - Math.acos((l21_2 + l01_2 - l20_2) / (2 * l21 * l01))) / 2), t01 = l / l01, t21 = l / l21;
+        let x20 = x2 - x0, y20 = y2 - y0, l21_2 = x21 * x21 + y21 * y21, l20_2 = x20 * x20 + y20 * y20, l21 = Math.sqrt(l21_2), l01 = Math.sqrt(l01_2), l = r * Math.tan((pi2 - Math.acos((l21_2 + l01_2 - l20_2) / (2 * l21 * l01))) / 2), t01 = l / l01, t21 = l / l21;
         if (Math.abs(t01 - 1) > epsilon) {
           this._append`L${x1 + t01 * x01},${y1 + t01 * y01}`;
         }
         this._append`A${r},${r},0,0,${+(y01 * x20 > x01 * y20)},${this._x1 = x1 + t21 * x21},${this._y1 = y1 + t21 * y21}`;
       }
     }
-    arc(x3, y3, r, a0, a1, ccw) {
-      x3 = +x3, y3 = +y3, r = +r, ccw = !!ccw;
+    arc(x2, y2, r, a0, a1, ccw) {
+      x2 = +x2, y2 = +y2, r = +r, ccw = !!ccw;
       if (r < 0) throw new Error(`negative radius: ${r}`);
-      let dx = r * Math.cos(a0), dy = r * Math.sin(a0), x0 = x3 + dx, y0 = y3 + dy, cw = 1 ^ ccw, da = ccw ? a0 - a1 : a1 - a0;
+      let dx = r * Math.cos(a0), dy = r * Math.sin(a0), x0 = x2 + dx, y0 = y2 + dy, cw = 1 ^ ccw, da = ccw ? a0 - a1 : a1 - a0;
       if (this._x1 === null) {
         this._append`M${x0},${y0}`;
       } else if (Math.abs(this._x1 - x0) > epsilon || Math.abs(this._y1 - y0) > epsilon) {
@@ -4903,20 +4278,20 @@
       if (!r) return;
       if (da < 0) da = da % tau2 + tau2;
       if (da > tauEpsilon) {
-        this._append`A${r},${r},0,1,${cw},${x3 - dx},${y3 - dy}A${r},${r},0,1,${cw},${this._x1 = x0},${this._y1 = y0}`;
+        this._append`A${r},${r},0,1,${cw},${x2 - dx},${y2 - dy}A${r},${r},0,1,${cw},${this._x1 = x0},${this._y1 = y0}`;
       } else if (da > epsilon) {
-        const x1 = x3 + r * Math.cos(a1);
-        const y1 = y3 + r * Math.sin(a1);
+        const x1 = x2 + r * Math.cos(a1);
+        const y1 = y2 + r * Math.sin(a1);
         if (da >= pi2 && this._equal(x0, y0, x1, y1)) {
           da /= 2;
           let a00 = a0 + da;
-          this._append`A${r},${r},0,${+(da >= pi2)},${cw},${x3 + r * Math.cos(a00)},${y3 + r * Math.sin(a00)}`;
+          this._append`A${r},${r},0,${+(da >= pi2)},${cw},${x2 + r * Math.cos(a00)},${y2 + r * Math.sin(a00)}`;
         }
         this._append`A${r},${r},0,${+(da >= pi2)},${cw},${this._x1 = x1},${this._y1 = y1}`;
       }
     }
-    rect(x3, y3, w, h) {
-      this._append`M${this._x0 = this._x1 = +x3},${this._y0 = this._y1 = +y3}h${w = +w}v${+h}h${-w}Z`;
+    rect(x2, y2, w, h) {
+      this._append`M${this._x0 = this._x1 = +x2},${this._y0 = this._y1 = +y2}h${w = +w}v${+h}h${-w}Z`;
     }
     toString() {
       return this._;
@@ -4928,9 +4303,9 @@
   path.prototype = Path.prototype;
 
   // node_modules/.pnpm/d3-shape@3.2.1/node_modules/d3-shape/dist/d3-shape.mjs
-  function constant6(x3) {
-    return function constant7() {
-      return x3;
+  function constant5(x2) {
+    return function constant6() {
+      return x2;
     };
   }
   var cos = Math.cos;
@@ -4956,8 +4331,8 @@
     return () => new Path(digits);
   }
   var slice2 = Array.prototype.slice;
-  function array3(x3) {
-    return typeof x3 === "object" && "length" in x3 ? x3 : Array.from(x3);
+  function array3(x2) {
+    return typeof x2 === "object" && "length" in x2 ? x2 : Array.from(x2);
   }
   function Linear(context) {
     this._context = context;
@@ -4976,18 +4351,18 @@
       if (this._line || this._line !== 0 && this._point === 1) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._line ? this._context.lineTo(x3, y3) : this._context.moveTo(x3, y3);
+          this._line ? this._context.lineTo(x2, y2) : this._context.moveTo(x2, y2);
           break;
         case 1:
           this._point = 2;
         // falls through
         default:
-          this._context.lineTo(x3, y3);
+          this._context.lineTo(x2, y2);
           break;
       }
     }
@@ -4995,16 +4370,16 @@
   function curveLinear(context) {
     return new Linear(context);
   }
-  function x2(p) {
+  function x(p) {
     return p[0];
   }
-  function y2(p) {
+  function y(p) {
     return p[1];
   }
-  function line(x$12, y$12) {
-    var defined = constant6(true), context = null, curve = curveLinear, output = null, path2 = withPath(line2);
-    x$12 = typeof x$12 === "function" ? x$12 : x$12 === void 0 ? x2 : constant6(x$12);
-    y$12 = typeof y$12 === "function" ? y$12 : y$12 === void 0 ? y2 : constant6(y$12);
+  function line(x$1, y$1) {
+    var defined = constant5(true), context = null, curve = curveLinear, output = null, path2 = withPath(line2);
+    x$1 = typeof x$1 === "function" ? x$1 : x$1 === void 0 ? x : constant5(x$1);
+    y$1 = typeof y$1 === "function" ? y$1 : y$1 === void 0 ? y : constant5(y$1);
     function line2(data) {
       var i, n = (data = array3(data)).length, d, defined0 = false, buffer;
       if (context == null) output = curve(buffer = path2());
@@ -5013,18 +4388,18 @@
           if (defined0 = !defined0) output.lineStart();
           else output.lineEnd();
         }
-        if (defined0) output.point(+x$12(d, i, data), +y$12(d, i, data));
+        if (defined0) output.point(+x$1(d, i, data), +y$1(d, i, data));
       }
       if (buffer) return output = null, buffer + "" || null;
     }
     line2.x = function(_) {
-      return arguments.length ? (x$12 = typeof _ === "function" ? _ : constant6(+_), line2) : x$12;
+      return arguments.length ? (x$1 = typeof _ === "function" ? _ : constant5(+_), line2) : x$1;
     };
     line2.y = function(_) {
-      return arguments.length ? (y$12 = typeof _ === "function" ? _ : constant6(+_), line2) : y$12;
+      return arguments.length ? (y$1 = typeof _ === "function" ? _ : constant5(+_), line2) : y$1;
     };
     line2.defined = function(_) {
-      return arguments.length ? (defined = typeof _ === "function" ? _ : constant6(!!_), line2) : defined;
+      return arguments.length ? (defined = typeof _ === "function" ? _ : constant5(!!_), line2) : defined;
     };
     line2.curve = function(_) {
       return arguments.length ? (curve = _, context != null && (output = curve(context)), line2) : curve;
@@ -5051,8 +4426,8 @@
     lineEnd: function() {
       this._curve.lineEnd();
     },
-    point: function(a3, r) {
-      this._curve.point(r * Math.sin(a3), r * -Math.cos(a3));
+    point: function(a2, r) {
+      this._curve.point(r * Math.sin(a2), r * -Math.cos(a2));
     }
   };
   function curveRadial(curve) {
@@ -5072,17 +4447,17 @@
   var sqrt3 = sqrt(3);
   var s = sqrt(3) / 2;
   var k = 1 / sqrt(12);
-  var a2 = (k / 2 + 1) * 3;
+  var a = (k / 2 + 1) * 3;
   function noop2() {
   }
-  function point$3(that, x3, y3) {
+  function point$3(that, x2, y2) {
     that._context.bezierCurveTo(
       (2 * that._x0 + that._x1) / 3,
       (2 * that._y0 + that._y1) / 3,
       (that._x0 + 2 * that._x1) / 3,
       (that._y0 + 2 * that._y1) / 3,
-      (that._x0 + 4 * that._x1 + x3) / 6,
-      (that._y0 + 4 * that._y1 + y3) / 6
+      (that._x0 + 4 * that._x1 + x2) / 6,
+      (that._y0 + 4 * that._y1 + y2) / 6
     );
   }
   function Basis(context) {
@@ -5111,12 +4486,12 @@
       if (this._line || this._line !== 0 && this._point === 1) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._line ? this._context.lineTo(x3, y3) : this._context.moveTo(x3, y3);
+          this._line ? this._context.lineTo(x2, y2) : this._context.moveTo(x2, y2);
           break;
         case 1:
           this._point = 2;
@@ -5126,11 +4501,11 @@
           this._context.lineTo((5 * this._x0 + this._x1) / 6, (5 * this._y0 + this._y1) / 6);
         // falls through
         default:
-          point$3(this, x3, y3);
+          point$3(this, x2, y2);
           break;
       }
-      this._x0 = this._x1, this._x1 = x3;
-      this._y0 = this._y1, this._y1 = y3;
+      this._x0 = this._x1, this._x1 = x2;
+      this._y0 = this._y1, this._y1 = y2;
     }
   };
   function BasisClosed(context) {
@@ -5164,28 +4539,28 @@
         }
       }
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._x2 = x3, this._y2 = y3;
+          this._x2 = x2, this._y2 = y2;
           break;
         case 1:
           this._point = 2;
-          this._x3 = x3, this._y3 = y3;
+          this._x3 = x2, this._y3 = y2;
           break;
         case 2:
           this._point = 3;
-          this._x4 = x3, this._y4 = y3;
-          this._context.moveTo((this._x0 + 4 * this._x1 + x3) / 6, (this._y0 + 4 * this._y1 + y3) / 6);
+          this._x4 = x2, this._y4 = y2;
+          this._context.moveTo((this._x0 + 4 * this._x1 + x2) / 6, (this._y0 + 4 * this._y1 + y2) / 6);
           break;
         default:
-          point$3(this, x3, y3);
+          point$3(this, x2, y2);
           break;
       }
-      this._x0 = this._x1, this._x1 = x3;
-      this._y0 = this._y1, this._y1 = y3;
+      this._x0 = this._x1, this._x1 = x2;
+      this._y0 = this._y1, this._y1 = y2;
     }
   };
   function BasisOpen(context) {
@@ -5206,8 +4581,8 @@
       if (this._line || this._line !== 0 && this._point === 3) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
@@ -5217,18 +4592,18 @@
           break;
         case 2:
           this._point = 3;
-          var x0 = (this._x0 + 4 * this._x1 + x3) / 6, y0 = (this._y0 + 4 * this._y1 + y3) / 6;
+          var x0 = (this._x0 + 4 * this._x1 + x2) / 6, y0 = (this._y0 + 4 * this._y1 + y2) / 6;
           this._line ? this._context.lineTo(x0, y0) : this._context.moveTo(x0, y0);
           break;
         case 3:
           this._point = 4;
         // falls through
         default:
-          point$3(this, x3, y3);
+          point$3(this, x2, y2);
           break;
       }
-      this._x0 = this._x1, this._x1 = x3;
-      this._y0 = this._y1, this._y1 = y3;
+      this._x0 = this._x1, this._x1 = x2;
+      this._y0 = this._y1, this._y1 = y2;
     }
   };
   function Bundle(context, beta) {
@@ -5242,23 +4617,23 @@
       this._basis.lineStart();
     },
     lineEnd: function() {
-      var x3 = this._x, y3 = this._y, j = x3.length - 1;
+      var x2 = this._x, y2 = this._y, j = x2.length - 1;
       if (j > 0) {
-        var x0 = x3[0], y0 = y3[0], dx = x3[j] - x0, dy = y3[j] - y0, i = -1, t;
+        var x0 = x2[0], y0 = y2[0], dx = x2[j] - x0, dy = y2[j] - y0, i = -1, t;
         while (++i <= j) {
           t = i / j;
           this._basis.point(
-            this._beta * x3[i] + (1 - this._beta) * (x0 + t * dx),
-            this._beta * y3[i] + (1 - this._beta) * (y0 + t * dy)
+            this._beta * x2[i] + (1 - this._beta) * (x0 + t * dx),
+            this._beta * y2[i] + (1 - this._beta) * (y0 + t * dy)
           );
         }
       }
       this._x = this._y = null;
       this._basis.lineEnd();
     },
-    point: function(x3, y3) {
-      this._x.push(+x3);
-      this._y.push(+y3);
+    point: function(x2, y2) {
+      this._x.push(+x2);
+      this._y.push(+y2);
     }
   };
   var bundle = (function custom10(beta) {
@@ -5270,12 +4645,12 @@
     };
     return bundle2;
   })(0.85);
-  function point$2(that, x3, y3) {
+  function point$2(that, x2, y2) {
     that._context.bezierCurveTo(
       that._x1 + that._k * (that._x2 - that._x0),
       that._y1 + that._k * (that._y2 - that._y0),
-      that._x2 + that._k * (that._x1 - x3),
-      that._y2 + that._k * (that._y1 - y3),
+      that._x2 + that._k * (that._x1 - x2),
+      that._y2 + that._k * (that._y1 - y2),
       that._x2,
       that._y2
     );
@@ -5307,26 +4682,26 @@
       if (this._line || this._line !== 0 && this._point === 1) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._line ? this._context.lineTo(x3, y3) : this._context.moveTo(x3, y3);
+          this._line ? this._context.lineTo(x2, y2) : this._context.moveTo(x2, y2);
           break;
         case 1:
           this._point = 2;
-          this._x1 = x3, this._y1 = y3;
+          this._x1 = x2, this._y1 = y2;
           break;
         case 2:
           this._point = 3;
         // falls through
         default:
-          point$2(this, x3, y3);
+          point$2(this, x2, y2);
           break;
       }
-      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x3;
-      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y3;
+      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x2;
+      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y2;
     }
   };
   var cardinal = (function custom11(tension) {
@@ -5369,27 +4744,27 @@
         }
       }
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._x3 = x3, this._y3 = y3;
+          this._x3 = x2, this._y3 = y2;
           break;
         case 1:
           this._point = 2;
-          this._context.moveTo(this._x4 = x3, this._y4 = y3);
+          this._context.moveTo(this._x4 = x2, this._y4 = y2);
           break;
         case 2:
           this._point = 3;
-          this._x5 = x3, this._y5 = y3;
+          this._x5 = x2, this._y5 = y2;
           break;
         default:
-          point$2(this, x3, y3);
+          point$2(this, x2, y2);
           break;
       }
-      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x3;
-      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y3;
+      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x2;
+      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y2;
     }
   };
   var cardinalClosed = (function custom12(tension) {
@@ -5420,8 +4795,8 @@
       if (this._line || this._line !== 0 && this._point === 3) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
@@ -5437,11 +4812,11 @@
           this._point = 4;
         // falls through
         default:
-          point$2(this, x3, y3);
+          point$2(this, x2, y2);
           break;
       }
-      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x3;
-      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y3;
+      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x2;
+      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y2;
     }
   };
   var cardinalOpen = (function custom13(tension) {
@@ -5453,17 +4828,17 @@
     };
     return cardinal2;
   })(0);
-  function point$1(that, x3, y3) {
+  function point$1(that, x2, y2) {
     var x1 = that._x1, y1 = that._y1, x22 = that._x2, y22 = that._y2;
     if (that._l01_a > epsilon3) {
-      var a3 = 2 * that._l01_2a + 3 * that._l01_a * that._l12_a + that._l12_2a, n = 3 * that._l01_a * (that._l01_a + that._l12_a);
-      x1 = (x1 * a3 - that._x0 * that._l12_2a + that._x2 * that._l01_2a) / n;
-      y1 = (y1 * a3 - that._y0 * that._l12_2a + that._y2 * that._l01_2a) / n;
+      var a2 = 2 * that._l01_2a + 3 * that._l01_a * that._l12_a + that._l12_2a, n = 3 * that._l01_a * (that._l01_a + that._l12_a);
+      x1 = (x1 * a2 - that._x0 * that._l12_2a + that._x2 * that._l01_2a) / n;
+      y1 = (y1 * a2 - that._y0 * that._l12_2a + that._y2 * that._l01_2a) / n;
     }
     if (that._l23_a > epsilon3) {
-      var b = 2 * that._l23_2a + 3 * that._l23_a * that._l12_a + that._l12_2a, m2 = 3 * that._l23_a * (that._l23_a + that._l12_a);
-      x22 = (x22 * b + that._x1 * that._l23_2a - x3 * that._l12_2a) / m2;
-      y22 = (y22 * b + that._y1 * that._l23_2a - y3 * that._l12_2a) / m2;
+      var b = 2 * that._l23_2a + 3 * that._l23_a * that._l12_a + that._l12_2a, m = 3 * that._l23_a * (that._l23_a + that._l12_a);
+      x22 = (x22 * b + that._x1 * that._l23_2a - x2 * that._l12_2a) / m;
+      y22 = (y22 * b + that._y1 * that._l23_2a - y2 * that._l12_2a) / m;
     }
     that._context.bezierCurveTo(x1, y1, x22, y22, that._x2, that._y2);
   }
@@ -5494,16 +4869,16 @@
       if (this._line || this._line !== 0 && this._point === 1) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       if (this._point) {
-        var x23 = this._x2 - x3, y23 = this._y2 - y3;
+        var x23 = this._x2 - x2, y23 = this._y2 - y2;
         this._l23_a = Math.sqrt(this._l23_2a = Math.pow(x23 * x23 + y23 * y23, this._alpha));
       }
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._line ? this._context.lineTo(x3, y3) : this._context.moveTo(x3, y3);
+          this._line ? this._context.lineTo(x2, y2) : this._context.moveTo(x2, y2);
           break;
         case 1:
           this._point = 2;
@@ -5512,13 +4887,13 @@
           this._point = 3;
         // falls through
         default:
-          point$1(this, x3, y3);
+          point$1(this, x2, y2);
           break;
       }
       this._l01_a = this._l12_a, this._l12_a = this._l23_a;
       this._l01_2a = this._l12_2a, this._l12_2a = this._l23_2a;
-      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x3;
-      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y3;
+      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x2;
+      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y2;
     }
   };
   var catmullRom = (function custom14(alpha) {
@@ -5561,33 +4936,33 @@
         }
       }
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       if (this._point) {
-        var x23 = this._x2 - x3, y23 = this._y2 - y3;
+        var x23 = this._x2 - x2, y23 = this._y2 - y2;
         this._l23_a = Math.sqrt(this._l23_2a = Math.pow(x23 * x23 + y23 * y23, this._alpha));
       }
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._x3 = x3, this._y3 = y3;
+          this._x3 = x2, this._y3 = y2;
           break;
         case 1:
           this._point = 2;
-          this._context.moveTo(this._x4 = x3, this._y4 = y3);
+          this._context.moveTo(this._x4 = x2, this._y4 = y2);
           break;
         case 2:
           this._point = 3;
-          this._x5 = x3, this._y5 = y3;
+          this._x5 = x2, this._y5 = y2;
           break;
         default:
-          point$1(this, x3, y3);
+          point$1(this, x2, y2);
           break;
       }
       this._l01_a = this._l12_a, this._l12_a = this._l23_a;
       this._l01_2a = this._l12_2a, this._l12_2a = this._l23_2a;
-      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x3;
-      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y3;
+      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x2;
+      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y2;
     }
   };
   var catmullRomClosed = (function custom15(alpha) {
@@ -5618,10 +4993,10 @@
       if (this._line || this._line !== 0 && this._point === 3) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       if (this._point) {
-        var x23 = this._x2 - x3, y23 = this._y2 - y3;
+        var x23 = this._x2 - x2, y23 = this._y2 - y2;
         this._l23_a = Math.sqrt(this._l23_2a = Math.pow(x23 * x23 + y23 * y23, this._alpha));
       }
       switch (this._point) {
@@ -5639,13 +5014,13 @@
           this._point = 4;
         // falls through
         default:
-          point$1(this, x3, y3);
+          point$1(this, x2, y2);
           break;
       }
       this._l01_a = this._l12_a, this._l12_a = this._l23_a;
       this._l01_2a = this._l12_2a, this._l12_2a = this._l23_2a;
-      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x3;
-      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y3;
+      this._x0 = this._x1, this._x1 = this._x2, this._x2 = x2;
+      this._y0 = this._y1, this._y1 = this._y2, this._y2 = y2;
     }
   };
   var catmullRomOpen = (function custom16(alpha) {
@@ -5669,17 +5044,17 @@
     lineEnd: function() {
       if (this._point) this._context.closePath();
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
-      if (this._point) this._context.lineTo(x3, y3);
-      else this._point = 1, this._context.moveTo(x3, y3);
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
+      if (this._point) this._context.lineTo(x2, y2);
+      else this._point = 1, this._context.moveTo(x2, y2);
     }
   };
-  function sign(x3) {
-    return x3 < 0 ? -1 : 1;
+  function sign(x2) {
+    return x2 < 0 ? -1 : 1;
   }
-  function slope3(that, x22, y22) {
-    var h0 = that._x1 - that._x0, h1 = x22 - that._x1, s0 = (that._y1 - that._y0) / (h0 || h1 < 0 && -0), s1 = (y22 - that._y1) / (h1 || h0 < 0 && -0), p = (s0 * h1 + s1 * h0) / (h0 + h1);
+  function slope3(that, x2, y2) {
+    var h0 = that._x1 - that._x0, h1 = x2 - that._x1, s0 = (that._y1 - that._y0) / (h0 || h1 < 0 && -0), s1 = (y2 - that._y1) / (h1 || h0 < 0 && -0), p = (s0 * h1 + s1 * h0) / (h0 + h1);
     return (sign(s0) + sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), 0.5 * Math.abs(p)) || 0;
   }
   function slope2(that, t) {
@@ -5716,52 +5091,52 @@
       if (this._line || this._line !== 0 && this._point === 1) this._context.closePath();
       this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
+    point: function(x2, y2) {
       var t12 = NaN;
-      x3 = +x3, y3 = +y3;
-      if (x3 === this._x1 && y3 === this._y1) return;
+      x2 = +x2, y2 = +y2;
+      if (x2 === this._x1 && y2 === this._y1) return;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._line ? this._context.lineTo(x3, y3) : this._context.moveTo(x3, y3);
+          this._line ? this._context.lineTo(x2, y2) : this._context.moveTo(x2, y2);
           break;
         case 1:
           this._point = 2;
           break;
         case 2:
           this._point = 3;
-          point(this, slope2(this, t12 = slope3(this, x3, y3)), t12);
+          point(this, slope2(this, t12 = slope3(this, x2, y2)), t12);
           break;
         default:
-          point(this, this._t0, t12 = slope3(this, x3, y3));
+          point(this, this._t0, t12 = slope3(this, x2, y2));
           break;
       }
-      this._x0 = this._x1, this._x1 = x3;
-      this._y0 = this._y1, this._y1 = y3;
+      this._x0 = this._x1, this._x1 = x2;
+      this._y0 = this._y1, this._y1 = y2;
       this._t0 = t12;
     }
   };
   function MonotoneY(context) {
     this._context = new ReflectContext(context);
   }
-  (MonotoneY.prototype = Object.create(MonotoneX.prototype)).point = function(x3, y3) {
-    MonotoneX.prototype.point.call(this, y3, x3);
+  (MonotoneY.prototype = Object.create(MonotoneX.prototype)).point = function(x2, y2) {
+    MonotoneX.prototype.point.call(this, y2, x2);
   };
   function ReflectContext(context) {
     this._context = context;
   }
   ReflectContext.prototype = {
-    moveTo: function(x3, y3) {
-      this._context.moveTo(y3, x3);
+    moveTo: function(x2, y2) {
+      this._context.moveTo(y2, x2);
     },
     closePath: function() {
       this._context.closePath();
     },
-    lineTo: function(x3, y3) {
-      this._context.lineTo(y3, x3);
+    lineTo: function(x2, y2) {
+      this._context.lineTo(y2, x2);
     },
-    bezierCurveTo: function(x1, y1, x22, y22, x3, y3) {
-      this._context.bezierCurveTo(y1, x1, y22, x22, y3, x3);
+    bezierCurveTo: function(x1, y1, x2, y2, x3, y3) {
+      this._context.bezierCurveTo(y1, x1, y2, x2, y3, x3);
     }
   };
   function Natural(context) {
@@ -5779,15 +5154,15 @@
       this._y = [];
     },
     lineEnd: function() {
-      var x3 = this._x, y3 = this._y, n = x3.length;
+      var x2 = this._x, y2 = this._y, n = x2.length;
       if (n) {
-        this._line ? this._context.lineTo(x3[0], y3[0]) : this._context.moveTo(x3[0], y3[0]);
+        this._line ? this._context.lineTo(x2[0], y2[0]) : this._context.moveTo(x2[0], y2[0]);
         if (n === 2) {
-          this._context.lineTo(x3[1], y3[1]);
+          this._context.lineTo(x2[1], y2[1]);
         } else {
-          var px = controlPoints(x3), py = controlPoints(y3);
+          var px = controlPoints(x2), py = controlPoints(y2);
           for (var i0 = 0, i1 = 1; i1 < n; ++i0, ++i1) {
-            this._context.bezierCurveTo(px[0][i0], py[0][i0], px[1][i0], py[1][i0], x3[i1], y3[i1]);
+            this._context.bezierCurveTo(px[0][i0], py[0][i0], px[1][i0], py[1][i0], x2[i1], y2[i1]);
           }
         }
       }
@@ -5795,22 +5170,22 @@
       this._line = 1 - this._line;
       this._x = this._y = null;
     },
-    point: function(x3, y3) {
-      this._x.push(+x3);
-      this._y.push(+y3);
+    point: function(x2, y2) {
+      this._x.push(+x2);
+      this._y.push(+y2);
     }
   };
-  function controlPoints(x3) {
-    var i, n = x3.length - 1, m2, a3 = new Array(n), b = new Array(n), r = new Array(n);
-    a3[0] = 0, b[0] = 2, r[0] = x3[0] + 2 * x3[1];
-    for (i = 1; i < n - 1; ++i) a3[i] = 1, b[i] = 4, r[i] = 4 * x3[i] + 2 * x3[i + 1];
-    a3[n - 1] = 2, b[n - 1] = 7, r[n - 1] = 8 * x3[n - 1] + x3[n];
-    for (i = 1; i < n; ++i) m2 = a3[i] / b[i - 1], b[i] -= m2, r[i] -= m2 * r[i - 1];
-    a3[n - 1] = r[n - 1] / b[n - 1];
-    for (i = n - 2; i >= 0; --i) a3[i] = (r[i] - a3[i + 1]) / b[i];
-    b[n - 1] = (x3[n] + a3[n - 1]) / 2;
-    for (i = 0; i < n - 1; ++i) b[i] = 2 * x3[i + 1] - a3[i + 1];
-    return [a3, b];
+  function controlPoints(x2) {
+    var i, n = x2.length - 1, m, a2 = new Array(n), b = new Array(n), r = new Array(n);
+    a2[0] = 0, b[0] = 2, r[0] = x2[0] + 2 * x2[1];
+    for (i = 1; i < n - 1; ++i) a2[i] = 1, b[i] = 4, r[i] = 4 * x2[i] + 2 * x2[i + 1];
+    a2[n - 1] = 2, b[n - 1] = 7, r[n - 1] = 8 * x2[n - 1] + x2[n];
+    for (i = 1; i < n; ++i) m = a2[i] / b[i - 1], b[i] -= m, r[i] -= m * r[i - 1];
+    a2[n - 1] = r[n - 1] / b[n - 1];
+    for (i = n - 2; i >= 0; --i) a2[i] = (r[i] - a2[i + 1]) / b[i];
+    b[n - 1] = (x2[n] + a2[n - 1]) / 2;
+    for (i = 0; i < n - 1; ++i) b[i] = 2 * x2[i + 1] - a2[i + 1];
+    return [a2, b];
   }
   function Step(context, t) {
     this._context = context;
@@ -5832,29 +5207,29 @@
       if (this._line || this._line !== 0 && this._point === 1) this._context.closePath();
       if (this._line >= 0) this._t = 1 - this._t, this._line = 1 - this._line;
     },
-    point: function(x3, y3) {
-      x3 = +x3, y3 = +y3;
+    point: function(x2, y2) {
+      x2 = +x2, y2 = +y2;
       switch (this._point) {
         case 0:
           this._point = 1;
-          this._line ? this._context.lineTo(x3, y3) : this._context.moveTo(x3, y3);
+          this._line ? this._context.lineTo(x2, y2) : this._context.moveTo(x2, y2);
           break;
         case 1:
           this._point = 2;
         // falls through
         default: {
           if (this._t <= 0) {
-            this._context.lineTo(this._x, y3);
-            this._context.lineTo(x3, y3);
+            this._context.lineTo(this._x, y2);
+            this._context.lineTo(x2, y2);
           } else {
-            var x1 = this._x * (1 - this._t) + x3 * this._t;
+            var x1 = this._x * (1 - this._t) + x2 * this._t;
             this._context.lineTo(x1, this._y);
-            this._context.lineTo(x1, y3);
+            this._context.lineTo(x1, y2);
           }
           break;
         }
       }
-      this._x = x3, this._y = y3;
+      this._x = x2, this._y = y2;
     }
   };
 
@@ -5887,9 +5262,9 @@
       spark.setAttribute("width", String(SPARK_W));
       spark.setAttribute("height", String(SPARK_H));
       const values = buckets.map((b) => b.call_count);
-      const x3 = linear2().domain([0, Math.max(values.length - 1, 1)]).range([1, SPARK_W - 1]);
-      const y3 = linear2().domain([0, Math.max(...values, 1)]).range([SPARK_H - 2, 2]);
-      const line2 = line().x((_, i) => x3(i)).y((v) => y3(v));
+      const x2 = linear2().domain([0, Math.max(values.length - 1, 1)]).range([1, SPARK_W - 1]);
+      const y2 = linear2().domain([0, Math.max(...values, 1)]).range([SPARK_H - 2, 2]);
+      const line2 = line().x((_, i) => x2(i)).y((v) => y2(v));
       const path2 = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path2.setAttribute("d", line2(values) || "");
       spark.append(path2);
@@ -5923,7 +5298,6 @@
   var FOLLOW_SCALE = 1.5;
   var FOLLOW_COOLDOWN = 2500;
   var FIT_MS = 600;
-  var LAYOUT_FRAME_MS = 12;
   var LAYOUT_HIDDEN_MS = 1500;
   var ZOOM_MIN = 0.2;
   var ZOOM_MAX = 4;
@@ -5945,7 +5319,6 @@
   var LINK_OPACITY = 0.55;
   var LINK_SCREEN_PX = 1.25;
   var touchesSelection = (l) => l.source.id === selectedNode || l.target.id === selectedNode;
-  var DRAG_TICK_SHARE = 0.6;
   var HIT_SLACK_PX = 4;
   var NODE_RADIUS_MAX = 30;
   var canvas = document.getElementById("graph-canvas");
@@ -5961,10 +5334,16 @@
   var labelledIds = /* @__PURE__ */ new Set();
   var heldLabels = /* @__PURE__ */ new Set();
   var nodeClass = (d) => "node" + (orphans.has(d.id) ? " orphan" : "") + (d.id === selectedNode ? " selected" : "") + (d.entity_type === "project" ? " project-node" : "") + (labelledIds.has(d.id) ? " labelled" : "");
-  var nodeAt = (x3, y3) => {
-    if (!simulation2) return null;
-    const slack = HIT_SLACK_PX / viewTransform.k, d = simulation2.find(x3, y3, NODE_RADIUS_MAX + slack);
-    return d && Math.hypot(d.x - x3, d.y - y3) <= nodeRadius(d) + slack ? d : null;
+  var nodeAt = (x2, y2) => {
+    let d = null, best = Infinity;
+    for (const n of nodes) {
+      const dist = Math.hypot(n.x - x2, n.y - y2);
+      if (dist < best) {
+        d = n;
+        best = dist;
+      }
+    }
+    return d && best <= nodeRadius(d) + HIT_SLACK_PX / viewTransform.k ? d : null;
   };
   var nodeUnder = (e) => nodeAt(...pointer(e.changedTouches ? e.changedTouches[0] : e, g.node()));
   var onNodeGestureStart = (e) => (e.type === "mousedown" || e.type === "touchstart") && nodeUnder(e);
@@ -5984,7 +5363,7 @@
   function updateZoomExtent() {
     const placed = nodes.filter((d) => Number.isFinite(d.x) && Number.isFinite(d.y));
     if (!placed.length) return;
-    if (simulation2 && simulation2.alpha() > simulation2.alphaMin()) zoomMin = ZOOM_FLOOR;
+    if (mapLayout.running()) zoomMin = ZOOM_FLOOR;
     else {
       const xs = placed.map((d) => d.x), ys = placed.map((d) => d.y), pad = 2 * (Math.max(...placed.map(nodeRadius)) + 40);
       const fit = Math.min(width() / (Math.max(...xs) - Math.min(...xs) + pad), height() / (Math.max(...ys) - Math.min(...ys) + pad));
@@ -5993,11 +5372,8 @@
     zoom3.scaleExtent([zoomMin, ZOOM_MAX]);
     if (transform(svg.node()).k < zoomMin) svg.call(zoom3.scaleTo, zoomMin);
   }
-  var LINK_DISTANCE = 80;
-  var LINK_STRENGTH = 1;
-  var GRAVITY = 5e-3;
-  var COMPONENT_GAP = 40;
-  var simulation2 = null;
+  var mapLayout = createLayoutClient(new Worker("/visualise/worker.js"));
+  var layoutActive = false;
   var linkSel;
   var nodeSel;
   var labelSel;
@@ -6167,78 +5543,6 @@
     if (mapView) render(data);
   }
   var nodeRadius = (d) => 5 + Math.min((relCount.get(d.id) || 0) * 2, NODE_RADIUS_MAX - 5);
-  function forceCollideApart(componentGap) {
-    let nodes2, radius, radii = new Float64Array(0), push = new Float64Array(0), size = new Float64Array(0);
-    const prepare = (q) => {
-      q.r = q.data ? radii[q.data.index] : 0;
-      for (let i = 0; i < 4; ++i) if (q[i] && q[i].r > q.r) q.r = q[i].r;
-    };
-    function force() {
-      const gap = simulation2.alphaTarget() ? 0 : componentGap;
-      radii = Float64Array.from(nodes2, radius);
-      const tree = quadtree(nodes2, (d) => d.x + d.vx, (d) => d.y + d.vy).visitAfter(prepare);
-      push.fill(0);
-      for (const node of nodes2) {
-        const ri = radii[node.index], xi = node.x + node.vx, yi = node.y + node.vy;
-        tree.visit((q, x0, y0, x1, y1) => {
-          const r = ri + q.r + gap;
-          if (!q.data) return x0 > xi + r || x1 < xi - r || y0 > yi + r || y1 < yi - r;
-          for (let d = q; d; d = d.next) {
-            const other = d.data;
-            if (other.index <= node.index) continue;
-            const apart = gap > 0 && other.component !== node.component, rj = radii[other.index], reach = ri + rj + (apart ? gap : 0);
-            let dx = xi - other.x - other.vx || 1e-6, dy = yi - other.y - other.vy, dist = dx * dx + dy * dy;
-            if (dist >= reach * reach) continue;
-            dist = Math.sqrt(dist);
-            dx *= (reach - dist) / dist;
-            dy *= (reach - dist) / dist;
-            if (apart) {
-              push[2 * node.component] += dx;
-              push[2 * node.component + 1] += dy;
-              push[2 * other.component] -= dx;
-              push[2 * other.component + 1] -= dy;
-            } else {
-              const weight = rj * rj / (ri * ri + rj * rj);
-              node.vx += dx * weight;
-              node.vy += dy * weight;
-              other.vx -= dx * (1 - weight);
-              other.vy -= dy * (1 - weight);
-            }
-          }
-          return true;
-        });
-      }
-      for (const node of nodes2) {
-        node.vx += push[2 * node.component] / size[node.component];
-        node.vy += push[2 * node.component + 1] / size[node.component];
-      }
-    }
-    force.initialize = (n) => {
-      nodes2 = n;
-    };
-    force.radius = (f) => (radius = f, force);
-    force.components = (ns, ls) => {
-      const index2 = new Map(ns.map((d, i) => [d.id, i])), parent = ns.map((_, i) => i);
-      const root2 = (i) => {
-        while (parent[i] !== i) i = parent[i] = parent[parent[i]];
-        return i;
-      };
-      ls.forEach((l) => {
-        parent[root2(index2.get(l.source.id ?? l.source))] = root2(index2.get(l.target.id ?? l.target));
-      });
-      const ids = /* @__PURE__ */ new Map();
-      ns.forEach((d, i) => {
-        const r = root2(i);
-        if (!ids.has(r)) ids.set(r, ids.size);
-        d.component = ids.get(r);
-      });
-      size = new Float64Array(ids.size);
-      for (const d of ns) size[d.component]++;
-      push = new Float64Array(2 * ids.size);
-      return force;
-    };
-    return force;
-  }
   function render(data) {
     const incoming = data.entities.map((e) => ({ ...e, id: nodeKey(e.project, e.name) }));
     const nodeSet = new Set(incoming.map((n) => n.id));
@@ -6264,7 +5568,10 @@
       }
       return n;
     });
-    if (topologyChanged || !simulation2) links = newLinks;
+    if (topologyChanged || !layoutActive) {
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+      links = newLinks.map((l) => ({ ...l, source: byId.get(l.source), target: byId.get(l.target) }));
+    }
     linkSel = linkLayer.selectAll(".link").data(links, (d) => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type).join("line").attr("class", "link").attr("stroke", LINK_COLOUR).attr("stroke-opacity", LINK_OPACITY);
     labelSel = labelLayer.selectAll(".link-label").data(links, (d) => d.source.id || d.source + "-" + (d.target.id || d.target) + "-" + d.type).join("text").attr("class", "link-label").text((d) => d.type);
     nodeSel = nodeLayer.selectAll(".node").data(nodes, (d) => d.id).join(
@@ -6280,21 +5587,13 @@
     nodeSel.attr("class", nodeClass).on("click", (_e, d) => selectNode(d));
     nodeSel.select("circle").attr("r", nodeRadius).attr("fill", (d) => TYPE_COLOURS[d.entity_type] || fallbackColour).attr("stroke", (d) => d.status ? statusColours[d.status] || "#30363d" : "#30363d");
     nodeSel.select("text").attr("dx", (d) => 3 + nodeRadius(d)).attr("dy", 4).text((d) => d.name.length > 40 ? d.name.slice(0, 37) + "..." : d.name);
-    if (!simulation2) {
-      simulation2 = simulation(nodes).force("link", link(links).id((d) => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH)).force("charge", manyBody().strength(-120)).force("center", center(width() / 2, height() / 2)).force("x", x(width() / 2).strength(GRAVITY)).force("y", y(height() / 2).strength(GRAVITY)).force("collision", forceCollideApart(COMPONENT_GAP).radius((d) => 5 + nodeRadius(d))).on("tick", ticked).on("end", settled).stop();
-      simulation2.force("collision").components(nodes, links);
+    if (!layoutActive) {
+      layoutActive = true;
       setLayoutState("laying-out");
-      layoutStart = performance.now();
-      layoutFrameId = requestAnimationFrame(layoutOffscreen);
-    } else if (topologyChanged) {
-      simulation2.nodes(nodes);
-      simulation2.force("link").links(links);
-      simulation2.force("collision").radius((d) => 5 + nodeRadius(d)).components(nodes, links);
-      simulation2.alpha(0.05);
-      if (!tickLoop && svg.attr("data-layout") !== "laying-out") simulation2.restart();
-    }
+      mapLayout.start(nodes, links, { radius: nodeRadius, width: width(), height: height(), hiddenMs: LAYOUT_HIDDEN_MS, onLaidOut: reveal, onFrame: ticked, onSettled: settled });
+    } else if (topologyChanged) mapLayout.update(nodes, links);
     updateZoomExtent();
-    labelOrder = nodes.slice().sort((a3, b) => (relCount.get(b.id) || 0) - (relCount.get(a3.id) || 0));
+    labelOrder = nodes.slice().sort((a2, b) => (relCount.get(b.id) || 0) - (relCount.get(a2.id) || 0));
     updateSvgLabels();
     applySearchRings();
     applyDemotedRings();
@@ -6308,7 +5607,7 @@
     updateSelection();
     const near = /* @__PURE__ */ new Set([selectedNode, ...links.filter(touchesSelection).flatMap((l) => [l.source.id, l.target.id])]);
     refitView = false;
-    if (simulation2 && simulation2.alpha() > simulation2.alphaMin()) focusIds = near;
+    if (mapLayout.running()) focusIds = near;
     else fitView(nodes.filter((n) => near.has(n.id)), FIT_MS);
   }
   function setView(map2) {
@@ -6322,12 +5621,8 @@
       else document.getElementById(id2).removeAttribute("aria-current");
     }
     refitView = true;
-    stopTickLoop();
+    stopLayout();
     canvasPulses = [];
-    if (simulation2) {
-      simulation2.stop();
-      simulation2 = null;
-    }
     setCanvasMode(false);
     if (map2 && currentData) showGraph();
   }
@@ -6343,14 +5638,15 @@
       hops: egoHops,
       onSelect: (name) => {
         location.hash = routeTo(d.project, name);
-      }
+      },
+      layout: mapLayout.ego
     });
   }
   document.getElementById("ego-hops").onclick = (e) => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
     egoHops = Number(chip.dataset.hops);
-    for (const c2 of document.querySelectorAll("#ego-hops .chip")) c2.setAttribute("aria-pressed", String(c2 === chip));
+    for (const c of document.querySelectorAll("#ego-hops .chip")) c.setAttribute("aria-pressed", String(c === chip));
     if (panelDatum) drawEgo(panelDatum);
   };
   function closePanel() {
@@ -6387,13 +5683,13 @@
   function viewOutcode() {
     const w = width(), h = height(), t = viewTransform, pad = 40 + 2 * 25;
     const x0 = -t.x / t.k - pad, y0 = -t.y / t.k - pad, x1 = (w - t.x) / t.k + pad, y1 = (h - t.y) / t.k + pad;
-    return (x3, y3) => (x3 < x0 ? 1 : x3 > x1 ? 2 : 0) | (y3 < y0 ? 4 : y3 > y1 ? 8 : 0);
+    return (x2, y2) => (x2 < x0 ? 1 : x2 > x1 ? 2 : 0) | (y2 < y0 ? 4 : y2 > y1 ? 8 : 0);
   }
   function labelledNodes(outcode) {
     const t = Math.max(0, Math.log(viewTransform.k / ZOOM_MIN)) / Math.log(ZOOM_MAX / ZOOM_MIN);
     const limit = Math.round(NODE_LABELS_MIN * Math.pow(NODE_LABELS_MAX / NODE_LABELS_MIN, t));
     const k2 = viewTransform.k, scale = Math.max(k2, 1), cellW = LABEL_CELL_WIDTHS * 10 * scale / k2, cellH = LABEL_CELL_HEIGHTS * 10 * scale / k2;
-    const u = 10 / Math.min(k2, 1), placed = /* @__PURE__ */ new Map(), bucket = (x3, y3) => Math.floor(x3 / cellW) * 65536 + Math.floor(y3 / cellH);
+    const u = 10 / Math.min(k2, 1), placed = /* @__PURE__ */ new Map(), bucket = (x2, y2) => Math.floor(x2 / cellW) * 65536 + Math.floor(y2 / cellH);
     const labelWidth = (d) => nodeRadius(d) + 3 + Math.min(d.name.length, 40) * LABEL_CHAR_EM * u;
     const fits = (d) => {
       for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) {
@@ -6526,7 +5822,6 @@
   function settled() {
     updateZoomExtent();
     let fit = null;
-    const gen = layoutGen;
     if (refitView) {
       refitView = false;
       fit = fitView(nodes, FIT_MS);
@@ -6534,6 +5829,7 @@
       fit = fitView(nodes.filter((n) => focusIds.has(n.id)), FIT_MS);
       focusIds = null;
     }
+    const gen = layoutGen;
     if (fit) fit.on("end.layout interrupt.layout cancel.layout", () => {
       if (gen === layoutGen) setLayoutState("settled");
     });
@@ -6544,20 +5840,12 @@
       updateSvgLabels();
     }
   }
-  var layoutFrameId = 0;
-  var layoutStart = 0;
   var layoutGen = 0;
   function setLayoutState(state) {
     if (state === "laying-out" || state === null) layoutGen++;
     svg.attr("data-layout", state).attr("aria-busy", state === "laying-out" ? "true" : null);
   }
-  function layoutOffscreen() {
-    if (!simulation2) return;
-    const done = settleLayout(simulation2, LAYOUT_FRAME_MS);
-    if (!done && performance.now() - layoutStart < LAYOUT_HIDDEN_MS) {
-      layoutFrameId = requestAnimationFrame(layoutOffscreen);
-      return;
-    }
+  function reveal(done) {
     setLayoutState("revealed");
     setCanvasMode(largeGraph());
     fitView(nodes, 0);
@@ -6567,62 +5855,25 @@
       return;
     }
     if (!largeGraph()) syncSvg();
-    simulation2.restart();
   }
-  var tickLoop = false;
-  var tickFrameId = 0;
-  var tickCost = 0;
-  var tickAt = 0;
-  function stopTickLoop() {
-    cancelAnimationFrame(tickFrameId);
-    cancelAnimationFrame(layoutFrameId);
+  function stopLayout() {
+    mapLayout.stop();
+    layoutActive = false;
     setLayoutState(null);
-    tickLoop = false;
-  }
-  function tickFrame() {
-    if (!simulation2) return;
-    const start2 = performance.now();
-    if (start2 - tickAt >= tickCost / DRAG_TICK_SHARE) {
-      simulation2.tick();
-      tickAt = start2;
-      tickCost = performance.now() - start2;
-    }
-    if (simulation2.alpha() < simulation2.alphaMin()) {
-      tickLoop = false;
-      settled();
-      return;
-    }
-    drawCanvas();
-    tickFrameId = requestAnimationFrame(tickFrame);
-  }
-  var dragHeated = false;
-  function heatDrag() {
-    dragHeated = true;
-    simulation2.alphaTarget(0.3);
-    if (!largeGraph()) simulation2.restart();
-    else if (!tickLoop) {
-      simulation2.stop();
-      tickLoop = true;
-      tickFrameId = requestAnimationFrame(tickFrame);
-    }
   }
   function dragStart(e) {
     refitView = false;
     svg.interrupt();
-    dragHeated = false;
     e.subject.fx = e.subject.x;
     e.subject.fy = e.subject.y;
   }
   function dragged(e) {
-    if (!dragHeated) heatDrag();
     e.subject.fx = e.subject.x = e.x;
     e.subject.fy = e.subject.y = e.y;
+    mapLayout.drag(e.subject, e.x, e.y);
   }
   function dragEnd(e) {
-    if (!e.active && simulation2 && dragHeated) {
-      simulation2.alphaTarget(0);
-      if (!tickLoop) simulation2.restart();
-    }
+    mapLayout.release(e.subject);
     e.subject.fx = null;
     e.subject.fy = null;
   }
@@ -6738,12 +5989,8 @@
     if (project === shownProject) return;
     shownProject = project;
     refitView = true;
-    stopTickLoop();
+    stopLayout();
     canvasPulses = [];
-    if (simulation2) {
-      simulation2.stop();
-      simulation2 = null;
-    }
     setCanvasMode(false);
     updateControlsPath();
     if (currentData) showGraph();
@@ -6756,6 +6003,11 @@
     location.hash = routeTo(project);
   };
   document.getElementById("refresh").onclick = fetchGraph;
+  function eventMatchesNode(d, ev, name) {
+    if (d.name !== name) return false;
+    if (ev.project && d.project) return d.project === ev.project;
+    return true;
+  }
   var PULSE_MS = 1500;
   var RIPPLE_GROW_PX = 55;
   var canvasPulses = [];
@@ -6854,7 +6106,7 @@
   var searchSeq = 0;
   var searchTimer = 0;
   var searchText = () => document.getElementById("search").value.trim();
-  var chipValues = (id2) => new Set([...document.querySelectorAll(`#${id2} .chip[aria-pressed="true"]`)].map((c2) => c2.dataset.value));
+  var chipValues = (id2) => new Set([...document.querySelectorAll(`#${id2} .chip[aria-pressed="true"]`)].map((c) => c.dataset.value));
   function buildChips(id2, entries, isPressed = /* @__PURE__ */ ((pressed) => (v) => pressed.has(v))(chipValues(id2))) {
     document.getElementById(id2).replaceChildren(...entries.map(([value2, count]) => {
       const chip = Object.assign(document.createElement("button"), { className: "chip", innerHTML: `${escapeHtml(value2)} <span class="n">${count}</span>` });
@@ -6890,14 +6142,14 @@
     if (chip) location.hash = routeTo(chip.dataset.value === shownProject ? "" : chip.dataset.value);
   };
   document.getElementById("clear-facets").onclick = () => {
-    for (const c2 of document.querySelectorAll('#facets .chip[aria-pressed="true"]')) c2.setAttribute("aria-pressed", "false");
+    for (const c of document.querySelectorAll('#facets .chip[aria-pressed="true"]')) c.setAttribute("aria-pressed", "false");
     listLimit = LIST_PAGE;
     if (shownProject) location.hash = routeTo("");
     else renderList();
   };
   function renderList() {
     const searching = !!searchText();
-    const source = searching ? searchHits : currentData ? currentData.entities.slice().sort((a3, b) => (b.updated_at || "").localeCompare(a3.updated_at || "")) : [];
+    const source = searching ? searchHits : currentData ? currentData.entities.slice().sort((a2, b) => (b.updated_at || "").localeCompare(a2.updated_at || "")) : [];
     renderFacets(source, searching);
     listRows = filterByProvenance(
       filterEntities(source, { project: shownProject, types: chipValues("type-chips"), statuses: chipValues("status-chips") }),
