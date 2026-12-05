@@ -909,5 +909,18 @@ MIGRATIONS: list[Migration] = [
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )"""
         ],
+    ), Migration(
+        version=37,
+        # One unit vector per entity and embedding model, built by `mcp-memory embed`.
+        statements=[
+            """CREATE TABLE entity_embeddings (
+                entity_id INTEGER NOT NULL,
+                model TEXT NOT NULL,
+                vector BLOB NOT NULL,
+                PRIMARY KEY (entity_id, model),
+                FOREIGN KEY (entity_id) REFERENCES entities(id) ON DELETE CASCADE
+            )"""
+        ],
     ),
+
 ]

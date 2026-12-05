@@ -8,6 +8,9 @@ requires-python = ">=3.12"
 authors = [{ name = "Alex Fayers" }]
 dependencies = ["mcp>=2.3,<3", "httpx", "better-profanity", "pydantic>=2.14.1", "pydantic-settings>=2.9", "cline-hooks"]
 
+[project.optional-dependencies]
+semantic = ["fastembed", "numpy"]
+
 [project.scripts]
 mcp-memory = "mcp_memory.cli:main"
 
@@ -110,7 +113,7 @@ python_version = "3.12"
 strict = true
 
 [[tool.mypy.overrides]]
-module = "better_profanity"
+module = ["better_profanity", "fastembed"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -125,4 +128,4 @@ cline-hooks = { git = "https://github.com/fayers-ai/hooks" }
 llm-prompts = { git = "https://github.com/fayers-ai/prompts" }
 
 [dependency-groups]
-dev = ["ruff>=0.11", "mypy>=1.15", "pytest>=8", "pytest-cov>=6.1", "fayers-configs", "cline-hooks", "llm-prompts"]
+dev = ["numpy", "ruff>=0.11", "mypy>=1.15", "pytest>=8", "pytest-cov>=6.1", "fayers-configs", "cline-hooks", "llm-prompts"]

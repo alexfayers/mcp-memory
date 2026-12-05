@@ -770,6 +770,14 @@ def _cmd_export(args: argparse.Namespace) -> None:
     print(f"Exported database to {output_path}")
 
 
+def _cmd_embed(args: argparse.Namespace) -> None:
+    """Embed every entity that has no vector for the model yet, straight into the local database."""
+    from .semantic import DEFAULT_MODEL, embed_database
+
+    model = args.model or DEFAULT_MODEL
+    print(f"Embedded {embed_database(get_db_path(), model)} entities with {model}")
+
+
 def _cmd_import(args: argparse.Namespace) -> None:
     """Merge selected projects from a JSON export into the server's database."""
     from .export_import import ImportSummary, list_export_projects, load_export
@@ -1393,6 +1401,9 @@ def _build_parser() -> argparse.ArgumentParser:
     settings_sub = settings.add_subparsers(dest="settings_command", required=True)
     settings_sub.add_parser("schema", help="Print the JSON schema of the config file settings")
 
+    embed_cmd = sub.add_parser("embed", help="Embed entities for semantic search (needs the semantic extra)")
+    embed_cmd.add_argument("--model", default=None, help="fastembed model name (default: BAAI/bge-small-en-v1.5)")
+
     export_cmd = sub.add_parser("export", help="Export the entire memory database to a JSON file")
     export_cmd.add_argument("output_path")
 
@@ -1498,6 +1509,8 @@ def main() -> None:
         print(json.dumps(settings_export()["schema"], indent=2))
     elif args.command == "export":
         _cmd_export(args)
+    elif args.command == "embed":
+        _cmd_embed(args)
     elif args.command == "import":
         _cmd_import(args)
     elif args.command == "install":
