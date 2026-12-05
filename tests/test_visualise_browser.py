@@ -58,17 +58,25 @@ _PRESS_DURING_FIT = """svg => new Promise(resolve => {
 _MAP_CENTRE = "svg => { const b = svg.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }"
 
 
+def _restore_blocking_output() -> None:
+    """Playwright leaves the shared stdout and stderr pipes non-blocking, which breaks pytest output."""
+    for fd in (1, 2):
+        os.set_blocking(fd, True)
+
+
 @pytest.fixture(scope="module")
 def browser() -> Iterator[Browser]:
     with sync_playwright() as playwright:
         try:
             chromium = playwright.chromium.launch()
+            _restore_blocking_output()
         except PlaywrightError as exc:
             if "Executable doesn't exist" not in str(exc) or os.environ.get("CI") == "true":
                 raise
             pytest.skip(_NO_CHROMIUM)
         yield chromium
         chromium.close()
+    _restore_blocking_output()
 
 
 def _seed(store: Storage) -> None:
