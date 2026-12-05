@@ -774,7 +774,7 @@ def _cmd_export(args: argparse.Namespace) -> None:
 
 
 def _cmd_embed(args: argparse.Namespace) -> None:
-    """Embed every entity that has no vector for the model yet, straight into the local database."""
+    """Embed every new or changed entity for the model, straight into the local database."""
     from .semantic import DEFAULT_MODEL, embed_database
 
     model = args.model or DEFAULT_MODEL

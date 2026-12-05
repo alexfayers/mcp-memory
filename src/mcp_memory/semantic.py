@@ -8,6 +8,7 @@ Blended search fuses the lexical and dense rankings with reciprocal rank fusion.
 from __future__ import annotations
 
 from collections.abc import Callable
+import hashlib
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -43,24 +44,30 @@ def _unit_blobs(embedder: Embedder, texts: list[str]) -> list[bytes]:
     return [row.tobytes() for row in vectors / np.linalg.norm(vectors, axis=1, keepdims=True)]
 
 
+def _text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
 def embed_entities(db: Storage, embedder: Embedder, model: str) -> int:
-    """Embed every live entity that has no vector for ``model`` yet and return how many were added."""
+    """Embed every live entity whose text has no current vector for ``model`` and return how many were embedded."""
     rows = db.connection.query_all(
-        "SELECT e.id, e.name || ' ' || COALESCE(("
-        "SELECT GROUP_CONCAT(content, ' ') FROM observations o WHERE o.entity_id = e.id AND o.deleted_at IS NULL"
-        "), '') AS text FROM entities e WHERE e.deleted_at IS NULL AND NOT EXISTS ("
-        "SELECT 1 FROM entity_embeddings v WHERE v.entity_id = e.id AND v.model = ?)",
+        "SELECT e.id, e.name || ' ' || COALESCE((SELECT GROUP_CONCAT(content, ' ') FROM ("
+        "SELECT content FROM observations o WHERE o.entity_id = e.id AND o.deleted_at IS NULL ORDER BY o.id"
+        ")), '') AS text, v.content_hash FROM entities e "
+        "LEFT JOIN entity_embeddings v ON v.entity_id = e.id AND v.model = ? WHERE e.deleted_at IS NULL",
         (model,),
     )
-    for start in range(0, len(rows), _BATCH):
-        batch = rows[start : start + _BATCH]
-        blobs = _unit_blobs(embedder, [row["text"] for row in batch])
+    hashed = [(row["id"], row["text"], _text_hash(row["text"]), row["content_hash"]) for row in rows]
+    stale = [(entity_id, text, digest) for entity_id, text, digest, stored in hashed if digest != stored]
+    for start in range(0, len(stale), _BATCH):
+        batch = stale[start : start + _BATCH]
+        blobs = _unit_blobs(embedder, [text for _, text, _ in batch])
         with db.connection.transaction():
             db.connection.write_many(
-                "INSERT INTO entity_embeddings (entity_id, model, vector) VALUES (?, ?, ?)",
-                [(row["id"], model, blob) for row, blob in zip(batch, blobs, strict=True)],
+                "INSERT OR REPLACE INTO entity_embeddings (entity_id, model, vector, content_hash) VALUES (?, ?, ?, ?)",
+                [(entity_id, model, blob, digest) for (entity_id, _, digest), blob in zip(batch, blobs, strict=True)],
             )
-    return len(rows)
+    return len(stale)
 
 
 def dense_search(
@@ -107,7 +114,7 @@ def fused_names(
 
 
 def embed_database(path: Path, model: str) -> int:
-    """Embed the missing entities of the database at ``path`` with ``model`` and return how many were added."""
+    """Embed the new and changed entities of the database at ``path`` with ``model`` and return how many."""
     db = open_writable(path)
     try:
         return embed_entities(db, fastembed_embedder(model), model)
