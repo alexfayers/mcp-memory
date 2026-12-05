@@ -100,6 +100,7 @@ Each tier runs once per idle period, one pass at a time. To run a pass now, even
 
 | Setting | Description |
 |---|---|
+| `capture_enabled` | Queue each finished conversation turn for the dream agent to distill. Off by default |
 | `dream_enabled` | Enable the light tier |
 | `dream_idle_seconds` | Idle time before the light pass fires |
 | `dream_poll_seconds` | How often to check whether it is due |

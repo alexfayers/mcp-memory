@@ -143,6 +143,9 @@ class Settings(BaseSettings):
     )
     uncounted_tools: list[str] = Field(default=[], description="Extra bookkeeping tools not counted toward the gate")
     allow_subagent_writes: bool = Field(default=False, description="Let subagents and teammates write memory")
+    capture_enabled: bool = Field(
+        default=False, description="Queue each finished conversation turn for the dream agent to distill"
+    )
     dream_enabled: bool = Field(default=False, description="Enable the light dream tier")
     dream_idle_seconds: float = Field(default=1800, description="Idle time before the light pass fires")
     dream_poll_seconds: float = Field(default=300, description="How often to check whether the light pass is due")
@@ -349,6 +352,11 @@ def get_auto_vote_window_seconds() -> float:
 def get_auto_vote_max_per_day() -> int:
     """Return the per-entity daily cap on deterministic auto-votes, bounding score growth."""
     return load_settings().auto_vote_max_per_day
+
+
+def get_capture_enabled() -> bool:
+    """Return whether finished conversation turns are queued for distillation (opt-in, off by default)."""
+    return load_settings().capture_enabled
 
 
 def get_dream_enabled() -> bool:

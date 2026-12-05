@@ -896,4 +896,18 @@ MIGRATIONS: list[Migration] = [
             ),
         ],
     ),
+    Migration(
+        version=36,
+        # Finished conversation turns waiting to be distilled into observations.
+        statements=[
+            """CREATE TABLE capture_queue (
+                id INTEGER PRIMARY KEY,
+                project TEXT NOT NULL,
+                prompt TEXT NOT NULL,
+                reply TEXT NOT NULL,
+                content_hash TEXT NOT NULL UNIQUE,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            )"""
+        ],
+    ),
 ]
