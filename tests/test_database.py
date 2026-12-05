@@ -1627,6 +1627,33 @@ class TestRelations:
         assert rel.target == "b"
         assert rel.relation_type == "belongs-to"
 
+    def test_next_links_are_chain_tasks_without_an_open_predecessor(self, store: Storage) -> None:
+        names = ["task/one", "task/two", "task/three", "task/alone"]
+        store.entities.create(
+            "proj", [{"name": n, "entityType": "task", "observations": ["x"], "status": "planned"} for n in names]
+        )
+        store.relations.create(
+            "proj",
+            [
+                Relation(source="task/two", target="task/one", relation_type="depends-on"),
+                Relation(source="task/three", target="task/two", relation_type="depends-on"),
+            ],
+        )
+        assert store.maintenance.next_links("proj") == ["task/one"]
+        store.entities.set_status("proj", "task/one", "resolved")
+        assert store.maintenance.next_links("proj") == ["task/two"]
+
+    def test_next_links_ignore_a_depends_on_edge_to_a_non_task(self, store: Storage) -> None:
+        store.entities.create(
+            "proj",
+            [
+                {"name": "task/one", "entityType": "task", "observations": ["x"], "status": "planned"},
+                {"name": "feat", "entityType": "feature", "observations": ["y"]},
+            ],
+        )
+        store.relations.create("proj", [Relation(source="task/one", target="feat", relation_type="depends-on")])
+        assert store.maintenance.next_links("proj") == []
+
     def test_duplicate_relation_ignored(self, store: Storage) -> None:
         store.entities.create(
             "proj",

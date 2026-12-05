@@ -105,8 +105,13 @@ def _recent_memory(db: Storage, repo: str, left: int | None) -> str:
             f"{relation.source} -{relation.relation_type}-> {relation.target}"
             for relation in graph["relations"][:_START_PROJECT_RELATIONS]
         ]
+    next_links = [db.reads.get_entity(repo, name, max_observation_chars=0) for name in db.maintenance.next_links(repo)]
     lines: list[tuple[str, str]] = []
-    for heading, entities, extra in (("## global", global_entities, []), (f"\n## {repo}", repo_entities, relations)):
+    for heading, entities, extra in (
+        ("## global", global_entities, []),
+        (f"\n## {repo}", repo_entities, relations),
+        ("\n## next", next_links, []),
+    ):
         if entities:
             lines.append((heading, heading))
             lines.extend(_entity_lines(entity) for entity in entities)

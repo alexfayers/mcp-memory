@@ -52,6 +52,7 @@ from mcp_memory.hooks.plugin import (
 )
 from mcp_memory.hooks.recall import surface
 from mcp_memory.hooks.tracker import _MEMORY_BLOCK_THRESHOLD, _MEMORY_WARN_RATIO, get_scope, set_scope
+from mcp_memory.models import Relation
 from mcp_memory.path_resolver import normalize_path
 from mcp_memory.storage import open_writable
 from mcp_memory.tool_names import READ_ONLY_TOOLS
@@ -743,6 +744,26 @@ class TestRecentMemoryStartupBlock:
         db.entities.create("acme", [{"name": "task/two", "entityType": "task", "observations": ["second fact"]}])
         notes = _task_start_notes(StartupBlocksPlugin(), roots=[str(tmp_path / "acme")])
         assert any("- p/one (pattern): first fact\n\n## acme\n- task/two (task): second" in n for n in notes)
+
+    @pytest.mark.parametrize("predecessor_status", ["resolved", "archived"])
+    def test_next_section_lists_only_the_link_without_an_open_predecessor(
+        self, tmp_path: Path, store: Storage, predecessor_status: str
+    ) -> None:
+        names = ["task/one", "task/two", "task/three"]
+        store.entities.create(
+            "acme", [{"name": n, "entityType": "task", "observations": ["x"], "status": "planned"} for n in names]
+        )
+        store.relations.create(
+            "acme",
+            [
+                Relation(source="task/two", target="task/one", relation_type="depends-on"),
+                Relation(source="task/three", target="task/two", relation_type="depends-on"),
+            ],
+        )
+        store.entities.set_status("acme", "task/one", predecessor_status)
+        notes = _task_start_notes(StartupBlocksPlugin(), roots=[str(tmp_path / "acme")])
+        (note,) = (n for n in notes if n.startswith("Startup block"))
+        assert note.split("## next\n")[1].strip().splitlines() == ["- task/two (task, planned): x"]
 
     def test_budget_keeps_names(self, tmp_path: Path, store: Storage) -> None:
         names = [f"task/{number}" for number in range(5)]

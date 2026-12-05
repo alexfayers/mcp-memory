@@ -653,6 +653,18 @@ class TestStalePlannedTasks:
         [step] = _review(store)
         assert (step["entity"], step["suggest"], step["needs_review"]) == ("task/old", "archive", True)
 
+    @pytest.mark.parametrize(("predecessor_status", "steps"), [("planned", 0), ("resolved", 1)])
+    def test_skips_a_task_only_while_a_predecessor_is_open(
+        self, store: Storage, predecessor_status: str, steps: int
+    ) -> None:
+        _stale_task(store)
+        store.entities.create(
+            "proj", [{"name": "task/first", "entityType": "task", "observations": ["x"], "status": predecessor_status}]
+        )
+        store.relations.create("proj", [Relation(source="task/old", target="task/first", relation_type="depends-on")])
+
+        assert len(_review(store)) == steps
+
     def test_suggests_keeping_a_task_the_user_asked_for(self, store: Storage) -> None:
         _stale_task(store, provenance="user")
 
