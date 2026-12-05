@@ -2834,10 +2834,10 @@ body:not(.detail-open) #graph-canvas {
   pointer-events: none;
 }
 #map.canvas-mode g,
-#map.laying-out g {
+#map[data-layout=laying-out] g {
   visibility: hidden;
 }
-#map.laying-out {
+#map[data-layout=laying-out] {
   pointer-events: none;
 }
 .link {

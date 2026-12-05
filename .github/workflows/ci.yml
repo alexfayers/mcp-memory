@@ -22,6 +22,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: fayers-ai/ci/.github/actions/setup@main
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(uv pip show playwright | sed -n 's/^Version: //p')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: uv run playwright install --with-deps chromium
       - run: just ci
       - uses: fayers-ai/ci/.github/actions/repo-refs@main
       - uses: fayers-ai/ci/.github/actions/prompt-check@main

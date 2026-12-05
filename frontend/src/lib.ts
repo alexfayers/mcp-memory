@@ -4,6 +4,8 @@ export interface Entity { project: string; name: string; entity_type?: string; s
 export interface Relation { project: string; source: string; target: string; relation_type: string; target_project?: string }
 export const targetProject = (r: Relation): string => r.target_project ?? r.project;
 export interface Route { project: string; name: string; map?: boolean }
+export const eventMatchesNode = (d: Entity, ev: ActivityEvent, name: string): boolean =>
+  d.name === name && (!ev.project || !d.project || d.project === ev.project);
 
 export const shouldRefetchGraph = (events: ActivityEvent[], previousPassTs?: number | null, currentPassTs?: number | null): boolean =>
   events.some(ev => ev.kind !== "read") || (previousPassTs !== undefined && previousPassTs !== currentPassTs);

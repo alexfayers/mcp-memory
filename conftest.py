@@ -4,8 +4,20 @@ import atexit
 import os
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 
+
+def _user_cache_dir() -> Path:
+    """The per-user cache folder Playwright installs its browsers under on this platform."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches"
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+
+
+os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(_user_cache_dir() / "ms-playwright"))
 _SCRATCH_HOME = Path(tempfile.mkdtemp(prefix="mcp-memory-tests-"))
 atexit.register(shutil.rmtree, _SCRATCH_HOME, ignore_errors=True)
 os.environ["HOME"] = str(_SCRATCH_HOME)
