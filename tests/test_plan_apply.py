@@ -114,14 +114,24 @@ def repo(tmp_path: Path) -> Path:
 
 
 def _task(
-    store: Storage, observation: str, *, name: str = "task/t", status: str = "planned", location: str | None = None
+    store: Storage,
+    observation: str,
+    *,
+    name: str = "task/t",
+    status: str = "planned",
+    location: str | None = None,
+    project: str = "proj",
 ) -> None:
     entity: dict[str, object] = {"name": name, "entityType": "task", "observations": [observation], "status": status}
     if location is not None:
         entity["location"] = location
-    store.entities.create("proj", [entity])
+    store.entities.create(project, [entity])
     with store.connection.transaction():
-        store.connection.write("UPDATE entities SET created_at = datetime('now', '-1 minute') WHERE name = ?", (name,))
+        store.connection.write(
+            "UPDATE entities SET created_at = datetime('now', '-1 minute') "
+            "WHERE name = ? AND project_id = (SELECT id FROM projects WHERE name = ?)",
+            (name, project),
+        )
 
 
 def _origin(repo: Path) -> Path:
@@ -526,8 +536,7 @@ class TestResolveDoneTasks:
     def test_limits_to_one_project(self, store: Storage, repo: Path) -> None:
         sha = _commit(repo, "feat: thing")
         _task(store, f"Pushed commit {sha[:9]}.", location=str(repo))
-        other = {"name": "task/o", "entityType": "task", "observations": [f"Pushed commit {sha[:9]}."]}
-        store.entities.create("other", [{**other, "status": "planned", "location": str(repo)}])
+        _task(store, f"Pushed commit {sha[:9]}.", name="task/o", location=str(repo), project="other")
 
         assert resolve_done_tasks(store, "other") == [f"[other/task/o] - resolved: commit {sha[:9]} on main (auto)"]
         assert store.reads.get_entity("proj", "task/t").status == "planned"
