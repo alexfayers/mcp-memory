@@ -65,7 +65,7 @@
             <a id="nextFileLink" class="nav" href="z_3352f668749ccb62_models_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-05 01:12 +0000
+            created at 2026-12-05 01:16 +0000
         </p>
         <aside class="hidden">
             <button type="button" class="button_next_chunk" data-shortcut="j"></button>
@@ -978,7 +978,21 @@
     <p class="run run2"><span class="n"><a id="t896" href="#t896">896</a></span><span class="t">            <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t897" href="#t897">897</a></span><span class="t">        <span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
     <p class="run run2"><span class="n"><a id="t898" href="#t898">898</a></span><span class="t">    <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
-    <p class="run run2"><span class="n"><a id="t899" href="#t899">899</a></span><span class="t"><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t899" href="#t899">899</a></span><span class="t">    <span class="nam">Migration</span><span class="op">(</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t900" href="#t900">900</a></span><span class="t">        <span class="nam">version</span><span class="op">=</span><span class="num">36</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t901" href="#t901">901</a></span><span class="t">        <span class="com"># Finished conversation turns waiting to be distilled into observations.</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t902" href="#t902">902</a></span><span class="t">        <span class="nam">statements</span><span class="op">=</span><span class="op">[</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t903" href="#t903">903</a></span><span class="t">            <span class="str">&quot;&quot;&quot;CREATE TABLE capture_queue (</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t904" href="#t904">904</a></span><span class="t"><span class="str">                id INTEGER PRIMARY KEY,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t905" href="#t905">905</a></span><span class="t"><span class="str">                project TEXT NOT NULL,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t906" href="#t906">906</a></span><span class="t"><span class="str">                prompt TEXT NOT NULL,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t907" href="#t907">907</a></span><span class="t"><span class="str">                reply TEXT NOT NULL,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t908" href="#t908">908</a></span><span class="t"><span class="str">                content_hash TEXT NOT NULL UNIQUE,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t909" href="#t909">909</a></span><span class="t"><span class="str">                created_at DATETIME DEFAULT CURRENT_TIMESTAMP</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t910" href="#t910">910</a></span><span class="t"><span class="str">            )&quot;&quot;&quot;</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t911" href="#t911">911</a></span><span class="t">        <span class="op">]</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t912" href="#t912">912</a></span><span class="t">    <span class="op">)</span><span class="op">,</span>&nbsp;</span><span class="r"></span></p>
+    <p class="run run2"><span class="n"><a id="t913" href="#t913">913</a></span><span class="t"><span class="op">]</span>&nbsp;</span><span class="r"></span></p>
 </main>
 <footer>
     <div class="content">
@@ -988,7 +1002,7 @@
             <a class="nav" href="z_3352f668749ccb62_models_py.html">&#xbb; next</a>
             &nbsp; &nbsp; &nbsp;
             <a class="nav" href="https://coverage.readthedocs.io/en/7.17.5">coverage.py v7.17.5</a>,
-            created at 2026-12-05 01:12 +0000
+            created at 2026-12-05 01:16 +0000
         </p>
     </div>
 </footer>

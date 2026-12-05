@@ -7,13 +7,13 @@
 | conftest.py                                          |       12 |        1 |     92% |        15 |
 | src/mcp\_memory/\_\_init\_\_.py                      |        0 |        0 |    100% |           |
 | src/mcp\_memory/activity.py                          |      113 |        3 |     97% |153-154, 204 |
-| src/mcp\_memory/api.py                               |      112 |        7 |     94% |76, 103-104, 169, 199, 203-204 |
+| src/mcp\_memory/api.py                               |      119 |        7 |     94% |78, 105-106, 178, 209, 213-214 |
 | src/mcp\_memory/api\_client.py                       |       21 |        3 |     86% | 28, 32-33 |
 | src/mcp\_memory/atomic\_write.py                     |       31 |        3 |     90% |     34-36 |
 | src/mcp\_memory/audit.py                             |      210 |        1 |     99% |       477 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
 | src/mcp\_memory/cli.py                               |      846 |       91 |     89% |202, 209-212, 231-236, 254-267, 272-281, 314, 326, 379-383, 623, 649, 656-657, 673-675, 689-690, 697-698, 702-704, 779-781, 867-868, 892, 1004-1005, 1010-1012, 1039-1040, 1104-1111, 1120-1122, 1174-1175, 1456, 1458, 1460, 1466-1468, 1492, 1494, 1500, 1502, 1505-1512 |
-| src/mcp\_memory/config.py                            |      256 |        3 |     99% |373-374, 508 |
+| src/mcp\_memory/config.py                            |      259 |        3 |     99% |381-382, 516 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
 | src/mcp\_memory/dream.py                             |      624 |       15 |     98% |294, 407-409, 419-421, 732, 737, 782, 874, 1014-1015, 1306-1307 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
@@ -40,7 +40,7 @@
 | src/mcp\_memory/relocate.py                          |       50 |        2 |     96% |     33-34 |
 | src/mcp\_memory/server.py                            |      724 |       35 |     95% |99-100, 141, 172, 552, 562, 598, 611, 702-704, 708, 802-803, 833-834, 842, 850, 866-867, 935-936, 950-951, 1150-1151, 1296, 1712-1713, 1756-1760, 1764 |
 | src/mcp\_memory/storage/\_\_init\_\_.py              |        5 |        0 |    100% |           |
-| src/mcp\_memory/storage/bootstrap.py                 |       37 |        0 |    100% |           |
+| src/mcp\_memory/storage/bootstrap.py                 |       39 |        0 |    100% |           |
 | src/mcp\_memory/storage/connection.py                |       69 |        0 |    100% |           |
 | src/mcp\_memory/storage/operations/\_\_init\_\_.py   |        0 |        0 |    100% |           |
 | src/mcp\_memory/storage/operations/maintenance.py    |       65 |        3 |     95% |251-252, 259 |
@@ -51,6 +51,7 @@
 | src/mcp\_memory/storage/pure/rows.py                 |       66 |        4 |     94% |59, 67, 72, 82 |
 | src/mcp\_memory/storage/pure/sql.py                  |       22 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/\_\_init\_\_.py |        0 |        0 |    100% |           |
+| src/mcp\_memory/storage/repositories/capture.py      |       10 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/entities.py     |      201 |        7 |     97% |58, 63, 131-133, 135, 224 |
 | src/mcp\_memory/storage/repositories/observations.py |      180 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/projects.py     |      125 |        1 |     99% |       157 |
@@ -101,6 +102,7 @@
 | tests/test\_atomic\_write.py                         |       14 |        1 |     93% |        21 |
 | tests/test\_audit.py                                 |      401 |        0 |    100% |           |
 | tests/test\_backup.py                                |      141 |        0 |    100% |           |
+| tests/test\_capture.py                               |       32 |        0 |    100% |           |
 | tests/test\_cli.py                                   |     1193 |        1 |     99% |      1703 |
 | tests/test\_config.py                                |      129 |        0 |    100% |           |
 | tests/test\_database.py                              |     2179 |        1 |     99% |       665 |
@@ -131,7 +133,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      696 |        0 |    100% |           |
-| **TOTAL**                                            | **20266** |  **488** | **98%** |           |
+| **TOTAL**                                            | **20320** |  **488** | **98%** |           |
 
 
 ## Setup coverage badge
