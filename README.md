@@ -13,16 +13,16 @@
 | src/mcp\_memory/audit.py                             |      210 |        1 |     99% |       477 |
 | src/mcp\_memory/backup.py                            |       99 |        4 |     96% |   130-133 |
 | src/mcp\_memory/cli.py                               |      846 |       91 |     89% |202, 209-212, 231-236, 254-267, 272-281, 314, 326, 379-383, 623, 649, 656-657, 673-675, 689-690, 697-698, 702-704, 779-781, 867-868, 892, 1004-1005, 1010-1012, 1039-1040, 1104-1111, 1120-1122, 1174-1175, 1456, 1458, 1460, 1466-1468, 1492, 1494, 1500, 1502, 1505-1512 |
-| src/mcp\_memory/config.py                            |      259 |        3 |     99% |381-382, 516 |
+| src/mcp\_memory/config.py                            |      260 |        3 |     99% |382-383, 517 |
 | src/mcp\_memory/dedupe.py                            |       35 |        1 |     97% |        45 |
-| src/mcp\_memory/dream.py                             |      624 |       15 |     98% |294, 407-409, 419-421, 732, 737, 782, 874, 1014-1015, 1306-1307 |
+| src/mcp\_memory/dream.py                             |      659 |       15 |     98% |318, 431-433, 443-445, 757, 762, 807, 899, 1039-1040, 1382-1383 |
 | src/mcp\_memory/dream\_status.py                     |      151 |        2 |     99% |  300, 334 |
 | src/mcp\_memory/eval.py                              |      135 |        0 |    100% |           |
 | src/mcp\_memory/export\_import.py                    |       76 |        3 |     96% | 53-54, 89 |
 | src/mcp\_memory/git\_read.py                         |       19 |        2 |     89% |    27, 42 |
 | src/mcp\_memory/github\_issues.py                    |       36 |        5 |     86% |     45-56 |
 | src/mcp\_memory/hooks/\_\_init\_\_.py                |        0 |        0 |    100% |           |
-| src/mcp\_memory/hooks/plugin.py                      |      574 |       27 |     95% |184-185, 304, 306, 334, 485, 735-736, 741-749, 771, 815, 895, 898-900, 921, 928-932, 996 |
+| src/mcp\_memory/hooks/plugin.py                      |      575 |       27 |     95% |191-192, 311, 313, 341, 492, 742-743, 748-756, 778, 822, 903, 906-908, 929, 936-940, 1004 |
 | src/mcp\_memory/hooks/recall.py                      |      170 |        4 |     98% |105, 125, 130, 191 |
 | src/mcp\_memory/hooks/review\_tracker.py             |       33 |        0 |    100% |           |
 | src/mcp\_memory/hooks/tracker.py                     |      142 |        0 |    100% |           |
@@ -51,7 +51,7 @@
 | src/mcp\_memory/storage/pure/rows.py                 |       71 |        4 |     94% |59, 67, 72, 82 |
 | src/mcp\_memory/storage/pure/sql.py                  |       22 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/\_\_init\_\_.py |        0 |        0 |    100% |           |
-| src/mcp\_memory/storage/repositories/capture.py      |       10 |        0 |    100% |           |
+| src/mcp\_memory/storage/repositories/capture.py      |       24 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/entities.py     |      197 |        7 |     96% |58, 63, 131-133, 135, 208 |
 | src/mcp\_memory/storage/repositories/observations.py |      180 |        0 |    100% |           |
 | src/mcp\_memory/storage/repositories/projects.py     |      125 |        1 |     99% |       157 |
@@ -108,11 +108,11 @@
 | tests/test\_database.py                              |     2211 |        1 |     99% |       665 |
 | tests/test\_db\_access.py                            |       13 |        0 |    100% |           |
 | tests/test\_docs\_parity.py                          |       21 |        0 |    100% |           |
-| tests/test\_dream.py                                 |     1018 |        5 |     99% |561-562, 681, 1234, 1293 |
+| tests/test\_dream.py                                 |     1056 |        5 |     99% |561-562, 681, 1240, 1299 |
 | tests/test\_dream\_status.py                         |      262 |        0 |    100% |           |
 | tests/test\_export\_import.py                        |      369 |        0 |    100% |           |
 | tests/test\_git\_read.py                             |       17 |        0 |    100% |           |
-| tests/test\_hooks\_plugin.py                         |     1336 |       66 |     95% |1850-1855, 1860-1863, 1868-1876, 1887-1890, 1919-1922, 1964-1967, 1971-1974, 1978-1982, 1986-1988, 1993-1995, 2000-2005, 2009-2010, 2014-2016, 2021-2029 |
+| tests/test\_hooks\_plugin.py                         |     1342 |       66 |     95% |1851-1856, 1861-1864, 1869-1877, 1888-1891, 1920-1923, 1965-1968, 1972-1975, 1979-1983, 1987-1989, 1994-1996, 2001-2006, 2010-2011, 2015-2017, 2022-2030 |
 | tests/test\_metrics.py                               |      183 |        0 |    100% |           |
 | tests/test\_models.py                                |       13 |        0 |    100% |           |
 | tests/test\_nudge\_count.py                          |       12 |        0 |    100% |           |
@@ -133,7 +133,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      754 |        2 |     99% |  198, 204 |
-| **TOTAL**                                            | **20587** |  **489** | **98%** |           |
+| **TOTAL**                                            | **20682** |  **489** | **98%** |           |
 
 
 ## Setup coverage badge
