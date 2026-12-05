@@ -69,6 +69,11 @@ _MEMORY_READ_TOOL_NAMES = frozenset(READ_ONLY_TOOLS)
 _MEMORY_REPLACE_CLAUSE = (
     "If this replaces or contradicts an observation, search_nodes then edit_observation it instead of appending."
 )
+_FOREIGN_PROJECT_FLAG = "foreign-project-noted"
+_FOREIGN_PROJECT_NOTE = (
+    "PROJECT SCOPE: `{path}` belongs to the registered memory project `{project}`."
+    ' Search it with `project="{project}"` for context on this path.'
+)
 _MEMORY_REMINDER_TEMPLATE = (
     "MEMORY CHECK: MUST record any new lasting fact (a decision and why, gotcha, preference, where something lives)"
     " in `{project}` or `global` now. MUST NOT narrate implementation steps. " + _MEMORY_REPLACE_CLAUSE
@@ -572,20 +577,37 @@ def _task_scope(task_id: str, workspace_roots: list[str]) -> str:
     return "unknown"
 
 
+def _parameter_path(tool_name: str, parameters: dict[str, object]) -> str:
+    """Return the file or working directory path a tool call carries, or an empty string."""
+    if _is_file_edit(tool_name):
+        return FileEditParameters.build(parameters).path
+    if tool_name in FILE_READ_TOOLS:
+        return ReadParameters.build(parameters).path
+    if tool_name in SHELL_TOOLS:
+        return str(parameters.get("working_dir", "") or parameters.get("cwd", ""))
+    return ""
+
+
 def _record_scope_from_parameters(task_id: str, tool_name: str, parameters: dict[str, object]) -> None:
     """Persist the task's project scope from file paths in tool parameters."""
-    path_str = ""
-    if tool_name in FILE_EDIT_TOOLS:
-        path_str = FileEditParameters.build(parameters).path
-    elif tool_name in FILE_READ_TOOLS:
-        path_str = ReadParameters.build(parameters).path
-    elif tool_name in SHELL_TOOLS:
-        path_str = str(parameters.get("working_dir", "") or parameters.get("cwd", ""))
-
+    path_str = _parameter_path(tool_name, parameters)
     if path_str:
         detected = resolve_project_for_path(path_str)
         if detected:
             set_scope(task_id, detected)
+
+
+def _foreign_project_note(
+    task_id: str, project_scope: str, tool_name: str, parameters: dict[str, object]
+) -> HookResult | None:
+    """Note, once per task and project, that a tool call's path belongs to another registered project."""
+    path_str = _parameter_path(tool_name, parameters)
+    detected = resolve_project_for_path(path_str) if path_str else None
+    flag = f"{_FOREIGN_PROJECT_FLAG}:{detected}"
+    if detected is None or detected == project_scope or has_flag(task_id, flag):
+        return None
+    mark_flag(task_id, flag, per_session=True)
+    return HookResult(notes=[_FOREIGN_PROJECT_NOTE.format(path=path_str, project=detected)])
 
 
 def _check_memory_scope(
@@ -907,7 +929,9 @@ class MemoryPlugin(HooksPlugin):
             return None
         if is_subagent(kwargs):
             return None
-        return _check_block(task_id, project_scope)
+        return _check_block(task_id, project_scope) or _foreign_project_note(
+            task_id, project_scope, tool_name, parameters
+        )
 
     def _on_pre_mcp_tool_use(self, **kwargs: object) -> HookResult | None:
         result = self._gate_mcp_tool_use(**kwargs)
