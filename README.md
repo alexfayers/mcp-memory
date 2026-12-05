@@ -22,10 +22,10 @@
 | src/mcp\_memory/git\_read.py                         |       19 |        2 |     89% |    27, 42 |
 | src/mcp\_memory/github\_issues.py                    |       36 |        5 |     86% |     45-56 |
 | src/mcp\_memory/hooks/\_\_init\_\_.py                |        0 |        0 |    100% |           |
-| src/mcp\_memory/hooks/plugin.py                      |      560 |       27 |     95% |182-183, 302, 304, 332, 483, 733-734, 739-747, 769, 813, 870, 873-875, 894, 901-905, 969 |
+| src/mcp\_memory/hooks/plugin.py                      |      574 |       27 |     95% |184-185, 304, 306, 334, 485, 735-736, 741-749, 771, 815, 895, 898-900, 921, 928-932, 996 |
 | src/mcp\_memory/hooks/recall.py                      |      170 |        4 |     98% |105, 125, 130, 191 |
 | src/mcp\_memory/hooks/review\_tracker.py             |       33 |        0 |    100% |           |
-| src/mcp\_memory/hooks/tracker.py                     |      132 |        0 |    100% |           |
+| src/mcp\_memory/hooks/tracker.py                     |      142 |        0 |    100% |           |
 | src/mcp\_memory/jsonc.py                             |       74 |       11 |     85% |17, 19, 41-46, 62-64 |
 | src/mcp\_memory/metrics.py                           |       86 |        0 |    100% |           |
 | src/mcp\_memory/migrations/\_\_init\_\_.py           |        0 |        0 |    100% |           |
@@ -112,7 +112,7 @@
 | tests/test\_dream\_status.py                         |      262 |        0 |    100% |           |
 | tests/test\_export\_import.py                        |      348 |        0 |    100% |           |
 | tests/test\_git\_read.py                             |       17 |        0 |    100% |           |
-| tests/test\_hooks\_plugin.py                         |     1306 |       66 |     95% |1844-1849, 1854-1857, 1862-1870, 1881-1884, 1913-1916, 1958-1961, 1965-1968, 1972-1976, 1980-1982, 1987-1989, 1994-1999, 2003-2004, 2008-2010, 2015-2023 |
+| tests/test\_hooks\_plugin.py                         |     1331 |       66 |     95% |1844-1849, 1854-1857, 1862-1870, 1881-1884, 1913-1916, 1958-1961, 1965-1968, 1972-1976, 1980-1982, 1987-1989, 1994-1999, 2003-2004, 2008-2010, 2015-2023 |
 | tests/test\_metrics.py                               |      183 |        0 |    100% |           |
 | tests/test\_models.py                                |       13 |        0 |    100% |           |
 | tests/test\_nudge\_count.py                          |       12 |        0 |    100% |           |
@@ -133,7 +133,7 @@
 | tests/test\_tracker.py                               |       82 |        0 |    100% |           |
 | tests/test\_usefulness.py                            |       86 |        0 |    100% |           |
 | tests/test\_visualise.py                             |      744 |        2 |     99% |  190, 196 |
-| **TOTAL**                                            | **20449** |  **495** | **98%** |           |
+| **TOTAL**                                            | **20498** |  **495** | **98%** |           |
 
 
 ## Setup coverage badge
