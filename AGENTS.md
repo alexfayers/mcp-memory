@@ -13,7 +13,7 @@ Rules shared by every repo, such as commits, PRs and Copilot review, are in [.gi
 - CI compares the base and the PR on the benchmark and posts the result as a PR comment. The `benchmark` job in `.github/workflows/ci.yml` sets what gates and which labels accept a regression.
 - `just bench-diff [ref]` runs the same comparison locally (default `origin/main`). `just baseline` writes the current numbers to `tests/eval/baseline.json` (untracked).
 - `just bench-beir --base 10,1,1,1 [--head W] [datasets]` compares two bm25 column-weight sets on public BEIR datasets (scifact, nfcorpus, arguana, scidocs by default) through the real search path, with paired bootstrap 95% intervals. The head defaults to the current weights. It downloads the datasets once into `~/.cache/mcp-memory-beir` and builds each database fresh in a temporary directory.
-- `just bench-beir-diff [ref]` scores every BEIR query with this checkout's search and with ref's (default `origin/main`) and compares them per query. It runs only when `ranking_paths` in the `justfile` changed, and fails when the pooled nDCG@10 interval lies wholly below zero. The `beir-ranking` CI job runs it on every PR, and the `ranking-drop-accepted` label accepts a drop.
+- `just bench-beir-diff [ref]` scores every query of the BEIR datasets in `beir_diff_datasets` with this checkout's search and with ref's (default `origin/main`) and compares them per query. It runs only when `ranking_paths` in the `justfile` changed, and fails when the pooled nDCG@10 interval lies wholly below zero. The `beir-ranking` CI job runs it on every PR, and the `ranking-drop-accepted` label accepts a drop.
 
 ## Visualiser
 

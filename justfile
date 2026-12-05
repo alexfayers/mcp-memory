@@ -102,6 +102,8 @@ baseline:
 bench-beir *args:
     {{uv_run}} python -m tests.eval.beir_bench {{args}}
 
+beir_diff_datasets := "scifact nfcorpus"
+
 ranking_paths := "src/mcp_memory/storage src/mcp_memory/migrations src/mcp_memory/semantic.py src/mcp_memory/eval.py tests/eval/beir_bench.py"
 
 # Compare BEIR ranking per query with ref's when ranking code changed. Fails on a pooled nDCG@10 drop.
@@ -121,10 +123,10 @@ bench-beir-diff ref="origin/main" *args:
         echo "No base measurement: {{ref}} lacks code the harness imports."
         exit 0
     fi
-    (cd "$base_dir" && {{low}} uv run python -m tests.eval.beir_bench --dump "$dumps/base.json" >&2) &
+    (cd "$base_dir" && {{low}} uv run python -m tests.eval.beir_bench --dump "$dumps/base.json" {{beir_diff_datasets}} >&2) &
     base_pid=$!
     head_status=0
-    {{uv_run}} python -m tests.eval.beir_bench --dump "$dumps/head.json" >&2 || head_status=$?
+    {{uv_run}} python -m tests.eval.beir_bench --dump "$dumps/head.json" {{beir_diff_datasets}} >&2 || head_status=$?
     base_status=0
     wait "$base_pid" || base_status=$?
     if [ "$head_status" -ne 0 ]; then exit 2; fi

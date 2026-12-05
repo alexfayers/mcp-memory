@@ -78,8 +78,6 @@ jobs:
     if: github.event_name == 'pull_request' && github.head_ref != 'release-please--branches--main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      BEIR_CACHE_KEY: beir-datasets-v1
     permissions:
       contents: read
       pull-requests: read
@@ -101,11 +99,14 @@ jobs:
       - if: steps.changes.outputs.changed
         uses: fayers-ai/ci/.github/actions/setup@main
       - if: steps.changes.outputs.changed
+        id: cache-key
+        run: echo "key=beir-$(sed -n 's/^beir_diff_datasets := "\(.*\)"$/\1/p' justfile | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+      - if: steps.changes.outputs.changed
         id: datasets
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/mcp-memory-beir
-          key: ${{ env.BEIR_CACHE_KEY }}
+          key: ${{ steps.cache-key.outputs.key }}
       - name: Compare BEIR ranking with the base
         if: steps.changes.outputs.changed
         env:
@@ -121,11 +122,11 @@ jobs:
           cat beir.txt
           { echo '```'; cat beir.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-      - if: always() && steps.changes.outputs.changed && steps.datasets.outputs.cache-hit != 'true'
+      - if: steps.changes.outputs.changed && steps.datasets.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/mcp-memory-beir
-          key: ${{ env.BEIR_CACHE_KEY }}
+          key: ${{ steps.cache-key.outputs.key }}
 
   benchmark-badge:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
