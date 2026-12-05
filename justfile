@@ -14,9 +14,9 @@ lint:
 lint-check:
     {{uv_run}} ruff check src/ tests/ scripts/
 
-# The excluded tests check non-ascii output on purpose.
+# Skips the built bundle, which vendors d3.
 ascii-code:
-    git grep -nP '[^\x00-\x7f]' -- '*.py' '*.ts' '*.js' '*.mjs' ':!src/mcp_memory/static' ':!tests/eval/*compare_baseline.py' ':!tests/test_payload.py'; test $? -eq 1
+    git grep -nP '[^\x00-\x7f]' -- '*.py' '*.ts' '*.js' '*.mjs' ':!src/mcp_memory/static'; test $? -eq 1
 
 # Fails a changed or untracked file over max lines that is new or grew since the merge-base with main (or FILE_LENGTH_BASE).
 file-length max="400":

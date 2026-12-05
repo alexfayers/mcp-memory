@@ -78,8 +78,8 @@ class TestLatency:
         self._run(tmp_path, {"search_nodes": 2.0, "gone": 1.0}, {"search_nodes": 3.0, "added": 1.0})
 
         out = capsys.readouterr().out
-        assert "**Latency** 🔴 2.000 -> 3.000 ms (+50.0%)" in out
-        assert "| 🔴 | search_nodes | 2.000 | 3.000 | +50.0% |" in out
+        assert "**Latency** \U0001f534 2.000 -> 3.000 ms (+50.0%)" in out
+        assert "| \U0001f534 | search_nodes | 2.000 | 3.000 | +50.0% |" in out
 
     def test_a_latency_rise_never_fails_the_comparison(self, tmp_path: Path) -> None:
         assert self._run(tmp_path, {"search_nodes": 1.0}, {"search_nodes": 100.0}) == 0
@@ -99,15 +99,15 @@ class TestReport:
     def test_moved_probe_row_has_status_emoji_delta_and_percent(self, tmp_path: Path, capsys: _Capsys) -> None:
         _compare(tmp_path, {"read_graph": 1000, "search_nodes": 1000}, {"read_graph": 800, "search_nodes": 1250})
         out = capsys.readouterr().out
-        assert "| 🟢 | read_graph | 1000 | 800 | -200 | -20.0% |" in out
-        assert "| 🔴 | search_nodes | 1000 | 1250 | +250 | +25.0% |" in out
+        assert "| \U0001f7e2 | read_graph | 1000 | 800 | -200 | -20.0% |" in out
+        assert "| \U0001f534 | search_nodes | 1000 | 1250 | +250 | +25.0% |" in out
 
     def test_new_and_removed_probes_are_labelled(self, tmp_path: Path, capsys: _Capsys) -> None:
         assert _compare(tmp_path, {"old_probe": 500}, {"new_probe": 700}) == 0
         out = capsys.readouterr().out
         assert "no tool call was measured both before and after" in out
-        assert "| 🆕 | new_probe | - | 700 | | |" in out
-        assert "| 🗑️ | old_probe | 500 | - | | |" in out
+        assert "| \U0001f195 | new_probe | - | 700 | | |" in out
+        assert "| \U0001f5d1\ufe0f | old_probe | 500 | - | | |" in out
 
     def test_probe_table_is_inside_a_size_details_block_after_the_headline(
         self, tmp_path: Path, capsys: _Capsys
@@ -162,18 +162,18 @@ class TestReport:
         self, tmp_path: Path, capsys: _Capsys
     ) -> None:
         _compare(tmp_path, {"read_graph": 1}, {"read_graph": 1}, head_ranking=_RANKING | {"mean_recall_at_k": 0.9})
-        assert "bytes (+0.0%)\n\n**Ranking** 🟢 0.7333 -> 0.7667 (+4.5%)\n" in capsys.readouterr().out
+        assert "bytes (+0.0%)\n\n**Ranking** \U0001f7e2 0.7333 -> 0.7667 (+4.5%)\n" in capsys.readouterr().out
 
     def test_ranking_headline_is_red_when_a_gate_metric_dropped_even_if_the_mean_held(
         self, tmp_path: Path, capsys: _Capsys
     ) -> None:
         head = _RANKING | {"mean_recall_at_k": 0.7, "mean_success_at_k": 1.0}
         _compare(tmp_path, {"read_graph": 1}, {"read_graph": 1}, head_ranking=head)
-        assert "**Ranking** 🔴 0.7333 -> 0.7333 (+0.0%), recall@10 fell 0.8000 -> 0.7000\n" in capsys.readouterr().out
+        assert "** \U0001f534 0.7333 -> 0.7333 (+0.0%), recall@10 fell 0.8000 -> 0.7000\n" in capsys.readouterr().out
 
     def test_ranking_headline_is_white_when_no_gate_metric_moved(self, tmp_path: Path, capsys: _Capsys) -> None:
         _compare(tmp_path, {"read_graph": 1}, {"read_graph": 1}, head_ranking=_RANKING | {"mean_ndcg_at_k": 0.6})
-        assert "**Ranking** ⚪ 0.7333 -> 0.7333 (+0.0%)" in capsys.readouterr().out
+        assert "**Ranking** \u26aa 0.7333 -> 0.7333 (+0.0%)" in capsys.readouterr().out
 
     def test_ranking_details_stay_collapsed_after_a_gate_drop(self, tmp_path: Path, capsys: _Capsys) -> None:
         _compare(tmp_path, {"read_graph": 1}, {"read_graph": 1}, head_ranking=_RANKING | {"mean_recall_at_k": 0.7})
@@ -183,8 +183,8 @@ class TestReport:
         head = _RANKING | {"mean_recall_at_k": 0.7, "mean_success_at_k": 0.95}
         _compare(tmp_path, {"read_graph": 1}, {"read_graph": 1}, head_ranking=head)
         out = capsys.readouterr().out
-        assert "| 🔴 | mean_recall_at_k | 0.8000 | 0.7000 | -0.1000 |" in out
-        assert "| 🟢 | mean_success_at_k | 0.9000 | 0.9500 | +0.0500 |" in out
+        assert "| \U0001f534 | mean_recall_at_k | 0.8000 | 0.7000 | -0.1000 |" in out
+        assert "| \U0001f7e2 | mean_success_at_k | 0.9000 | 0.9500 | +0.0500 |" in out
 
     def test_unreachable_metrics_get_their_own_collapsed_table(self, tmp_path: Path, capsys: _Capsys) -> None:
         unreachable = {"mean_recall_at_k": 0.0}
