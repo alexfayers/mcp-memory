@@ -109,6 +109,14 @@ class TestGetAllGraphData:
             "project": "proj",
         }
 
+    def test_cross_scope_relation_names_target_project(self, store: Storage) -> None:
+        store.entities.create("p1", [{"name": "e1", "entityType": "project", "observations": ["o"]}])
+        store.entities.create("p2", [{"name": "e2", "entityType": "project", "observations": ["o"]}])
+        store.relations.create("p1", [Relation("e1", "e2", "depends-on", target_project="p2")])
+        assert get_all_graph_data(store, "p2")["relations"] == [
+            {"source": "e1", "target": "e2", "relation_type": "depends-on", "project": "p1", "target_project": "p2"}
+        ]
+
     def test_all_projects_tag_same_named_relations_with_their_project(self, store: Storage) -> None:
         for project in ("p1", "p2"):
             store.entities.create(
@@ -845,6 +853,14 @@ class TestSearchGraph:
         store.relations.create("proj", [Relation("e1", "e2", "relates-to")])
         relations = search_graph(store, "kafka", "proj")["relations"]
         assert {"source": "e1", "target": "e2", "relation_type": "relates-to"} in relations
+
+    def test_scoped_search_keeps_a_foreign_source(self, store: Storage) -> None:
+        store.entities.create("p1", [{"name": "e1", "entityType": "project", "observations": ["o"]}])
+        store.entities.create("p2", [{"name": "e2", "entityType": "project", "observations": ["kafka"]}])
+        store.relations.create("p1", [Relation("e1", "e2", "depends-on", target_project="p2")])
+        assert search_graph(store, "kafka", "p2")["relations"] == [
+            {"source": "e1", "target": "e2", "relation_type": "depends-on", "source_project": "p1"}
+        ]
 
     def test_scoped_limit_defaults_to_ten(self, store: Storage) -> None:
         store.entities.create(

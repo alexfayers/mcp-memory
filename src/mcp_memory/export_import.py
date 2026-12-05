@@ -20,7 +20,8 @@ if TYPE_CHECKING:
     from .storage import Storage
 
 EXPORT_FORMAT = "mcp-memory-export"
-EXPORT_FORMAT_VERSION = 1
+EXPORT_FORMAT_VERSION = 2
+OLDEST_EXPORT_FORMAT_VERSION = 1
 
 
 @dataclass
@@ -86,10 +87,10 @@ def validate_export(data: dict[str, Any]) -> dict[str, Any]:
     """
     if data.get("format") != EXPORT_FORMAT:
         raise ValueError(f"Not an mcp-memory export file (format: {data.get('format')!r})")
-    if data.get("format_version") != EXPORT_FORMAT_VERSION:
+    if data.get("format_version") not in range(OLDEST_EXPORT_FORMAT_VERSION, EXPORT_FORMAT_VERSION + 1):
         raise ValueError(
             f"Unsupported export format_version {data.get('format_version')!r}; "
-            f"this build understands {EXPORT_FORMAT_VERSION}"
+            f"this build understands {OLDEST_EXPORT_FORMAT_VERSION} to {EXPORT_FORMAT_VERSION}"
         )
     max_schema = max(m.version for m in MIGRATIONS)
     if data.get("schema_version", 0) > max_schema:
@@ -121,19 +122,21 @@ def import_projects(db: Storage, data: dict[str, Any], projects: list[str], *, d
         )
 
     summary = ImportSummary(dry_run=dry_run)
-    for project in projects:
-        block = available[project]
-        entities = block.get("entities", [])
-        relations = [Relation(**r) for r in block.get("relations", [])]
-        groups = block.get("groups", [])
-        counts = db.transfer.import_project_data(project, entities, relations, groups, dry_run=dry_run)
-        summary.entities_new += counts["entities_new"]
-        summary.entities_merged += counts["entities_merged"]
-        summary.entities_skipped_type_mismatch += counts["entities_skipped_type_mismatch"]
-        summary.observations_new += counts["observations_new"]
-        summary.observations_duplicate += counts["observations_duplicate"]
-        summary.relations_new += counts["relations_new"]
-        summary.relations_duplicate += counts["relations_duplicate"]
-        summary.groups_added += counts["groups_added"]
-        summary.path_notices[project] = block.get("paths", [])
+    # One outer transaction, so a dry run resolves a relation to an entity staged by an earlier project.
+    with db.connection.transaction(commit=not dry_run):
+        for project in projects:
+            block = available[project]
+            entities = block.get("entities", [])
+            relations = [Relation(**r) for r in block.get("relations", [])]
+            groups = block.get("groups", [])
+            counts = db.transfer.import_project_data(project, entities, relations, groups, dry_run=dry_run)
+            summary.entities_new += counts["entities_new"]
+            summary.entities_merged += counts["entities_merged"]
+            summary.entities_skipped_type_mismatch += counts["entities_skipped_type_mismatch"]
+            summary.observations_new += counts["observations_new"]
+            summary.observations_duplicate += counts["observations_duplicate"]
+            summary.relations_new += counts["relations_new"]
+            summary.relations_duplicate += counts["relations_duplicate"]
+            summary.groups_added += counts["groups_added"]
+            summary.path_notices[project] = block.get("paths", [])
     return summary

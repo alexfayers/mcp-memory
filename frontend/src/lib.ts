@@ -1,7 +1,8 @@
 // Pure UI logic for the visualiser.
 export interface ActivityEvent { kind: string; tool: string; entities: string[]; project?: string; ts?: number }
 export interface Entity { project: string; name: string; entity_type?: string; status?: string; updated_at?: string }
-export interface Relation { project: string; source: string; target: string; relation_type: string }
+export interface Relation { project: string; source: string; target: string; relation_type: string; target_project?: string }
+export const targetProject = (r: Relation): string => r.target_project ?? r.project;
 export interface Route { project: string; name: string; map?: boolean }
 
 export const shouldRefetchGraph = (events: ActivityEvent[], previousPassTs?: number | null, currentPassTs?: number | null): boolean =>
@@ -33,17 +34,19 @@ export const parseRoute = (hash: string): Route => {
   } catch (e) { return { project: "", name: "" }; }
 };
 
-export interface RelationGroup { type: string; direction: "in" | "out"; names: string[] }
+export interface EntityRef { project: string; name: string }
+export interface RelationGroup { type: string; direction: "in" | "out"; names: EntityRef[] }
 export const neighbourhood = (relations: Relation[], project: string, name: string): RelationGroup[] => {
   const groups = new Map<string, RelationGroup>();
   for (const r of relations) {
-    if (r.project !== project || (r.source !== name && r.target !== name)) continue;
-    const direction = r.source === name ? "out" : "in", key = r.relation_type + "\u0000" + direction;
+    const out = r.project === project && r.source === name;
+    if (!out && !(targetProject(r) === project && r.target === name)) continue;
+    const direction = out ? "out" : "in", key = r.relation_type + "\u0000" + direction;
     if (!groups.has(key)) groups.set(key, { type: r.relation_type, direction, names: [] });
-    groups.get(key)!.names.push(direction === "out" ? r.target : r.source);
+    groups.get(key)!.names.push(out ? { project: targetProject(r), name: r.target } : { project: r.project, name: r.source });
   }
   return [...groups.values()]
-    .map(g => ({ ...g, names: g.names.sort() }))
+    .map(g => ({ ...g, names: g.names.sort((a, b) => a.name.localeCompare(b.name) || a.project.localeCompare(b.project)) }))
     .sort((a, b) => a.type.localeCompare(b.type) || a.direction.localeCompare(b.direction));
 };
 

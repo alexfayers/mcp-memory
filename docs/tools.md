@@ -29,8 +29,8 @@ Reads sort observations by vote and trim them to the character budget. Each obse
 | `restore_observations` | Undo `delete_observations`, `trim_observations_to_outcome` or `merge_observations`. Skips a hash that has a live copy. Returns the count and hashes |
 | `trim_observations_to_outcome` | Soft-delete every observation except `keep_hashes` (at least one). Returns the count and hashes |
 | `merge_observations` | Fold one observation into another in the same entity. The higher vote score stays |
-| `create_relations` | Create relations. Skips duplicates, and brings back a deleted one |
-| `delete_relation` / `restore_relation` | Soft-delete or restore one relation. Restore fails on a relation that never existed |
+| `create_relations` | Create relations. Skips duplicates, and brings back a deleted one. A relation's `target_project` links to an entity in another project |
+| `delete_relation` / `restore_relation` | Soft-delete or restore one relation, with `target_project` for a target in another project. Restore fails on a relation that never existed |
 | `set_entity_status` | Set or clear a status. A resolved entity left untouched archives itself (`archive_enabled`) |
 | `set_entity_links` | Add or remove the http(s) URLs an entity is about, such as an issue or PR. `get_entity_with_relations` lists them. Other reads show only `link_count` |
 | `vote` | Vote on an entity or one observation. Votes change ranking but never hide anything |
@@ -65,6 +65,6 @@ The server rejects a value over `MAX_TRIGGER_CHARS` ([models.py](https://github.
 | Tool | What it does |
 |---|---|
 | `set_metadata` | Change a project's `paths`, `groups` or `retention` with `add`, `remove` or `values`. A path belongs to one project, and the project of the working directory is the active scope. A `retention` entry is `<setting>=<days>`, and `remove` takes the setting name |
-| `move_entity_cross_scope` | Move one entity to another project. Returns its dropped relations as `droppedRelations` |
+| `move_entity_cross_scope` | Move one entity to another project, keeping its relations |
 | `move_project_entities` | Move every entity between projects. Fails on a name in both |
 | `delete_project` | Delete an empty project and its paths. Refuses `global` |

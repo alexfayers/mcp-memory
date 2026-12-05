@@ -773,6 +773,12 @@ class TestRecentMemoryStartupBlock:
     def _serve_recent_memory(self, api: FakeApi, store: Storage) -> None:
         api.results["recent-memory"] = lambda args: _recent_memory(store, args["project"], args["left"])
 
+    def test_names_the_scope_of_a_relation_into_another_project(self, store: Storage) -> None:
+        store.entities.create("acme", [{"name": "project/acme", "entityType": "project", "observations": ["a"]}])
+        store.entities.create("global", [{"name": "pattern/p", "entityType": "pattern", "observations": ["b"]}])
+        store.relations.create("global", [Relation("pattern/p", "project/acme", "used-in", target_project="acme")])
+        assert "global:pattern/p -used-in-> project/acme" in _recent_memory(store, "acme", None)
+
     def test_lists_recent_entities_of_global_and_repo(self, tmp_path: Path, store: Storage) -> None:
         db = store
         db.entities.create("global", [{"name": "p/one", "entityType": "pattern", "observations": ["first fact"]}])

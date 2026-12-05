@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, datetime
 import math
 import sqlite3
@@ -203,15 +204,18 @@ class Reads:
         if relation_type is not None:
             relations = [r for r in relations if r.relation_type == relation_type]
 
-        related_names = set()
+        related = set()
         for rel in relations:
-            if rel.source != name:
-                related_names.add(rel.source)
-            if rel.target != name:
-                related_names.add(rel.target)
+            related.add((rel.source_project or project, rel.source))
+            related.add((rel.target_project or project, rel.target))
+        related.discard((project, name))
 
         related_entities = [
-            self.get_entity(project, n, compact=compact, max_observation_chars=related_budget) for n in related_names
+            dataclasses.replace(
+                self.get_entity(scope, n, compact=compact, max_observation_chars=related_budget),
+                project_name=scope if scope != project else None,
+            )
+            for scope, n in sorted(related)
         ]
 
         if entity_type is not None:

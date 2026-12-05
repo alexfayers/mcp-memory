@@ -16,6 +16,7 @@ from mcp_memory.storage.services.ids import (
     get_or_create_entity_type_id,
     get_or_create_project_id,
     get_or_create_relation_type_id,
+    get_project_id,
 )
 from mcp_memory.storage.services.links import entity_links
 from mcp_memory.storage.services.provenance import raise_provenance
@@ -250,14 +251,20 @@ class Transfer:
     def _import_relations(self, project_id: int, relations: list[Relation]) -> tuple[int, int]:
         """Insert relations, ignoring duplicates. Returns (new_count, duplicate_count).
 
-        Relations whose endpoints are absent from the project (e.g. a skipped entity) are
-        silently ignored, so a partial import never raises on a dangling reference.
+        An endpoint in another scope resolves in that scope. Relations with an absent endpoint
+        (e.g. a skipped entity, or a scope not imported yet) are silently ignored, so a partial
+        import never raises on a dangling reference.
         """
+
+        def endpoint_id(name: str, project: str | None) -> int | None:
+            scope_id = project_id if project is None else get_project_id(self._conn, project)
+            return None if scope_id is None else get_entity_id(self._conn, name, scope_id)
+
         new_count = 0
         duplicate_count = 0
         for relation in relations:
-            source_id = get_entity_id(self._conn, relation.source, project_id)
-            target_id = get_entity_id(self._conn, relation.target, project_id)
+            source_id = endpoint_id(relation.source, relation.source_project)
+            target_id = endpoint_id(relation.target, relation.target_project)
             if source_id is None or target_id is None:
                 continue
             relation_type_id = get_or_create_relation_type_id(

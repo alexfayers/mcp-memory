@@ -1585,7 +1585,7 @@ class TestMoveEntityCrossScope:
         assert store.entities.exists_in("e1", "dst")
         assert not store.entities.exists_in("e1", "src")
 
-    def test_move_drops_and_returns_relations(self, store: Storage) -> None:
+    def test_move_keeps_relations_across_scopes(self, store: Storage) -> None:
         store.entities.create(
             "src",
             [
@@ -1594,9 +1594,13 @@ class TestMoveEntityCrossScope:
             ],
         )
         store.relations.create("src", [Relation(source="a", target="b", relation_type="belongs-to")])
-        dropped = store.entities.move_cross_scope("src", "dst", "a")
-        assert dropped == [Relation(source="a", target="b", relation_type="belongs-to")]
-        assert store.reads.get_entity_with_relations("src", "b")["relations"] == []
+        store.entities.move_cross_scope("src", "dst", "a")
+        assert store.reads.get_entity_with_relations("src", "b")["relations"] == [
+            Relation(source="a", target="b", relation_type="belongs-to", source_project="dst")
+        ]
+        assert store.reads.get_entity_with_relations("dst", "a")["relations"] == [
+            Relation(source="a", target="b", relation_type="belongs-to", target_project="src")
+        ]
 
     def test_move_target_collision_raises(self, store: Storage) -> None:
         store.entities.create("src", [{"name": "e1", "entityType": "task", "observations": ["x"]}])
@@ -1607,6 +1611,53 @@ class TestMoveEntityCrossScope:
     def test_move_missing_entity_raises(self, store: Storage) -> None:
         with pytest.raises(ValueError, match="not found"):
             store.entities.move_cross_scope("src", "dst", "missing")
+
+
+class TestCrossScopeRelations:
+    @staticmethod
+    def _seed(store: Storage) -> Relation:
+        store.entities.create("p1", [{"name": "a", "entityType": "project", "observations": ["x"]}])
+        store.entities.create("p2", [{"name": "b", "entityType": "project", "observations": ["y"]}])
+        relation = Relation(source="a", target="b", relation_type="depends-on", target_project="p2")
+        store.relations.create("p1", [relation])
+        return relation
+
+    def test_edge_reads_back_from_both_scopes(self, store: Storage) -> None:
+        relation = self._seed(store)
+        source_side = store.reads.get_entity_with_relations("p1", "a")
+        assert source_side["relations"] == [relation]
+        assert [e.name for e in source_side["relatedEntities"]] == ["b"]
+        assert [e.project_name for e in source_side["relatedEntities"]] == ["p2"]
+        assert store.reads.get_entity_with_relations("p2", "b")["relations"] == [
+            Relation(source="a", target="b", relation_type="depends-on", source_project="p1")
+        ]
+
+    def test_self_relation_through_a_differently_cased_scope_is_refused(self, store: Storage) -> None:
+        self._seed(store)
+        with pytest.raises(ValueError, match="Self-referential"):
+            store.relations.create(
+                "p2", [Relation(source="b", target="b", relation_type="depends-on", target_project="P2")]
+            )
+
+    def test_missing_target_names_its_scope(self, store: Storage) -> None:
+        self._seed(store)
+        with pytest.raises(ValueError, match="p2"):
+            store.relations.create(
+                "p1", [Relation(source="a", target="nope", relation_type="depends-on", target_project="p2")]
+            )
+
+    def test_delete_and_restore_cross_scope_edge(self, store: Storage) -> None:
+        relation = self._seed(store)
+        store.relations.delete("p1", "a", "b", "depends-on", target_project="p2")
+        assert store.reads.get_entity_with_relations("p1", "a")["relations"] == []
+        store.relations.restore("p1", "a", "b", "depends-on", target_project="p2")
+        assert store.reads.get_entity_with_relations("p1", "a")["relations"] == [relation]
+
+    def test_all_entities_tags_foreign_target(self, store: Storage) -> None:
+        self._seed(store)
+        assert store.reads.all_entities("p2")["relations_by_project"] == {
+            "p1": [Relation(source="a", target="b", relation_type="depends-on", target_project="p2")]
+        }
 
 
 class TestRelations:

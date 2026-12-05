@@ -5,7 +5,7 @@ import { fetchDream, initDream } from "./dream";
 import { fetchEval } from "./eval";
 import { getJson, postJson } from "./http";
 import { renderEgo } from "./ego";
-import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute } from "./lib";
+import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, targetProject } from "./lib";
 import { fetchUsageTrend } from "./usage-trend";
 
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
@@ -69,7 +69,7 @@ let simulation = null, linkSel, nodeSel, labelSel, currentData = null, selectedN
 let mergeSource = null;
 let nodes = [], links = [], relCount = new Map();
 const nodeKey = (project, name) => project + "\u0000" + name;
-const connectedIds = relations => new Set(relations.flatMap(r => [nodeKey(r.project, r.source), nodeKey(r.project, r.target)]));
+const connectedIds = relations => new Set(relations.flatMap(r => [nodeKey(r.project, r.source), nodeKey(targetProject(r), r.target)]));
 
 let mapView = false;
 const routeTo = (project: string, name = "") => formatRoute({ project, name, map: mapView });
@@ -198,7 +198,7 @@ async function loadGraph() {
 function showGraph() {
   const project = shownProject;
   const data = project
-    ? { entities: currentData.entities.filter(e => e.project === project), relations: currentData.relations.filter(r => r.project === project) }
+    ? { entities: currentData.entities.filter(e => e.project === project), relations: currentData.relations.filter(r => r.project === project && targetProject(r) === project) }
     : currentData;
   document.getElementById("status").textContent = `${data.entities.length} nodes, ${data.relations.length} edges`;
   const connected = connectedIds(data.relations);
@@ -268,7 +268,7 @@ function forceCollideApart(componentGap) {
 function render(data) {
   const incoming = data.entities.map(e => ({ ...e, id: nodeKey(e.project, e.name) }));
   const nodeSet = new Set(incoming.map(n => n.id));
-  const newLinks = data.relations.map(r => ({ source: nodeKey(r.project, r.source), target: nodeKey(r.project, r.target), type: r.relation_type }))
+  const newLinks = data.relations.map(r => ({ source: nodeKey(r.project, r.source), target: nodeKey(targetProject(r), r.target), type: r.relation_type }))
     .filter(l => nodeSet.has(l.source) && nodeSet.has(l.target));
 
   const connected = connectedIds(data.relations);
@@ -276,7 +276,7 @@ function render(data) {
 
   relCount = new Map(incoming.map(n => [n.id, 0]));
   data.relations.forEach(r => {
-    const source = nodeKey(r.project, r.source), target = nodeKey(r.project, r.target);
+    const source = nodeKey(r.project, r.source), target = nodeKey(targetProject(r), r.target);
     if (relCount.has(source)) relCount.set(source, relCount.get(source) + 1);
     if (relCount.has(target)) relCount.set(target, relCount.get(target) + 1);
   });
@@ -620,7 +620,7 @@ function showPanel(d) {
   document.getElementById("p-project").innerHTML = `in ${entityLink(d.project, "")}`;
   const relations = currentData ? neighbourhood(currentData.relations, d.project, d.name) : [];
   document.getElementById("p-relations").innerHTML = relations.map(g =>
-    `<h4>${escapeHtml(g.type)} (${g.direction === "out" ? "to" : "from"})</h4>` + g.names.map(n => entityLink(d.project, n)).join("")).join("");
+    `<h4>${escapeHtml(g.type)} (${g.direction === "out" ? "to" : "from"})</h4>` + g.names.map(n => entityLink(n.project, n.name)).join("")).join("");
   const paths = pathsByProject[d.project] || [], pathBox = document.getElementById("p-paths");
   pathBox.hidden = !paths.length;
   pathBox.innerHTML = `<summary>On disk (${paths.length})</summary>` + paths.map(p => `<div class="path">${escapeHtml(p)}</div>`).join("");
