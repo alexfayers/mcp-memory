@@ -23,8 +23,17 @@ if TYPE_CHECKING:
     from .eval_fixture import EvalFixture
 
 
-def _inverted(*, rank: float, updated_at: str, entity_type: str, vote_score: int, now: datetime) -> float:
-    return -score_row(rank=rank, updated_at=updated_at, entity_type=entity_type, vote_score=vote_score, now=now)
+def _inverted(
+    *, rank: float, updated_at: str, entity_type: str, vote_score: int, now: datetime, points_external: bool = False
+) -> float:
+    return -score_row(
+        rank=rank,
+        updated_at=updated_at,
+        entity_type=entity_type,
+        vote_score=vote_score,
+        now=now,
+        points_external=points_external,
+    )
 
 
 _ABLATIONS: dict[str, tuple[tuple[object, str, object], ...]] = {

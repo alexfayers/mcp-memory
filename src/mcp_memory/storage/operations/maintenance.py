@@ -14,7 +14,7 @@ from mcp_memory.config import (
     get_surfaced_retention_days,
 )
 from mcp_memory.models import STRUCTURAL_ENTITY_TYPES, STRUCTURAL_RELATION_TYPES
-from mcp_memory.storage.pure.ranking import ARCHIVE_STALE_DAYS, PLANNED_REVIEW_DAYS
+from mcp_memory.storage.pure.ranking import ARCHIVE_STALE_DAYS, PLANNED_REVIEW_DAYS, points_at_source
 from mcp_memory.storage.pure.rows import hash_observation
 from mcp_memory.storage.pure.sql import days_ago, past_window, placeholders
 from mcp_memory.storage.repositories.projects import ORPHAN_GC, PURGE_GRACE
@@ -45,16 +45,19 @@ class Maintenance:
         self._entities = entities
         self._telemetry = telemetry
 
-    def backfill_observation_hashes(self) -> None:
-        """Populate content_hash for any observation missing one. No-op after the first run."""
-        rows = self._conn.query_all("SELECT id, content FROM observations WHERE content_hash IS NULL")
+    def backfill_observations(self) -> None:
+        """Populate content_hash and points_external for any observation missing them. No-op after the first run."""
+        rows = self._conn.query_all(
+            "SELECT id, content FROM observations WHERE content_hash IS NULL OR points_external IS NULL"
+        )
         if not rows:
             return
         with self._conn.transaction():
             for row in rows:
                 self._conn.write(
-                    "UPDATE observations SET content_hash = ? WHERE id = ?",
-                    (hash_observation(row["content"]), row["id"]),
+                    "UPDATE observations SET content_hash = COALESCE(content_hash, ?), points_external = ? "
+                    "WHERE id = ?",
+                    (hash_observation(row["content"]), points_at_source(row["content"]), row["id"]),
                 )
 
     def _purge_soft_deleted(self, grace_days: int) -> int:

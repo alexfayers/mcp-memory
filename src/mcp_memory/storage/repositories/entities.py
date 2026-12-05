@@ -15,6 +15,7 @@ from mcp_memory.models import (
     validate_vote,
 )
 from mcp_memory.path_resolver import normalize_path
+from mcp_memory.storage.pure.ranking import points_at_source
 from mcp_memory.storage.pure.rows import build_relation, hash_observation, strip_redundant_labels
 from mcp_memory.storage.pure.sql import REVIVE_RELATION_ON_CONFLICT, placeholders
 from mcp_memory.storage.services.fts import refresh_for_entity
@@ -108,8 +109,12 @@ class EntityRepository:
                 entity_id = cast("int", cursor.lastrowid)
 
                 self._conn.write_many(
-                    "INSERT INTO observations (entity_id, content, content_hash, provenance) VALUES (?, ?, ?, ?)",
-                    [(entity_id, obs, hash_observation(obs), provenance) for obs in observations],
+                    "INSERT INTO observations (entity_id, content, content_hash, provenance, points_external) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    [
+                        (entity_id, obs, hash_observation(obs), provenance, points_at_source(obs))
+                        for obs in observations
+                    ],
                 )
 
     def rename(self, project: str, old_name: str, new_name: str, *, entity_type: str | None = None) -> None:
@@ -370,8 +375,9 @@ class EntityRepository:
             )
             obs = self._conn.write(
                 "INSERT INTO observations "
-                "(entity_id, content, vote_score, created_at, content_hash, provenance) "
-                "SELECT ?, content, vote_score, created_at, content_hash, provenance FROM observations "
+                "(entity_id, content, vote_score, created_at, content_hash, provenance, points_external) "
+                "SELECT ?, content, vote_score, created_at, content_hash, provenance, points_external "
+                "FROM observations "
                 "WHERE entity_id = ? AND deleted_at IS NULL AND content NOT IN "
                 "(SELECT content FROM observations WHERE entity_id = ? AND deleted_at IS NULL)",
                 (target_id, source_id, target_id),

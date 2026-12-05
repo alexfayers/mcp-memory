@@ -885,4 +885,15 @@ MIGRATIONS: list[Migration] = [
             )"""
         ],
     ),
+    Migration(
+        version=35,
+        # 1 when the observation names an external source, per ranking.points_at_source. NULL until computed.
+        statements=[
+            "ALTER TABLE observations ADD COLUMN points_external INTEGER",
+            (
+                "CREATE INDEX idx_observations_points_external ON observations(entity_id) "
+                "WHERE points_external = 1 AND deleted_at IS NULL"
+            ),
+        ],
+    ),
 ]

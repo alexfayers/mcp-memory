@@ -52,7 +52,7 @@ def open_writable(path: str | Path) -> Storage:
     connection = Connection.open_writable(path)
     run_migrations(connection.raw)
     storage = Storage(connection)
-    storage.maintenance.backfill_observation_hashes()
+    storage.maintenance.backfill_observations()
     return storage
 
 
