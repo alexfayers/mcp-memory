@@ -233,6 +233,13 @@ class TestVisualisePage:
         assert "/visualise/app.js" in page.script_srcs
 
     @pytest.mark.anyio
+    async def test_loads_no_external_scripts(self, client: httpx.AsyncClient) -> None:
+        resp = await client.get("/visualise")
+        srcs = _Page(resp.text).script_srcs
+        assert srcs
+        assert [src for src in srcs if resp.url.join(src).netloc != resp.url.netloc] == []
+
+    @pytest.mark.anyio
     async def test_styles_controls_with_pico(self, client: httpx.AsyncClient) -> None:
         page = _Page((await client.get("/visualise")).text)
         resp = await client.get("/visualise/app.css")

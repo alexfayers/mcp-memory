@@ -1,4 +1,6 @@
 // Ego graph: one entity and its nearest neighbours, laid out once with a short D3 force run.
+import { forceCollide, forceLink, forceManyBody, forceSimulation } from "d3-force";
+import { select } from "d3-selection";
 import { fallbackColour, statusColours, TYPE_COLOURS } from "./colours";
 import { egoGraph, type Entity, type Relation } from "./lib";
 
@@ -19,17 +21,17 @@ export function renderEgo({ svg, caption, entity, relations, entities, hops, onS
   const byName = new Map(entities.filter(e => e.project === entity.project).map(e => [e.name, e]));
   const width = svg.clientWidth || 420, height = svg.clientHeight || 260;
   const nodes: { name: string; entity?: Entity; centre: boolean; x?: number; y?: number }[] = names.map((name, i) => ({ name, entity: byName.get(name), centre: i === 0, ...(i === 0 ? { fx: 0, fy: 0 } : {}) }));
-  const edges = links.map(l => ({ source: l.source, target: l.target, type: l.relation_type }));
-  d3.forceSimulation(nodes)
-    .force("link", d3.forceLink(edges).id(d => d.name).distance(90))
-    .force("charge", d3.forceManyBody().strength(-220))
-    .force("collide", d3.forceCollide(30))
+  const edges: any[] = links.map(l => ({ source: l.source, target: l.target, type: l.relation_type }));
+  forceSimulation<any>(nodes)
+    .force("link", forceLink<any, any>(edges).id(d => d.name).distance(90))
+    .force("charge", forceManyBody().strength(-220))
+    .force("collide", forceCollide(30))
     .stop()
     .tick(LAYOUT_TICKS);
   const xs = nodes.map(d => d.x), ys = nodes.map(d => d.y), pad = 40;
   const minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
   const viewW = Math.max(Math.max(...xs) + pad - minX, width / 2), viewH = Math.max(Math.max(...ys) + pad - minY, height / 2);
-  const root = d3.select(svg).attr("viewBox", `${minX} ${minY} ${viewW} ${viewH}`);
+  const root = select(svg).attr("viewBox", `${minX} ${minY} ${viewW} ${viewH}`);
   root.selectAll("*").remove();
   root.append("g").selectAll("line").data(edges).join("line").attr("class", "link")
     .attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y)
