@@ -188,7 +188,7 @@ _RELATION_INPUTS = Annotated[
     list[dict[str, str]],
     WithJsonSchema({
         "type": "array",
-        "items": _object_schema(["source", "target", "type"], ["source", "target", "type"]),
+        "items": _object_schema(["source", "target", "type", "target_project"], ["source", "target", "type"]),
     }),
 ]
 _TRIGGER_INPUTS = Annotated[
@@ -289,6 +289,7 @@ READ_GRAPH_DESC = (
 )
 CREATE_RELATIONS_DESC = (
     "Create relations between entities in a project. "
+    "Set target_project on a relation whose target lives in another project. "
     "Prefer a specific type over relates-to: task implements feature (none fits: create one in the "
     "task's create_entities call), task depends-on task, feature part-of project, pattern used-in project."
 )
@@ -299,7 +300,8 @@ DELETE_ENTITY_DESC = (
     "depends-on relations - delete or retarget those first, then retry."
 )
 DELETE_RELATION_DESC = (
-    "Soft-delete a wrong or misleading relation, sparingly (restore_relation undoes it until a grace-window purge)."
+    "Soft-delete a wrong or misleading relation, sparingly (restore_relation undoes it until a grace-window purge). "
+    "Set target_project when the target lives in another project."
 )
 RESTORE_ENTITY_DESC = (
     "Restore a soft-deleted entity (a delete_entity target or merge_entities loser). "
@@ -309,7 +311,10 @@ RESTORE_OBSERVATIONS_DESC = (
     "Restore soft-deleted observations by content_hash (observationHashes) and/or exact content (observations). "
     "Hashes with a live copy are skipped. Returns the restored count and hashes."
 )
-RESTORE_RELATION_DESC = "Restore a soft-deleted relation between two live entities. Throws if it never existed."
+RESTORE_RELATION_DESC = (
+    "Restore a soft-deleted relation between two live entities. Throws if it never existed. "
+    "Set target_project when the target lives in another project."
+)
 GET_ENTITY_WITH_RELATIONS_DESC = (
     "Get an entity with all its relations and related entities in a project. "
     "Optionally filter by entityType and/or relationType. The named entity carries its links."
@@ -589,7 +594,13 @@ def _relation_from_dict(rel: dict[str, str], default_source: str | None = None) 
     if source is None or target is None or raw_type is None:
         expected = "source, target, type" if default_source is None else "target, type"
         raise ValueError(f"Relation needs keys {expected}, got keys {', '.join(sorted(rel)) or 'none'}.")
-    return Relation(source=str(source), target=str(target), relation_type=_validate_relation_type(str(raw_type)))
+    target_project = rel.get("target_project")
+    return Relation(
+        source=str(source),
+        target=str(target),
+        relation_type=_validate_relation_type(str(raw_type)),
+        target_project=None if target_project is None else str(target_project),
+    )
 
 
 def _reject_status_observations(observations: list[str] | None, provenance: str | None) -> None:
@@ -1265,11 +1276,12 @@ def restore_relation(
     source: str,
     target: str,
     type: str,
+    target_project: str | None = None,
 ) -> dict[str, str]:
     """Restore a soft-deleted relation between two entities."""
     try:
         db = _get_db()
-        db.relations.restore(project, source, target, type)
+        db.relations.restore(project, source, target, type, target_project)
         return {"message": f"Restored relation '{source}' -> '{target}' ({type}) in project '{project}'."}
     except Exception as e:
         return {"error": str(e)}
@@ -1288,11 +1300,12 @@ def delete_relation(
     source: str,
     target: str,
     type: str,
+    target_project: str | None = None,
 ) -> dict[str, str]:
     """Soft-delete a specific relation between two entities."""
     try:
         db = _get_db()
-        db.relations.delete(project, source, target, type)
+        db.relations.delete(project, source, target, type, target_project)
         return {
             "message": (f"Deleted relation '{source}' -> '{target}' ({type}) from project '{project}'."),
         }

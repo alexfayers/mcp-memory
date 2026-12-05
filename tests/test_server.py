@@ -1157,6 +1157,39 @@ class TestRenameEntityTypeChange:
         assert result == {"message": "Renamed 'a' to 'a2' in project 'proj'."}
 
 
+class TestCrossScopeRelationTools:
+    def _seed(self, server_db: Storage) -> None:
+        server_db.entities.create("pa", [{"name": "a", "entityType": "project", "observations": ["x"]}])
+        server_db.entities.create("pb", [{"name": "b", "entityType": "project", "observations": ["y"]}])
+
+    def test_create_delete_restore_round_trip_across_projects(self, server_db: Storage) -> None:
+        self._seed(server_db)
+        created = tools.create_relations(
+            "pa", [{"source": "a", "target": "b", "type": "depends-on", "target_project": "pb"}]
+        )
+        assert "error" not in created
+        assert tools.get_entity_with_relations("pa", "a")["relations"] == ["a depends-on b (in pb)"]
+        assert tools.get_entity_with_relations("pb", "b")["relations"] == ["a (in pa) depends-on b"]
+        tools.delete_relation("pa", "a", "b", "depends-on", "pb")
+        assert tools.get_entity_with_relations("pa", "a")["relations"] == []
+        tools.restore_relation("pa", "a", "b", "depends-on", "pb")
+        assert tools.get_entity_with_relations("pa", "a")["relations"] == ["a depends-on b (in pb)"]
+
+    def test_unknown_target_project_returns_error(self, server_db: Storage) -> None:
+        self._seed(server_db)
+        result = tools.create_relations(
+            "pa", [{"source": "a", "target": "b", "type": "depends-on", "target_project": "nope"}]
+        )
+        assert "nope" in result["error"]
+
+    def test_missing_target_error_names_the_target_project(self, server_db: Storage) -> None:
+        self._seed(server_db)
+        result = tools.create_relations(
+            "pa", [{"source": "a", "target": "ghost", "type": "depends-on", "target_project": "pb"}]
+        )
+        assert "'pb'" in result["error"]
+
+
 class TestMoveEntityCrossScopeTool:
     def test_move_returns_dropped_relations(self, server_db: Storage) -> None:
         server_db.entities.create(

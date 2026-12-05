@@ -14,6 +14,7 @@ from mcp_memory.storage.services.ids import (
     get_entity_type_name,
     get_or_create_project_id,
     get_or_create_relation_type_id,
+    get_project_id,
 )
 from mcp_memory.storage.services.integrity import would_be_orphaned_by_relation_delete
 
@@ -43,6 +44,16 @@ def _relation_select(placeholders_sql: str) -> str:
     )
 
 
+def _target_scope(connection: Connection, project: str, project_id: int, target_project: str | None) -> tuple[str, int]:
+    """Return the name and id of the project holding a relation's target, defaulting to the source's."""
+    if target_project is None or target_project == project:
+        return project, project_id
+    target_project_id = get_project_id(connection, target_project)
+    if target_project_id is None:
+        raise ValueError(f"Target project '{target_project}' not found")
+    return target_project, target_project_id
+
+
 class RelationRepository:
     """Repository for creating, deleting and querying relations between entities."""
 
@@ -60,9 +71,14 @@ class RelationRepository:
                 source_id = get_entity_id(self._conn, relation.source, project_id)
                 if source_id is None:
                     raise entity_not_found(self._conn, relation.source, project, project_id, "Source entity")
-                target_id = get_entity_id(self._conn, relation.target, project_id)
+                target_project, target_project_id = _target_scope(
+                    self._conn, project, project_id, relation.target_project
+                )
+                target_id = get_entity_id(self._conn, relation.target, target_project_id)
                 if target_id is None:
-                    raise entity_not_found(self._conn, relation.target, project, project_id, "Target entity")
+                    raise entity_not_found(
+                        self._conn, relation.target, target_project, target_project_id, "Target entity"
+                    )
                 source_type = get_entity_type_name(self._conn, source_id)
                 target_type = get_entity_type_name(self._conn, target_id)
                 if source_type == "task" and target_type == "project" and relation.relation_type == "belongs-to":
@@ -91,15 +107,18 @@ class RelationRepository:
                     (source_id, target_id, relation_type_id),
                 )
 
-    def delete(self, project: str, source: str, target: str, relation_type: str) -> None:
+    def delete(
+        self, project: str, source: str, target: str, relation_type: str, target_project: str | None = None
+    ) -> None:
         """Soft-delete a specific relation between two entities."""
         project_id = get_or_create_project_id(self._conn, project)
         source_id = get_entity_id(self._conn, source, project_id)
         if source_id is None:
             raise entity_not_found(self._conn, source, project, project_id, "Source entity")
-        target_id = get_entity_id(self._conn, target, project_id)
+        target_project, target_project_id = _target_scope(self._conn, project, project_id, target_project)
+        target_id = get_entity_id(self._conn, target, target_project_id)
         if target_id is None:
-            raise entity_not_found(self._conn, target, project, project_id, "Target entity")
+            raise entity_not_found(self._conn, target, target_project, target_project_id, "Target entity")
 
         row = self._conn.query_one(
             "SELECT id FROM relation_types WHERE name = ?", (normalize_relation_type(relation_type),)
@@ -129,15 +148,18 @@ class RelationRepository:
                     f"Relation '{source}' -> '{target}' ({relation_type}) not found in project '{project}'"
                 )
 
-    def restore(self, project: str, source: str, target: str, relation_type: str) -> None:
+    def restore(
+        self, project: str, source: str, target: str, relation_type: str, target_project: str | None = None
+    ) -> None:
         """Clear a relation's soft-deleted mark, making it visible again. Restoring a live relation is a no-op."""
         project_id = get_or_create_project_id(self._conn, project)
         source_id = get_entity_id(self._conn, source, project_id)
         if source_id is None:
             raise entity_not_found(self._conn, source, project, project_id, "Source entity")
-        target_id = get_entity_id(self._conn, target, project_id)
+        target_project, target_project_id = _target_scope(self._conn, project, project_id, target_project)
+        target_id = get_entity_id(self._conn, target, target_project_id)
         if target_id is None:
-            raise entity_not_found(self._conn, target, project, project_id, "Target entity")
+            raise entity_not_found(self._conn, target, target_project, target_project_id, "Target entity")
 
         with self._conn.transaction():
             cursor = self._conn.write(
