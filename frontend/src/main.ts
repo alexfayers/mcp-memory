@@ -12,7 +12,7 @@ import { fetchDream, initDream } from "./dream";
 import { fetchEval } from "./eval";
 import { getJson, postJson } from "./http";
 import { renderEgo } from "./ego";
-import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, settleLayout, targetProject } from "./lib";
+import { escapeHtml, facetCounts, filterByProvenance, filterEntities, formatRoute, type Hit, eventMatchesNode, hitProvenances, moveSelection, neighbourhood, openWork, parseRoute, settleLayout, targetProject } from "./lib";
 import { fetchUsageTrend } from "./usage-trend";
 
 const CONFIG = JSON.parse(document.getElementById("vis-config").textContent);
@@ -350,14 +350,14 @@ function render(data) {
       .on("end", settled)
       .stop();
     simulation.force("collision").components(nodes, links);
-    svg.classed("laying-out", true).attr("aria-busy", "true");
+    setLayoutState("laying-out");
     layoutStart = performance.now(); layoutFrameId = requestAnimationFrame(layoutOffscreen);
   } else if (topologyChanged) {
     simulation.nodes(nodes);
     simulation.force("link").links(links);
     simulation.force("collision").radius(d => 5 + nodeRadius(d)).components(nodes, links);
     simulation.alpha(0.05);
-    if (!tickLoop && !svg.classed("laying-out")) simulation.restart();
+    if (!tickLoop && svg.attr("data-layout") !== "laying-out") simulation.restart();
   }
 
   updateZoomExtent();
@@ -565,20 +565,26 @@ function syncSvg() {
 
 function settled() {
   updateZoomExtent();
-  if (refitView) { refitView = false; fitView(nodes, FIT_MS); }
-  else if (focusIds) { fitView(nodes.filter(n => focusIds.has(n.id)), FIT_MS); focusIds = null; }
+  let fit = null; const gen = layoutGen;
+  if (refitView) { refitView = false; fit = fitView(nodes, FIT_MS); }
+  else if (focusIds) { fit = fitView(nodes.filter(n => focusIds.has(n.id)), FIT_MS); focusIds = null; }
+  if (fit) fit.on("end.layout interrupt.layout cancel.layout", () => { if (gen === layoutGen) setLayoutState("settled"); }); else setLayoutState("settled");
   if (largeGraph()) drawCanvas();
   else { syncSvg(); updateSvgLabels(); }
 }
 
 // Lays out a new graph unseen, then shows it fitted once. A graph still cooling after LAYOUT_HIDDEN_MS settles in view, refitted once more at the end.
-let layoutFrameId = 0, layoutStart = 0;
-function endLayout() { svg.classed("laying-out", false).attr("aria-busy", null); }
+let layoutFrameId = 0, layoutStart = 0, layoutGen = 0;
+// Sets data-layout: laying-out (hidden), revealed (shown, fitting or cooling), then settled. layoutGen stops a stale fit marking a newer layout settled.
+function setLayoutState(state: "laying-out" | "revealed" | "settled" | null) {
+  if (state === "laying-out" || state === null) layoutGen++;
+  svg.attr("data-layout", state).attr("aria-busy", state === "laying-out" ? "true" : null);
+}
 function layoutOffscreen() {
   if (!simulation) return;
   const done = settleLayout(simulation, LAYOUT_FRAME_MS);
   if (!done && performance.now() - layoutStart < LAYOUT_HIDDEN_MS) { layoutFrameId = requestAnimationFrame(layoutOffscreen); return; }
-  endLayout();
+  setLayoutState("revealed");
   setCanvasMode(largeGraph());
   fitView(nodes, 0);
   if (done) { refitView = false; settled(); return; }
@@ -587,7 +593,7 @@ function layoutOffscreen() {
 }
 
 let tickLoop = false, tickFrameId = 0, tickCost = 0, tickAt = 0;
-function stopTickLoop() { cancelAnimationFrame(tickFrameId); cancelAnimationFrame(layoutFrameId); endLayout(); tickLoop = false; }
+function stopTickLoop() { cancelAnimationFrame(tickFrameId); cancelAnimationFrame(layoutFrameId); setLayoutState(null); tickLoop = false; }
 function tickFrame() {
   if (!simulation) return;
   const start = performance.now();
@@ -746,12 +752,6 @@ document.getElementById("project").onchange = () => {
 document.getElementById("refresh").onclick = fetchGraph;
 
 
-function eventMatchesNode(d, ev, name) {
-  if (d.name !== name) return false;
-  if (ev.project && d.project) return d.project === ev.project;
-  return true;
-}
-
 const PULSE_MS = 1500, RIPPLE_GROW_PX = 55;
 let canvasPulses = [], pulseFrameId = 0;
 function pulseFrame() {
@@ -802,7 +802,7 @@ function focusOn(events) {
 }
 
 function fitView(ds, duration) {
-  if (!ds.length) return;
+  if (!ds.length) return null;
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   ds.forEach(d => {
     const r = nodeRadius(d) + 30;
@@ -813,8 +813,8 @@ function fitView(ds, duration) {
   const fit = Math.min(width() / Math.max(maxX - minX, 1), height() / Math.max(maxY - minY, 1));
   const k = Math.max(zoomMin, Math.min(FOLLOW_SCALE, fit));
   const t = zoomIdentity.translate(width() / 2, height() / 2).scale(k).translate(-cx, -cy);
-  if (duration) svg.transition().duration(duration).ease(easeCubicOut).call(zoom.transform, t);
-  else svg.call(zoom.transform, t);
+  if (duration) return svg.transition().duration(duration).ease(easeCubicOut).call(zoom.transform, t);
+  svg.call(zoom.transform, t); return null;
 }
 
 initActivity({ onWrite: fetchGraph, onEntity: pulseNode, onEvents: focusOn });

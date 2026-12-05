@@ -3882,6 +3882,7 @@
 
   // frontend/src/lib.ts
   var targetProject = (r) => r.target_project ?? r.project;
+  var eventMatchesNode = (d, ev, name) => d.name === name && (!ev.project || !d.project || d.project === ev.project);
   var shouldRefetchGraph = (events, previousPassTs, currentPassTs) => events.some((ev) => ev.kind !== "read") || previousPassTs !== void 0 && previousPassTs !== currentPassTs;
   var filterEntities = (entities, { project = "", types = /* @__PURE__ */ new Set(), statuses = /* @__PURE__ */ new Set() }) => entities.filter((e) => (!project || e.project === project) && (!types.size || types.has(e.entity_type)) && (statuses.size ? statuses.has(e.status) : e.status !== "archived"));
   var MAP_PREFIX = "~map";
@@ -6282,7 +6283,7 @@
     if (!simulation2) {
       simulation2 = simulation(nodes).force("link", link(links).id((d) => d.id).distance(LINK_DISTANCE).strength(LINK_STRENGTH)).force("charge", manyBody().strength(-120)).force("center", center(width() / 2, height() / 2)).force("x", x(width() / 2).strength(GRAVITY)).force("y", y(height() / 2).strength(GRAVITY)).force("collision", forceCollideApart(COMPONENT_GAP).radius((d) => 5 + nodeRadius(d))).on("tick", ticked).on("end", settled).stop();
       simulation2.force("collision").components(nodes, links);
-      svg.classed("laying-out", true).attr("aria-busy", "true");
+      setLayoutState("laying-out");
       layoutStart = performance.now();
       layoutFrameId = requestAnimationFrame(layoutOffscreen);
     } else if (topologyChanged) {
@@ -6290,7 +6291,7 @@
       simulation2.force("link").links(links);
       simulation2.force("collision").radius((d) => 5 + nodeRadius(d)).components(nodes, links);
       simulation2.alpha(0.05);
-      if (!tickLoop && !svg.classed("laying-out")) simulation2.restart();
+      if (!tickLoop && svg.attr("data-layout") !== "laying-out") simulation2.restart();
     }
     updateZoomExtent();
     labelOrder = nodes.slice().sort((a3, b) => (relCount.get(b.id) || 0) - (relCount.get(a3.id) || 0));
@@ -6524,13 +6525,19 @@
   }
   function settled() {
     updateZoomExtent();
+    let fit = null;
+    const gen = layoutGen;
     if (refitView) {
       refitView = false;
-      fitView(nodes, FIT_MS);
+      fit = fitView(nodes, FIT_MS);
     } else if (focusIds) {
-      fitView(nodes.filter((n) => focusIds.has(n.id)), FIT_MS);
+      fit = fitView(nodes.filter((n) => focusIds.has(n.id)), FIT_MS);
       focusIds = null;
     }
+    if (fit) fit.on("end.layout interrupt.layout cancel.layout", () => {
+      if (gen === layoutGen) setLayoutState("settled");
+    });
+    else setLayoutState("settled");
     if (largeGraph()) drawCanvas();
     else {
       syncSvg();
@@ -6539,8 +6546,10 @@
   }
   var layoutFrameId = 0;
   var layoutStart = 0;
-  function endLayout() {
-    svg.classed("laying-out", false).attr("aria-busy", null);
+  var layoutGen = 0;
+  function setLayoutState(state) {
+    if (state === "laying-out" || state === null) layoutGen++;
+    svg.attr("data-layout", state).attr("aria-busy", state === "laying-out" ? "true" : null);
   }
   function layoutOffscreen() {
     if (!simulation2) return;
@@ -6549,7 +6558,7 @@
       layoutFrameId = requestAnimationFrame(layoutOffscreen);
       return;
     }
-    endLayout();
+    setLayoutState("revealed");
     setCanvasMode(largeGraph());
     fitView(nodes, 0);
     if (done) {
@@ -6567,7 +6576,7 @@
   function stopTickLoop() {
     cancelAnimationFrame(tickFrameId);
     cancelAnimationFrame(layoutFrameId);
-    endLayout();
+    setLayoutState(null);
     tickLoop = false;
   }
   function tickFrame() {
@@ -6747,11 +6756,6 @@
     location.hash = routeTo(project);
   };
   document.getElementById("refresh").onclick = fetchGraph;
-  function eventMatchesNode(d, ev, name) {
-    if (d.name !== name) return false;
-    if (ev.project && d.project) return d.project === ev.project;
-    return true;
-  }
   var PULSE_MS = 1500;
   var RIPPLE_GROW_PX = 55;
   var canvasPulses = [];
@@ -6796,7 +6800,7 @@
     if (hits.length) fitView(hits, FIT_MS);
   }
   function fitView(ds, duration) {
-    if (!ds.length) return;
+    if (!ds.length) return null;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     ds.forEach((d) => {
       const r = nodeRadius(d) + 30;
@@ -6809,8 +6813,9 @@
     const fit = Math.min(width() / Math.max(maxX - minX, 1), height() / Math.max(maxY - minY, 1));
     const k2 = Math.max(zoomMin, Math.min(FOLLOW_SCALE, fit));
     const t = identity2.translate(width() / 2, height() / 2).scale(k2).translate(-cx, -cy);
-    if (duration) svg.transition().duration(duration).ease(cubicOut).call(zoom3.transform, t);
-    else svg.call(zoom3.transform, t);
+    if (duration) return svg.transition().duration(duration).ease(cubicOut).call(zoom3.transform, t);
+    svg.call(zoom3.transform, t);
+    return null;
   }
   initActivity({ onWrite: fetchGraph, onEntity: pulseNode, onEvents: focusOn });
   var searchHits = [];
